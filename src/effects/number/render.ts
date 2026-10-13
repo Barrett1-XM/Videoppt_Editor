@@ -1,0 +1,125 @@
+import * as THREE from 'three';
+import type { EffectRenderer } from '../../engine/types';
+import { formatNumber } from './format';
+import {
+  TextLine, makeGlow, makeParticles, seg, lerp, easeOutCubic, easeOutExpo, disposeTree,
+  canvasTexture, makeTextMaterial, cssColor, FONT_STACK,
+} from '../../engine/kit';
+
+
+/** 数字滚动：大数字从 0 滚到目标值，光环旋转，结论文字淡入 */
+export const render: EffectRenderer = {
+  type: 'number',
+  create(ctx, props) {
+    const root = new THREE.Group();
+    const value = Number(props.value) || 0;
+    const decimals = Math.max(0, Math.min(3, Math.round(Number(props.decimals) || 0)));
+    const prefix = String(props.prefix ?? '');
+    const unit = String(props.unit ?? '');
+    const accentCss = cssColor(ctx.accent);
+
+    const { points, mat: pMat } = makeParticles(260, 33, ctx.accent, 14, 0.045);
+    root.add(points);
+    const glow = makeGlow(ctx.accent, 8);
+    glow.mesh.position.z = -1.5;
+    root.add(glow.mesh);
+
+    // 数字贴图：按最终数值的宽度定尺寸，每帧重画
+    const px = 320, upx = 110;
+    const c = document.createElement('canvas');
+    const g2 = c.getContext('2d')!;
+    const numFont = `800 ${px}px ${FONT_STACK}`;
+    const unitFont = `600 ${upx}px ${FONT_STACK}`;
+    g2.font = numFont;
+    const maxNum = prefix + formatNumber(value, decimals);
+    const numW = g2.measureText(maxNum).width;
+    g2.font = unitFont;
+    const unitW = unit ? g2.measureText(unit).width + 30 : 0;
+    c.width = Math.ceil(numW + unitW + 40);
+    c.height = Math.round(px * 1.25);
+    const tex = canvasTexture(c);
+    const draw = (v: number) => {
+      g2.clearRect(0, 0, c.width, c.height);
+      g2.textBaseline = 'alphabetic';
+      const base = c.height * 0.8;
+      g2.font = numFont;
+      const s = prefix + formatNumber(v, decimals);
+      const sw = g2.measureText(s).width;
+      const x0 = (c.width - (sw + unitW)) / 2;
+      const grad = g2.createLinearGradient(0, base - px * 0.75, 0, base);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(1, '#aeb3c0');
+      g2.fillStyle = grad;
+      g2.fillText(s, x0, base);
+      if (unit) {
+        g2.font = unitFont;
+        g2.fillStyle = accentCss;
+        g2.fillText(unit, x0 + sw + 30, base);
+      }
+      tex.needsUpdate = true;
+    };
+    draw(0);
+    const worldH = 2.0;
+    let worldW = (c.width / c.height) * worldH;
+    const fit = Math.min(1, 9.5 / worldW);
+    worldW *= fit;
+    const numMat = makeTextMaterial(tex);
+    const num = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH * fit), numMat);
+    num.position.y = 0.25;
+    root.add(num);
+
+    const rings: THREE.Mesh[] = [];
+    for (let i = 0; i < 3; i++) {
+      const r = 2.2 + i * 0.45;
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(r, r + 0.012 + i * 0.006, 160, 1, 0, Math.PI * (1.2 + i * 0.3)),
+        new THREE.MeshBasicMaterial({ color: ctx.accent, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      ring.position.set(0, 0.25, -0.8 - i * 0.3);
+      root.add(ring);
+      rings.push(ring);
+    }
+
+    const cap = new TextLine(String(props.caption), { size: 0.3, weight: 500, color: '#c3c7d1', spacing: 0.12 });
+    cap.group.scale.setScalar(Math.min(1, 9 / cap.width));
+    cap.group.position.y = -1.55;
+    root.add(cap.group);
+
+    let lastShown = NaN;
+    return {
+      root,
+      update(t) {
+        const cam = ctx.camera;
+        cam.position.set(Math.sin(t * 0.2) * 0.3, 0, lerp(12, 10, easeOutCubic(seg(t, 0, 3))));
+        cam.lookAt(0, 0, 0);
+        pMat.uniforms.time.value = t;
+        pMat.uniforms.opacity.value = 0.6 * easeOutCubic(seg(t, 0, 1));
+
+        const k = easeOutExpo(seg(t, 0.3, 2.2));
+        const v = value * k;
+        const shown = Number(v.toFixed(decimals));
+        if (shown !== lastShown) { draw(shown); lastShown = shown; }
+        const a = easeOutCubic(seg(t, 0.2, 0.6));
+        numMat.uniforms.opacity.value = a;
+        const s = lerp(0.85, 1, easeOutCubic(seg(t, 0.2, 2.4)));
+        num.scale.set(s, s, 1);
+        const sw = seg(t, 2.4, 1.0);
+        numMat.uniforms.sweepX.value = -6 + 12 * sw;
+        numMat.uniforms.sweepStrength.value = sw > 0 && sw < 1 ? 0.7 : 0;
+
+        rings.forEach((ring, i) => {
+          const rk = easeOutCubic(seg(t, 0.4 + i * 0.15, 1.6));
+          ring.scale.setScalar(lerp(0.6, 1, rk));
+          ring.rotation.z = t * (0.25 + i * 0.12) * (i % 2 ? -1 : 1) + i;
+          (ring.material as THREE.MeshBasicMaterial).opacity = rk * (0.7 - i * 0.18);
+        });
+        glow.mat.opacity = 0.22 * easeOutCubic(seg(t, 0.5, 2));
+
+        const ck = easeOutCubic(seg(t, 2.2, 1));
+        cap.setOpacity(ck);
+        cap.group.position.y = -1.55 - (1 - ck) * 0.15;
+      },
+      dispose: () => disposeTree(root),
+    };
+  },
+};

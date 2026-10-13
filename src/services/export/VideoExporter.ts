@@ -1,0 +1,70 @@
+import type { Presentation } from '../../core/model/types';
+import { Engine, fadeAt, frameCount } from '../../engine';
+import { pickFormat } from './encoders';
+
+export interface ExportOptions {
+  width: number;
+  height: number;
+  fps: number;
+  bitrate?: number;
+  onProgress?: (done: number, total: number) => void;
+  signal?: AbortSignal;
+}
+
+export interface ExportResult {
+  blob: Blob;
+  extension: string;
+}
+
+export const isVideoExportSupported = () => typeof window !== 'undefined' && 'VideoEncoder' in window;
+
+/**
+ * 逐帧离线渲染整份演示并编码成视频，全部在浏览器里完成。
+ * 因为每个效果都是时间的纯函数，第 n 帧就是 render(n / fps)，和预览完全一致。
+ */
+export async function exportVideo(doc: Presentation, o: ExportOptions): Promise<ExportResult> {
+  if (!isVideoExportSupported()) throw new Error('当前浏览器不支持视频编码（WebCodecs），请使用新版 Chrome 或 Edge。');
+  const picked = await pickFormat(o.width, o.height, o.fps, o.bitrate ?? 12_000_000);
+  if (!picked) throw new Error('当前浏览器没有可用的视频编码器，请使用新版 Chrome 或 Edge。');
+  const { format, config } = picked;
+  const sink = format.createSink(config.codec, o.width, o.height, o.fps);
+
+  let failure: unknown;
+  const encoder = new VideoEncoder({ output: (c, m) => sink.addChunk(c, m), error: (e) => { failure = e; } });
+  encoder.configure(config);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = o.width;
+  canvas.height = o.height;
+  const engine = new Engine(canvas, o.width, o.height, { preserveDrawingBuffer: true });
+  const total = doc.slides.reduce((n, s) => n + frameCount(s.duration, o.fps), 0);
+  let frame = 0;
+  try {
+    for (const slide of doc.slides) {
+      await engine.load(slide, doc.theme);
+      const n = frameCount(slide.duration, o.fps);
+      for (let i = 0; i < n; i++) {
+        if (o.signal?.aborted) throw new DOMException('已取消', 'AbortError');
+        if (failure) throw failure;
+        const t = i / o.fps;
+        engine.render(t, fadeAt(t, slide.duration));
+        const vf = new VideoFrame(canvas, { timestamp: Math.round((frame * 1e6) / o.fps), duration: Math.round(1e6 / o.fps) });
+        encoder.encode(vf, { keyFrame: frame % (o.fps * 2) === 0 });
+        vf.close();
+        frame++;
+        while (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 1));
+        if (frame % 5 === 0) {
+          o.onProgress?.(frame, total);
+          await new Promise((r) => setTimeout(r, 0)); // 让界面有机会刷新
+        }
+      }
+    }
+    await encoder.flush();
+    if (failure) throw failure;
+    o.onProgress?.(total, total);
+    return { blob: sink.finish(), extension: format.extension };
+  } finally {
+    if (encoder.state !== 'closed') encoder.close();
+    engine.dispose();
+  }
+}

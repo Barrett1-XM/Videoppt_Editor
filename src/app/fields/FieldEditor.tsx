@@ -1,0 +1,45 @@
+import type { FieldDef } from '../../core/effects/types';
+import type { PropValue } from '../../core/model/types';
+import { readImageFile } from '../../services/platform/readImageFile';
+
+/**
+ * 按字段类型渲染对应的输入控件。新增字段类型（如下拉框、字体选择）时只改这里。
+ * onCommit 在失去焦点时调用，用来结束一次连续输入的撤销合并。
+ */
+export function FieldEditor({ field, value, onChange, onCommit }: {
+  field: FieldDef;
+  value: PropValue | undefined;
+  onChange: (v: PropValue) => void;
+  onCommit: () => void;
+}) {
+  const v = value ?? '';
+  const id = `field-${field.key}`;
+  return (
+    <label className="field" htmlFor={id}>
+      <span>{field.label}</span>
+      {field.kind === 'text' && <input id={id} value={String(v)} onChange={(e) => onChange(e.target.value)} onBlur={onCommit} />}
+      {field.kind === 'textarea' && <textarea id={id} rows={2} value={String(v)} onChange={(e) => onChange(e.target.value)} onBlur={onCommit} />}
+      {field.kind === 'number' && (
+        <input id={id} type="number" value={Number(v)} min={field.min} max={field.max} step={field.step ?? 'any'}
+          onChange={(e) => onChange(Number(e.target.value))} onBlur={onCommit} />
+      )}
+      {field.kind === 'color' && <input id={id} type="color" value={String(v)} onChange={(e) => onChange(e.target.value)} onBlur={onCommit} />}
+      {field.kind === 'image' && (
+        <div className="image-field">
+          {v ? <img src={String(v)} alt="" /> : <div className="img-empty">未上传</div>}
+          <div className="row">
+            <span className="btn small file">
+              选择图片
+              <input id={id} type="file" accept="image/*" onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) { onChange(await readImageFile(file)); onCommit(); }
+              }} />
+            </span>
+            {v ? <button className="btn small ghost" onClick={() => { onChange(''); onCommit(); }}>移除</button> : null}
+          </div>
+        </div>
+      )}
+    </label>
+  );
+}

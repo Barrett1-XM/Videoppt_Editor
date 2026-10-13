@@ -1,0 +1,42 @@
+import { EffectCatalog } from '../../core/effects/catalog';
+import { changeSlideEffect, setSlideDuration, setSlideProp } from '../../core/commands';
+import { useEditorStore, useSelectedSlide } from '../state/EditorContext';
+import { FieldEditor } from '../fields/FieldEditor';
+
+/** 右侧属性面板：换效果、改内容、调时长 */
+export function Inspector() {
+  const store = useEditorStore();
+  const slide = useSelectedSlide();
+  const meta = EffectCatalog.require(slide.effect);
+
+  return (
+    <div className="inspector">
+      <div className="section-title">效果</div>
+      <div className="effect-grid">
+        {EffectCatalog.list().map((e) => (
+          <button key={e.type} className={'effect-chip' + (e.type === slide.effect ? ' on' : '')}
+            onClick={() => store.dispatch(changeSlideEffect(slide.id, e.type))} title={e.description}>
+            {e.name}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">{meta.description}</p>
+
+      <div className="section-title">内容</div>
+      {meta.fields.map((f) => (
+        <FieldEditor key={slide.id + f.key} field={f} value={slide.props[f.key]}
+          onChange={(v) => store.dispatch(setSlideProp(slide.id, f.key, v))}
+          onCommit={store.sealHistory} />
+      ))}
+
+      <div className="section-title">时长</div>
+      <label className="field inline" htmlFor="field-duration">
+        <input id="field-duration" type="range" min={3} max={15} step={0.5} value={slide.duration}
+          onChange={(e) => store.dispatch(setSlideDuration(slide.id, Number(e.target.value)))}
+          onPointerUp={store.sealHistory} />
+        <span>{slide.duration} 秒</span>
+      </label>
+      <p className="muted small">导出视频时每页播放这么久。放映时每页会停在最后的画面，等你翻页。</p>
+    </div>
+  );
+}

@@ -1,0 +1,53 @@
+import { useCallback, useState } from 'react';
+import { insertSlide, replaceDocument } from '../core/commands';
+import { indexOfSlide } from '../core/model/queries';
+import { useDocument, useEditorStore, useSelectedSlide } from './state/EditorContext';
+import { useShortcuts } from './shortcuts/useShortcuts';
+import { saveProjectFile } from './actions/project';
+import { Toolbar } from './layout/Toolbar';
+import { SlidePanel } from './layout/SlidePanel';
+import { Stage } from './layout/Stage';
+import { Inspector } from './layout/Inspector';
+import { StatusBar } from './layout/StatusBar';
+import { AddSlideDialog } from './dialogs/AddSlideDialog';
+import { OutlineDialog } from './dialogs/OutlineDialog';
+import { ExportDialog } from './dialogs/ExportDialog';
+import { Presenter } from './presenter/Presenter';
+
+type Dialog = null | 'add' | 'outline' | 'export';
+
+/** 应用外壳：只负责布局和对话框开关，具体功能都在各自的组件里 */
+export function App() {
+  const store = useEditorStore();
+  const doc = useDocument();
+  const slide = useSelectedSlide();
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [presentFrom, setPresentFrom] = useState<number | null>(null);
+
+  const present = useCallback(() => setPresentFrom(Math.max(0, indexOfSlide(store.getState().doc, store.getState().selectedId))), [store]);
+  useShortcuts({ present, saveProject: () => { saveProjectFile(store.getState().doc).catch(() => {}); } }, dialog === null && presentFrom === null);
+
+  return (
+    <div className="app">
+      <Toolbar onOutline={() => setDialog('outline')} onExport={() => setDialog('export')} onPresent={present} />
+      <main className="workspace">
+        <SlidePanel onAdd={() => setDialog('add')} />
+        <section className="center">
+          <Stage slide={slide} theme={doc.theme} />
+        </section>
+        <aside className="side"><Inspector /></aside>
+      </main>
+      <StatusBar />
+
+      {dialog === 'add' && (
+        <AddSlideDialog onClose={() => setDialog(null)} onPick={(effect) => { store.dispatch(insertSlide(effect, store.getState().selectedId)); setDialog(null); }} />
+      )}
+      {dialog === 'outline' && (
+        <OutlineDialog accent={doc.theme.accent} onClose={() => setDialog(null)}
+          onApply={(d) => { store.dispatch(replaceDocument(d, '从大纲生成')); setDialog(null); }} />
+      )}
+      {dialog === 'export' && <ExportDialog doc={doc} onClose={() => setDialog(null)} />}
+      {presentFrom !== null && <Presenter doc={doc} start={presentFrom} onExit={() => setPresentFrom(null)} />}
+    </div>
+  );
+}

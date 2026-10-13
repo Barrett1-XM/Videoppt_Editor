@@ -1,0 +1,21 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+dist-single/
+*.tsbuildinfo
+coverage/
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# 日志与本地环境
+*.log
+npm-debug.log*
+.env
+.env.local
