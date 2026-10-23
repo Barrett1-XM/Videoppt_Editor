@@ -14,9 +14,11 @@ export function mapSlide(doc: Presentation, id: string, fn: (s: Slide) => Slide)
   return changed ? { ...doc, slides } : doc;
 }
 
-/** 换掉一页的布局表（undefined = 全部恢复默认，字段直接去掉，不留空对象） */
-export function withElements(s: Slide, elements: Slide['elements']): Slide {
-  if (elements === s.elements) return s;
-  const { elements: _old, ...rest } = s;
-  return elements ? { ...rest, elements } : rest;
+/** 换掉一页的元素布局表或入场动画表（undefined = 全部恢复默认，字段直接去掉，不留空对象） */
+export function withSlideMap<K extends 'elements' | 'motions'>(s: Slide, field: K, value: Slide[K]): Slide {
+  if (value === s[field]) return s;
+  const next = { ...s };
+  if (value) next[field] = value;
+  else delete next[field];
+  return next;
 }

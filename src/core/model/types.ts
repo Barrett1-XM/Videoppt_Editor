@@ -22,6 +22,22 @@ export interface Slide {
    * 只存改过的元素；没有这个字段 = 全部使用效果的默认布局。
    */
   elements?: Record<string, ElementLayout>;
+  /**
+   * 用户给元素换的入场动画，键是元素名。没有的元素使用效果自带的入场动画。
+   */
+  motions?: Record<string, EnterMotion>;
+}
+
+/** 一个元素的入场动画。preset 见 core/motion/catalog.ts，其余字段缺省时用默认值 */
+export interface EnterMotion {
+  /** 入场动画预设 */
+  preset: string;
+  /** 动画曲线 */
+  easing?: string;
+  /** 从这一页开始到动画开始的时间（秒） */
+  delay?: number;
+  /** 动画时长（秒） */
+  duration?: number;
 }
 
 /**
@@ -42,6 +58,8 @@ export interface ElementLayout {
 export interface Theme {
   /** 强调色（#rrggbb），所有效果共用 */
   accent: string;
+  /** 整体节奏：所有动画的播放速度倍数，1 = 原速，越大越快。缺省为 1 */
+  pace?: number;
 }
 
 /** 一份演示文稿 */

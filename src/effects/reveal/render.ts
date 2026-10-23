@@ -95,7 +95,8 @@ export const render: EffectRenderer = {
     return {
       root,
       update(t) {
-        const k = easeOutCubic(seg(t, 0.2, 2.2));
+        const tp = ctx.entranceTime('product', t);
+        const k = easeOutCubic(seg(tp, 0.2, 2.2));
         const orbit = easeInOutCubic(seg(t, 0, 4.5));
         const cam = ctx.camera;
         const ang = lerp(0.55, 0, orbit) + Math.sin(t * 0.25) * 0.03 * orbit;
@@ -109,16 +110,17 @@ export const render: EffectRenderer = {
         pivot.position.z = lerp(-9, 0, k);
         pivot.rotation.y = lerp(-1.1, 0, k);
         pivot.position.y = Math.sin(t * 0.9) * 0.04 * k;
-        cardMat.opacity = easeOutCubic(seg(t, 0.2, 0.9));
+        cardMat.opacity = easeOutCubic(seg(tp, 0.2, 0.9));
         reflMat.opacity = cardMat.opacity;
 
         glow.mat.opacity = 0.35 * easeInOutCubic(seg(t, 1.2, 1.8)) * (0.9 + 0.1 * Math.sin(t * 1.7));
         glow.mesh.scale.set(lerp(0.6, 1.3, easeOutCubic(seg(t, 1.2, 2))), 0.7, 1);
 
-        title.revealRise(t, 2.0, 0.05, 0.8, 0.25);
-        const sw = seg(t, 3.0, 1.2);
+        const tt = ctx.entranceTime('title', t);
+        title.revealRise(tt, 2.0, 0.05, 0.8, 0.25);
+        const sw = seg(tt, 3.0, 1.2);
         title.sweep(-6 + 12 * sw, sw > 0 && sw < 1 ? 0.8 : 0);
-        sub.setOpacity(easeOutCubic(seg(t, 2.8, 1.0)));
+        sub.setOpacity(easeOutCubic(seg(ctx.entranceTime('subtitle', t), 2.8, 1.0)));
       },
       dispose: () => disposeTree(root),
     };

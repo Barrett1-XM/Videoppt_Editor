@@ -203,3 +203,17 @@ textarea.outline { width: 100%; background: var(--bg); border: 1px solid var(--l
 .link:hover { text-decoration: underline; }
 .el-box.label-below .el-label { bottom: auto; top: 100%; margin: 4px 0 0; }
 .element-list .icon { font-size: 15px; }
+
+/* ---- 属性面板：入场动画 ---- */
+.motion-panel { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 4px; }
+.sub-title { font-size: 12px; color: var(--muted); margin: 8px 0 6px; }
+.chip-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 4px; }
+.chip-grid.three { grid-template-columns: repeat(3, 1fr); }
+.chip {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 2px; cursor: pointer;
+  font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chip:hover { border-color: #3a3f4b; }
+.chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.pace { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.pace input { width: 90px; accent-color: var(--accent); }

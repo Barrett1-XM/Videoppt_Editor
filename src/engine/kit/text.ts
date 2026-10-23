@@ -114,6 +114,8 @@ export class TextLine {
       cx += w;
       u += widths[i];
     });
+    // 让入场动画的"逐字"预设能找到每个字
+    this.group.userData.motionUnits = this.chars.map((ch) => ch.mesh);
   }
 
   /** 统一设置扫光位置（世界坐标 x）和强度 */

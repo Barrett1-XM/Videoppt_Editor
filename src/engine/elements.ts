@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { resolveLayout, type ElementLayouts } from '../core/layout/layout';
+import { resolveMotion, type EnterMotions, type ResolvedMotion } from '../core/motion/motion';
+import type { ElementDef } from '../core/effects/types';
 import { isExcludedFromBounds } from './kit/bounds';
+import { applyEnterMotion } from './motion/apply';
 
 /** 元素在画面上的位置，归一化到 0~1（左上角为原点，y 向下），和画布实际像素无关 */
 export interface ScreenRect {
@@ -23,7 +26,12 @@ export interface ElementAnchor {
 interface Slot {
   group: THREE.Group;
   anchor: THREE.Vector3;
+  /** 用户换的入场动画（没有 = 用效果自带的） */
+  motion?: ResolvedMotion;
 }
+
+/** 元素被换了入场动画时，效果自带的入场动画直接跳到结束：用这个时间算 */
+export const ENTRANCE_DONE = 1e4;
 
 const _v = new THREE.Vector3();
 const _box = new THREE.Box3();
@@ -34,18 +42,22 @@ const _hit = [new THREE.Vector3(), new THREE.Vector3()];
 /**
  * 一页里所有可调整元素的容器。
  *
- * 每个元素是一个 Group（"槽位"）：效果把元素的内容放进去，位置写成相对锚点的坐标；
- * 槽位自身的变换只由这里根据用户布局设置，效果的 update(t) 不能改它。
- * 这样"入场动画"（效果负责）和"用户摆放"（布局层负责）互不干扰，叠加后仍然是时间的纯函数。
+ * 每个元素是一个 Group（"槽位"）：效果把元素的内容放进去，位置写成相对锚点的坐标。
+ * 槽位自身的变换归引擎管：用户布局决定它的位置、缩放、可见性；用户换的入场动画在渲染时
+ * 临时叠加在它上面，画完立即还原。效果的 update(t) 不能改槽位自身的变换。
+ * 这样效果自带的动画、用户摆放、用户换的入场动画三者互不干扰，叠加后仍然是时间的纯函数。
  */
 export class ElementSlots {
   private slots = new Map<string, Slot>();
+  private readonly defs: Map<string, ElementDef>;
 
   /** declared：效果元数据里声明的元素，只允许创建这些 */
-  constructor(private readonly declared: readonly string[]) {}
+  constructor(declared: readonly ElementDef[]) {
+    this.defs = new Map(declared.map((d) => [d.key, d]));
+  }
 
   create(key: string, anchor: ElementAnchor = {}): THREE.Group {
-    if (!this.declared.includes(key)) throw new Error(`元素 ${key} 没有在效果元数据的 elements 里声明`);
+    if (!this.defs.has(key)) throw new Error(`元素 ${key} 没有在效果元数据的 elements 里声明`);
     if (this.slots.has(key)) throw new Error(`元素 ${key} 被创建了两次`);
     const a = new THREE.Vector3(anchor.x ?? 0, anchor.y ?? 0, anchor.z ?? 0);
     const group = new THREE.Group();
@@ -57,7 +69,7 @@ export class ElementSlots {
 
   /** 效果创建完后调用：声明了却没创建的元素会让编辑器出现"选不中"的条目，直接报错 */
   assertComplete() {
-    const missing = this.declared.filter((k) => !this.slots.has(k));
+    const missing = [...this.defs.keys()].filter((k) => !this.slots.has(k));
     if (missing.length) throw new Error(`效果声明了元素但没有创建：${missing.join('、')}`);
   }
 
@@ -73,6 +85,26 @@ export class ElementSlots {
       group.scale.setScalar(l.scale);
       group.visible = !l.hidden;
     }
+  }
+
+  /** 设置用户换的入场动画（没有的元素恢复成效果自带的） */
+  setMotions(motions: EnterMotions | undefined) {
+    for (const [key, slot] of this.slots) {
+      const m = motions?.[key];
+      slot.motion = m ? resolveMotion(m, this.defs.get(key)!.enterAt) : undefined;
+    }
+  }
+
+  /** 效果自带的入场动画该用的时间：元素被换了入场动画时直接跳到结束 */
+  entranceTime(key: string, t: number): number {
+    return this.slots.get(key)?.motion ? ENTRANCE_DONE : t;
+  }
+
+  /** 在时间 t 把用户换的入场动画叠加上去；画完这一帧后调用返回的函数还原 */
+  applyMotions(t: number): () => void {
+    const undo: (() => void)[] = [];
+    for (const slot of this.slots.values()) if (slot.motion) undo.push(applyEnterMotion(slot.group, slot.motion, t));
+    return () => undo.forEach((u) => u());
   }
 
   /** 元素在画面上的包围矩形。隐藏、没有内容或在镜头后面时返回 null */

@@ -14,7 +14,8 @@
 │ engine/     渲染引擎（Three.js）：一页在时间 t 的画面          │
 ├────────────────────────────────────────────────────────────┤
 │ core/       核心层（纯 TypeScript）：文档模型、命令、撤销、     │
-│             状态仓库、文件读写、大纲导入、元素布局与吸附        │
+│             状态仓库、文件读写、大纲导入、元素布局与吸附、      │
+│             入场动画目录                                       │
 └────────────────────────────────────────────────────────────┘
 ```
 
@@ -55,14 +56,18 @@
 ## 三、文档模型（`core/model`）
 
 ```ts
-Presentation  { schemaVersion, id, title, theme: { accent }, slides: Slide[] }
-Slide         { id, effect, duration, props, elements? }
-ElementLayout { dx?, dy?, scale?, hidden? }   // elements 的值，键是元素名
+Presentation  { schemaVersion, id, title, theme: { accent, pace? }, slides: Slide[] }
+Slide         { id, effect, duration, props, elements?, motions? }
+ElementLayout { dx?, dy?, scale?, hidden? }               // elements 的值，键是元素名
+EnterMotion   { preset, easing?, delay?, duration? }      // motions 的值，键是元素名
 ```
 
 - `elements`：用户对页面元素的布局调整（v3 起）。存的是**相对效果默认布局的偏移**，不是绝对坐标，
   因为默认位置会随内容变（产品图的宽高比决定标题放多高）。只存改过的元素和字段，
   规范化规则（范围、默认值、小数位）全部在 `core/layout/layout.ts`。
+- `motions`：用户给元素换的入场动画。没有的元素用效果自带的入场。预设和曲线的目录（id、名字、
+  推荐曲线）在 `core/motion/catalog.ts`，实现在 `engine/motion/presets.ts`，单元测试保证两边一一对应。
+- `theme.pace`：整体节奏，所有动画的速度倍数（0.6～1.6，缺省 1）。只影响动画快慢，不影响页面时长和淡入淡出。
 
 - `schemaVersion`：结构版本。**改结构必须** +1，并在 `migrate.ts` 里加一步 `n → n+1`。旧步骤永远不改。
 - 所有外部来的数据（工程文件、本地草稿、以后的云端）一律走 `parseProject / loadProject`：
@@ -101,6 +106,11 @@ root.add(titleEl);
 用户摆放（布局层负责）互不干扰。声明了必须创建、没声明不能创建，否则加载时直接报错。
 光晕、倒影这类跟着元素走但不该撑大选择框的装饰物，用 `excludeFromBounds()` 标记。
 
+**第三条硬规则：元素的"入场"用 `ctx.entranceTime(key, t)` 算。** 用户给元素换了入场动画时，
+它返回一个很大的时间，让效果自带的入场直接处于完成状态，由引擎叠加用户选的动画
+（`engine/motion/apply.ts`：渲染前叠加到槽位上，画完立即还原，所以仍然是纯函数）。
+内容本身的动画（数字滚动、柱子升高）继续用 `t`。逐字预设通过 `TextLine` 登记的 `userData.motionUnits` 找到每个字。
+
 新增效果：建文件夹 → 写 meta 和 render → 加进 `effects/index.ts` 的 `BUILTIN_EFFECTS` 和 `effects/metas.ts`。
 编辑器的效果列表、属性面板、添加页对话框、导出都会自动支持。常用积木在 `engine/kit/`。
 
@@ -111,7 +121,8 @@ root.add(titleEl);
 | `Engine.ts` | 一个 canvas 一个实例；`load(slide, theme)` 准备一页，`render(t, fade)` 画一帧 |
 | `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出 |
 | `timeline.ts` | 淡入淡出、帧数、定格时刻等时间纯函数 |
-| `elements.ts` | 元素槽位：应用用户布局；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
+| `elements.ts` | 元素槽位：应用用户布局和入场动画；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
+| `motion/` | 入场动画：15 种预设、6 种曲线的实现，以及叠加/还原 |
 | `assets.ts` | 图片加载与缓存 |
 | `registry.ts` | 效果类型 → 渲染器 |
 | `kit/` | 写效果用的积木：缓动、随机数、逐字文字、粒子、光晕、画布工具 |
@@ -148,8 +159,8 @@ app/
 ## 八、质量关卡
 
 `npm run check` = 类型检查 + 分层检查 + 单元测试（`tests/`，Vitest）。`npm run build` 会先跑它，不通过不出包。
-单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、大纲导入、时间函数、元素布局与吸附；
-以及引擎的元素槽位（Three.js 的数学部分在 Node 里也能跑）。
+单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、大纲导入、时间函数、元素布局与吸附、入场动画；
+以及引擎的元素槽位和入场动画叠加（Three.js 的数学部分在 Node 里也能跑）。
 
 ## 九、这套架构为后续功能留好的位置
 

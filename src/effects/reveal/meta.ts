@@ -14,8 +14,8 @@ export const meta: EffectMeta = {
   ],
   defaults: { title: '全新 NOVA X1', subtitle: '一体成型航空铝机身 · 仅重 189 克', image: '' },
   elements: [
-    { key: 'title', label: '标题' },
-    { key: 'product', label: '产品图' },
-    { key: 'subtitle', label: '说明' },
+    { key: 'title', label: '标题', enterAt: 2.0 },
+    { key: 'product', label: '产品图', enterAt: 0.2 },
+    { key: 'subtitle', label: '说明', enterAt: 2.8 },
   ],
 };

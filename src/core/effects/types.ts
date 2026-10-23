@@ -18,6 +18,11 @@ export interface ElementDef {
   key: string;
   /** 给用户看的名字 */
   label: string;
+  /**
+   * 效果自带动画里这个元素开始入场的时间（秒）。用户换成别的入场动画时，以它作为默认延迟，
+   * 保证换了动画元素还是按原来的先后顺序出场。
+   */
+  enterAt: number;
 }
 
 export type EffectCategory = 'opening' | 'content' | 'data' | 'closing';

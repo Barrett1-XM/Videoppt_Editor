@@ -15,6 +15,12 @@ export interface EffectContext {
    * 不要在 update(t) 里改这个 Group 自身的位置/缩放/可见性——那是用户布局的地盘；动画请作用在它的子对象上。
    */
   element(key: string, anchor?: ElementAnchor): THREE.Group;
+  /**
+   * 元素自带入场动画应该用的时间。用户给这个元素换了入场动画时，返回一个很大的值，
+   * 让效果自带的入场直接处于"已完成"状态，由引擎播放用户选的动画。
+   * 只用在"入场"上（淡入、飞入、逐字升起……）；内容本身的动画（数字滚动、柱子升高）继续用 t。
+   */
+  entranceTime(key: string, t: number): number;
 }
 
 /**

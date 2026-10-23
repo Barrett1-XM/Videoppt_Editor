@@ -79,12 +79,13 @@ export const render: EffectRenderer = {
         pMat.uniforms.time.value = t;
         pMat.uniforms.opacity.value = 0.5 * easeOutCubic(seg(t, 0, 1));
 
-        title.revealRise(t, 0.2, 0.05, 0.8, 0.25);
+        title.revealRise(ctx.entranceTime('title', t), 0.2, 0.05, 0.8, 0.25);
         cards.forEach(({ m, mat, x }, i) => {
-          const k = easeOutCubic(seg(t, 0.7 + i * 0.35, 1.3));
+          const te = ctx.entranceTime('card' + (i + 1), t);
+          const k = easeOutCubic(seg(te, 0.7 + i * 0.35, 1.3));
           m.position.set(lerp(x * 0.6, 0, k), Math.sin(t * 0.8 + i * 1.7) * 0.04 * k, lerp(-8, 0, k));
           m.rotation.set(lerp(0.5, 0, k), lerp(-0.9, 0, k), 0);
-          mat.opacity = easeOutCubic(seg(t, 0.7 + i * 0.35, 0.6));
+          mat.opacity = easeOutCubic(seg(te, 0.7 + i * 0.35, 0.6));
         });
       },
       dispose: () => disposeTree(root),

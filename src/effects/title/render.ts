@@ -48,15 +48,16 @@ export const render: EffectRenderer = {
         pMat.uniforms.opacity.value = easeOutCubic(seg(t, 0, 1.5));
         glow.mat.opacity = 0.18 * easeInOutCubic(seg(t, 0.8, 2)) + 0.03 * Math.sin(t * 1.3);
 
-        title.revealRise(t, 0.4, 0.07, 0.9);
-        const sw = seg(t, 1.7, 1.4);
+        const tt = ctx.entranceTime('title', t);
+        title.revealRise(tt, 0.4, 0.07, 0.9);
+        const sw = seg(tt, 1.7, 1.4);
         title.sweep(-7 + 14 * easeInOutCubic(sw), sw > 0 && sw < 1 ? 0.9 : 0);
 
-        const lk = easeOutCubic(seg(t, 1.3, 1.0));
+        const lk = easeOutCubic(seg(ctx.entranceTime('divider', t), 1.3, 1.0));
         line.scale.x = Math.max(0.0001, lk * Math.min(title.width * fit * 0.6, 5));
         (line.material as THREE.MeshBasicMaterial).opacity = lk;
 
-        const sk = easeOutCubic(seg(t, 1.9, 1.2));
+        const sk = easeOutCubic(seg(ctx.entranceTime('subtitle', t), 1.9, 1.2));
         sub.setOpacity(sk);
         sub.group.position.y = -(1 - sk) * 0.15;
       },

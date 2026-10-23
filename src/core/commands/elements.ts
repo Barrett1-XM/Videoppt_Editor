@@ -1,9 +1,10 @@
 import type { Command } from './types';
-import type { ElementLayout } from '../model/types';
-import { mapSlide, withElements } from './helpers';
+import type { ElementLayout, EnterMotion } from '../model/types';
+import { mapSlide, withSlideMap } from './helpers';
 import { patchLayout, sameLayout, setLayoutIn } from '../layout/layout';
+import { normalizeMotion } from '../motion/motion';
 
-/** 元素布局相关的编辑命令：拖动、缩放、隐藏、恢复默认 */
+/** 元素相关的编辑命令：布局（拖动、缩放、隐藏、恢复默认）和入场动画 */
 
 /**
  * 修改一个元素的布局（只改 patch 里给出的字段）。
@@ -18,7 +19,7 @@ export function setElementLayout(slideId: string, key: string, patch: ElementLay
         const current = s.elements?.[key];
         const next = patchLayout(current, patch);
         if (sameLayout(current, next)) return s;
-        return withElements(s, setLayoutIn(s.elements, key, next));
+        return withSlideMap(s, 'elements', setLayoutIn(s.elements, key, next));
       }),
   };
 }
@@ -31,7 +32,7 @@ export function setElementHidden(slideId: string, key: string, hidden: boolean):
 export function resetElementLayout(slideId: string, key: string): Command {
   return {
     label: '恢复元素默认布局',
-    run: (doc) => mapSlide(doc, slideId, (s) => (s.elements?.[key] ? withElements(s, setLayoutIn(s.elements, key, undefined)) : s)),
+    run: (doc) => mapSlide(doc, slideId, (s) => (s.elements?.[key] ? withSlideMap(s, 'elements', setLayoutIn(s.elements, key, undefined)) : s)),
   };
 }
 
@@ -39,6 +40,27 @@ export function resetElementLayout(slideId: string, key: string): Command {
 export function resetSlideLayout(slideId: string): Command {
   return {
     label: '恢复本页默认布局',
-    run: (doc) => mapSlide(doc, slideId, (s) => withElements(s, undefined)),
+    run: (doc) => mapSlide(doc, slideId, (s) => withSlideMap(s, 'elements', undefined)),
+  };
+}
+
+/**
+ * 修改一个元素的入场动画。patch 里没给的字段沿用当前值；
+ * 传 null 表示恢复成效果自带的入场动画。
+ */
+export function setElementMotion(slideId: string, key: string, patch: Partial<EnterMotion> | null, label = '修改入场动画'): Command {
+  return {
+    label,
+    mergeKey: `motion:${slideId}:${key}`,
+    run: (doc) =>
+      mapSlide(doc, slideId, (s) => {
+        const current = s.motions?.[key];
+        const next = patch === null ? undefined : normalizeMotion({ ...current, ...patch });
+        if (JSON.stringify(current) === JSON.stringify(next)) return s;
+        const motions = { ...s.motions };
+        if (next) motions[key] = next;
+        else delete motions[key];
+        return withSlideMap(s, 'motions', Object.keys(motions).length ? motions : undefined);
+      }),
   };
 }

@@ -107,12 +107,12 @@ export const render: EffectRenderer = {
         halo.mat.opacity = 0.2 * easeOutCubic(seg(t, 1.6, 1.5));
         halo.mesh.scale.set(1.5, 0.6, 1);
 
-        const lk = easeOutCubic(seg(t, 1.6, 1.2));
+        const lk = easeOutCubic(seg(ctx.entranceTime('logo', t), 1.6, 1.2));
         setLogoOpacity(lk);
         const s = lerp(0.88, 1, lk) + 0.01 * Math.sin(t * 0.7) * lk;
         logo.scale.setScalar(baseScale * s);
 
-        const sk = easeOutCubic(seg(t, 2.6, 1.2));
+        const sk = easeOutCubic(seg(ctx.entranceTime('slogan', t), 2.6, 1.2));
         slogan.setOpacity(sk);
         slogan.group.position.y = -(1 - sk) * 0.12;
       },

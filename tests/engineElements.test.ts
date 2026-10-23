@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { ElementSlots } from '../src/engine/elements';
 import { excludeFromBounds } from '../src/engine/kit/bounds';
 
+const defs = (...keys: string[]) => keys.map((key) => ({ key, label: key, enterAt: 0 }));
+
 /** 和引擎默认镜头一致：正对画面，距离 10 */
 function camera() {
   const cam = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 200);
@@ -14,7 +16,7 @@ function camera() {
 
 function setup() {
   const root = new THREE.Group();
-  const slots = new ElementSlots(['title', 'card']);
+  const slots = new ElementSlots(defs('title', 'card'));
   const title = slots.create('title', { y: 1 });
   title.add(new THREE.Mesh(new THREE.PlaneGeometry(4, 1)));
   const card = slots.create('card', { y: -1 });
@@ -26,7 +28,7 @@ function setup() {
 
 describe('引擎：元素槽位', () => {
   it('只能创建声明过的元素，声明了就必须创建', () => {
-    const slots = new ElementSlots(['title', 'subtitle']);
+    const slots = new ElementSlots(defs('title', 'subtitle'));
     expect(() => slots.create('ghost')).toThrow();
     slots.create('title');
     expect(() => slots.create('title')).toThrow();

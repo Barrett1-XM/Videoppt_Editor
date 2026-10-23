@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Engine, fadeAt, holdTime } from '../../engine';
 import type { Slide, Theme } from '../../core/model/types';
 import { ElementOverlay, type StageControls } from './ElementOverlay';
+import { previewBus } from '../state/previewBus';
 
 /**
  * 编辑区中间的画布：循环播放当前这一页，可拖动时间轴；
@@ -56,10 +57,23 @@ export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
     });
   }, [slide.effect, JSON.stringify(slide.props), theme.accent]);
 
-  // 只改了布局（拖动、缩放、隐藏）：不重建场景，立即生效
+  // 只改了布局、入场动画或节奏：不重建场景，立即生效
   useEffect(() => {
     engineRef.current?.setLayout(slide.elements);
   }, [JSON.stringify(slide.elements)]);
+  useEffect(() => {
+    engineRef.current?.setMotions(slide.motions);
+  }, [JSON.stringify(slide.motions)]);
+  useEffect(() => {
+    engineRef.current?.setPace(theme.pace);
+  }, [theme.pace]);
+
+  // 别处（例如换了入场动画）请求从头播放
+  useEffect(() => previewBus.onReplay(() => {
+    state.current.t = 0;
+    state.current.playing = true;
+    setPlaying(true);
+  }), []);
 
   const seek = (t: number) => { state.current.t = t; setTime(t); };
 

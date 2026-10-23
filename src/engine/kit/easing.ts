@@ -11,3 +11,9 @@ export const easeOutBack = (k: number) => {
   return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
 };
 
+export const easeInOutQuart = (k: number) => (k < 0.5 ? 8 * k * k * k * k : 1 - Math.pow(-2 * k + 2, 4) / 2);
+export const easeOutElastic = (k: number) => {
+  if (k <= 0) return 0;
+  if (k >= 1) return 1;
+  return Math.pow(2, -10 * k) * Math.sin((k * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
+};

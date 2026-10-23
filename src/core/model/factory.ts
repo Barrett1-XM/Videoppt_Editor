@@ -24,5 +24,6 @@ export function createPresentation(init: Partial<Omit<Presentation, 'schemaVersi
 export function cloneSlide(s: Slide): Slide {
   const copy: Slide = { ...s, id: createId(), props: { ...s.props } };
   if (s.elements) copy.elements = Object.fromEntries(Object.entries(s.elements).map(([k, l]) => [k, { ...l }]));
+  if (s.motions) copy.motions = Object.fromEntries(Object.entries(s.motions).map(([k, m]) => [k, { ...m }]));
   return copy;
 }

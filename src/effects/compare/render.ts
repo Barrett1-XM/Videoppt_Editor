@@ -118,7 +118,8 @@ export const render: EffectRenderer = {
         cam.position.set(lerp(-3.5, 0.3, o) + Math.sin(t * 0.3) * 0.15 * o, lerp(2.4, 0.5, o), lerp(12.5, 10.5, o));
         cam.lookAt(0, -0.1, 0);
 
-        title.revealRise(t, 0.2, 0.05, 0.8, 0.25);
+        // 柱子升起、数值滚动是对比图的内容，始终播放；换入场动画只换整体出场方式
+        title.revealRise(ctx.entranceTime('title', t), 0.2, 0.05, 0.8, 0.25);
         const lk = easeOutCubic(seg(t, 0.8, 1.4));
         const rk = easeOutCubic(seg(t, 1.4, 1.8));
         left.scale.y = Math.max(0.001, lh * lk);

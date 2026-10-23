@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Slide, Theme } from '../core/model/types';
 import type { ElementLayouts } from '../core/layout/layout';
+import { resolvePace, type EnterMotions } from '../core/motion/motion';
 import { EffectCatalog } from '../core/effects/catalog';
 import type { EffectInstance } from './types';
 import { RendererRegistry } from './registry';
@@ -20,6 +21,8 @@ export class Engine {
   private instance?: EffectInstance;
   private slots?: ElementSlots;
   private layouts?: ElementLayouts;
+  private motions?: EnterMotions;
+  private pace = 1;
   private key = '';
   private loading = 0;
 
@@ -40,12 +43,14 @@ export class Engine {
 
   /**
    * 加载一页。resolve 之后即可 render。
-   * 内容（效果、文字、图片、主题）没变时只更新布局，不重建场景，所以拖动元素很轻。
+   * 内容（效果、文字、图片、主题色）没变时只更新布局、入场动画和节奏，不重建场景，所以拖动、试动画都很轻。
    */
   async load(slide: Slide, theme: Theme) {
-    const key = JSON.stringify([slide.effect, slide.props, theme]);
+    this.pace = resolvePace(theme.pace);
+    const key = JSON.stringify([slide.effect, slide.props, theme.accent]);
     if (key === this.key) {
       this.setLayout(slide.elements);
+      this.setMotions(slide.motions);
       return;
     }
     const token = ++this.loading;
@@ -56,14 +61,20 @@ export class Engine {
     if (document.fonts?.ready) await document.fonts.ready;
     if (token !== this.loading) return; // 期间又有新的加载请求，放弃这次
     this.clear();
-    const slots = new ElementSlots(meta.elements.map((e) => e.key));
+    const slots = new ElementSlots(meta.elements);
     this.instance = renderer.create(
-      { camera: this.camera, accent: new THREE.Color(theme.accent), images, element: (k, a) => slots.create(k, a) },
+      {
+        camera: this.camera, accent: new THREE.Color(theme.accent), images,
+        element: (k, a) => slots.create(k, a),
+        entranceTime: (k, t) => slots.entranceTime(k, t),
+      },
       { ...meta.defaults, ...slide.props },
     );
     slots.assertComplete();
     this.layouts = slide.elements;
+    this.motions = slide.motions;
     slots.apply(this.layouts);
+    slots.setMotions(this.motions);
     this.slots = slots;
     this.scene.add(this.instance.root);
     this.key = key;
@@ -73,6 +84,17 @@ export class Engine {
   setLayout(layouts: ElementLayouts | undefined) {
     this.layouts = layouts;
     this.slots?.apply(layouts);
+  }
+
+  /** 只更新用户换的入场动画，立即生效 */
+  setMotions(motions: EnterMotions | undefined) {
+    this.motions = motions;
+    this.slots?.setMotions(motions);
+  }
+
+  /** 整体节奏（动画速度倍数），立即生效 */
+  setPace(pace: number | undefined) {
+    this.pace = resolvePace(pace);
   }
 
   // ---- 元素查询：都基于最近一次 render 时的镜头，给编辑器的选择框、点选和拖动用 ----
@@ -101,13 +123,17 @@ export class Engine {
 
   /** 画出当前页在时间 t 的一帧。fade 是整体亮度（0 黑场 ~ 1 正常） */
   render(t: number, fade = 1) {
+    // 整体节奏只影响动画速度；t 仍是真实时间（淡入淡出、页面时长都按真实时间算）
+    const at = Math.max(0, t) * this.pace;
     this.camera.position.set(0, 0, 10);
     this.camera.fov = 35;
     this.camera.lookAt(0, 0, 0);
-    this.instance?.update(Math.max(0, t));
+    this.instance?.update(at);
     this.camera.updateProjectionMatrix();
+    const restore = this.slots?.applyMotions(at);
     this.pipeline.setFade(fade);
     this.pipeline.composer.render();
+    restore?.();
   }
 
   clear() {

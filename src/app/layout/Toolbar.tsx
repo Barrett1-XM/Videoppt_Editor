@@ -1,4 +1,5 @@
-import { setAccent, setTitle } from '../../core/commands';
+import { setAccent, setPace, setTitle } from '../../core/commands';
+import { PACE_MAX, PACE_MIN, resolvePace } from '../../core/motion';
 import { useEditor, useEditorStore } from '../state/EditorContext';
 import { FileMenu } from './FileMenu';
 
@@ -9,6 +10,7 @@ export function Toolbar({ onOutline, onExport, onPresent }: { onOutline: () => v
   const store = useEditorStore();
   const title = useEditor((s) => s.doc.title);
   const accent = useEditor((s) => s.doc.theme.accent);
+  const pace = useEditor((s) => resolvePace(s.doc.theme.pace));
   const canUndo = useEditor((s) => s.canUndo);
   const canRedo = useEditor((s) => s.canRedo);
   const undoLabel = useEditor((s) => s.undoLabel);
@@ -32,6 +34,12 @@ export function Toolbar({ onOutline, onExport, onPresent }: { onOutline: () => v
           <input type="color" value={accent} onChange={(e) => store.dispatch(setAccent(e.target.value))} onBlur={store.sealHistory} />
         </label>
       </div>
+      <label className="pace" title="整体节奏：所有动画一起变快或变慢" htmlFor="deck-pace">
+        <span>沉稳</span>
+        <input id="deck-pace" type="range" min={PACE_MIN} max={PACE_MAX} step={0.05} value={pace}
+          onChange={(e) => store.dispatch(setPace(Number(e.target.value)))} onPointerUp={store.sealHistory} />
+        <span>动感</span>
+      </label>
       <div className="spacer" />
       <button className="btn ghost" onClick={onOutline}>✦ 从大纲一键生成</button>
       <FileMenu />

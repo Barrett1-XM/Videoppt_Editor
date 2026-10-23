@@ -13,8 +13,8 @@ export const meta: EffectMeta = {
   ],
   defaults: { title: '重新定义影像', subtitle: 'NOVA X1 · 2026 秋季发布会' },
   elements: [
-    { key: 'title', label: '标题' },
-    { key: 'divider', label: '装饰线' },
-    { key: 'subtitle', label: '副标题' },
+    { key: 'title', label: '标题', enterAt: 0.4 },
+    { key: 'divider', label: '装饰线', enterAt: 1.3 },
+    { key: 'subtitle', label: '副标题', enterAt: 1.9 },
   ],
 };

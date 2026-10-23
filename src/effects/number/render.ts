@@ -101,23 +101,25 @@ export const render: EffectRenderer = {
         const v = value * k;
         const shown = Number(v.toFixed(decimals));
         if (shown !== lastShown) { draw(shown); lastShown = shown; }
-        const a = easeOutCubic(seg(t, 0.2, 0.6));
+        // 数字滚动是内容本身，始终播放；淡入、放大、扫光、光环属于入场，可被替换
+        const tn = ctx.entranceTime('number', t);
+        const a = easeOutCubic(seg(tn, 0.2, 0.6));
         numMat.uniforms.opacity.value = a;
-        const s = lerp(0.85, 1, easeOutCubic(seg(t, 0.2, 2.4)));
+        const s = lerp(0.85, 1, easeOutCubic(seg(tn, 0.2, 2.4)));
         num.scale.set(s, s, 1);
-        const sw = seg(t, 2.4, 1.0);
+        const sw = seg(tn, 2.4, 1.0);
         numMat.uniforms.sweepX.value = -6 + 12 * sw;
         numMat.uniforms.sweepStrength.value = sw > 0 && sw < 1 ? 0.7 : 0;
 
         rings.forEach((ring, i) => {
-          const rk = easeOutCubic(seg(t, 0.4 + i * 0.15, 1.6));
+          const rk = easeOutCubic(seg(tn, 0.4 + i * 0.15, 1.6));
           ring.scale.setScalar(lerp(0.6, 1, rk));
           ring.rotation.z = t * (0.25 + i * 0.12) * (i % 2 ? -1 : 1) + i;
           (ring.material as THREE.MeshBasicMaterial).opacity = rk * (0.7 - i * 0.18);
         });
         glow.mat.opacity = 0.22 * easeOutCubic(seg(t, 0.5, 2));
 
-        const ck = easeOutCubic(seg(t, 2.2, 1));
+        const ck = easeOutCubic(seg(ctx.entranceTime('caption', t), 2.2, 1));
         cap.setOpacity(ck);
         cap.group.position.y = -(1 - ck) * 0.15;
       },

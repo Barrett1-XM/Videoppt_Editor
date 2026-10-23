@@ -4,10 +4,11 @@ import { resetElementLayout, resetSlideLayout, setElementHidden, setElementLayou
 import { SCALE_MAX, SCALE_MIN, resolveLayout } from '../../core/layout';
 import { useEditor, useEditorStore } from '../state/EditorContext';
 import { NumberInput } from '../ui/NumberInput';
+import { ElementMotionPanel } from './ElementMotionPanel';
 
 /**
  * 属性面板里的"元素"部分：列出这一页可调整的元素，可以选中、显示/隐藏，
- * 对选中的元素精确调整位置和大小，或者恢复默认布局。
+ * 对选中的元素精确调整位置和大小、换入场动画，或者恢复默认。
  */
 export function ElementSection({ slide }: { slide: Slide }) {
   const store = useEditorStore();
@@ -58,8 +59,9 @@ export function ElementSection({ slide }: { slide: Slide }) {
           </label>
           <button className="btn small ghost" disabled={!slide.elements?.[current.key]}
             onClick={() => store.dispatch(resetElementLayout(slide.id, current.key))}>
-            恢复默认
+            恢复默认位置
           </button>
+          <ElementMotionPanel slide={slide} element={current} />
         </div>
       )}
 

@@ -17,7 +17,7 @@ export const meta: EffectMeta = {
   ],
   defaults: { title: '影像性能', leftLabel: '上一代', leftValue: 40, rightLabel: 'NOVA X1', rightValue: 100, unit: '分' },
   elements: [
-    { key: 'title', label: '标题' },
-    { key: 'chart', label: '对比图' },
+    { key: 'title', label: '标题', enterAt: 0.2 },
+    { key: 'chart', label: '对比图', enterAt: 0.6 },
   ],
 };

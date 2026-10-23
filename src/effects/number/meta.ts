@@ -16,7 +16,7 @@ export const meta: EffectMeta = {
   ],
   defaults: { prefix: '', value: 48, decimals: 0, unit: '小时', caption: '超长续航，一次充电用两天' },
   elements: [
-    { key: 'number', label: '数字' },
-    { key: 'caption', label: '说明' },
+    { key: 'number', label: '数字', enterAt: 0.2 },
+    { key: 'caption', label: '说明', enterAt: 2.2 },
   ],
 };

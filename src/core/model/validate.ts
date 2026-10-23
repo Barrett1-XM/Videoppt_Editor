@@ -1,7 +1,8 @@
 import { EffectCatalog } from '../effects/catalog';
 import { elementKeys } from '../effects/types';
 import { normalizeLayouts } from '../layout/layout';
-import type { Presentation, Slide } from './types';
+import { normalizeMotions, normalizePace } from '../motion/motion';
+import type { Presentation, Slide, Theme } from './types';
 import { SCHEMA_VERSION } from './types';
 import { createId } from './ids';
 
@@ -16,6 +17,13 @@ const clampDuration = (d: unknown) => {
   const n = Number(d);
   return Number.isFinite(n) ? Math.min(60, Math.max(1, n)) : 6;
 };
+
+function normalizeTheme(raw: Partial<Theme> | undefined): Theme {
+  const theme: Theme = { accent: HEX.test(raw?.accent ?? '') ? raw!.accent! : '#3d8bff' };
+  const pace = normalizePace(raw?.pace);
+  if (pace !== undefined) theme.pace = pace;
+  return theme;
+}
 
 export function normalizePresentation(p: Presentation): Presentation {
   if (p.schemaVersion !== SCHEMA_VERSION) throw new ValidationError('文档版本不匹配');
@@ -32,13 +40,15 @@ export function normalizePresentation(p: Presentation): Presentation {
     const slide: Slide = { id, effect: s.effect, duration: clampDuration(s.duration), props };
     const elements = normalizeLayouts(s.elements, elementKeys(meta));
     if (elements) slide.elements = elements;
+    const motions = normalizeMotions(s.motions, elementKeys(meta));
+    if (motions) slide.motions = motions;
     return slide;
   });
   return {
     schemaVersion: SCHEMA_VERSION,
     id: typeof p.id === 'string' && p.id ? p.id : createId(),
     title: typeof p.title === 'string' ? p.title : '未命名演示',
-    theme: { accent: HEX.test(p.theme?.accent ?? '') ? p.theme.accent : '#3d8bff' },
+    theme: normalizeTheme(p.theme),
     slides,
   };
 }

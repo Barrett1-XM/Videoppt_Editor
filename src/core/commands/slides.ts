@@ -3,7 +3,7 @@ import type { PropValue, Slide } from '../model/types';
 import { cloneSlide, createSlide } from '../model/factory';
 import { EffectCatalog } from '../effects/catalog';
 import { indexOfSlide } from '../model/queries';
-import { mapSlide, withElements } from './helpers';
+import { mapSlide, withSlideMap } from './helpers';
 
 /** 所有"页面"相关的编辑命令。每个函数返回一个 Command，纯数据，可测试。 */
 
@@ -85,7 +85,7 @@ export function setSlideDuration(id: string, duration: number): Command {
 
 /**
  * 换效果：保留同名字段（如标题），图片字段不跨效果保留，其余用新效果默认值。
- * 布局调整不保留：不同效果的默认布局完全不同，沿用旧的偏移量只会把元素推到奇怪的位置。
+ * 布局调整和入场动画不保留：不同效果的元素和默认布局完全不同，沿用旧设置只会把元素推到奇怪的位置。
  */
 export function changeSlideEffect(id: string, effect: string): Command {
   return {
@@ -97,7 +97,8 @@ export function changeSlideEffect(id: string, effect: string): Command {
         const props = { ...meta.defaults };
         const imageKeys = new Set(meta.fields.filter((f) => f.kind === 'image').map((f) => f.key));
         for (const k of Object.keys(props)) if (k in s.props && !imageKeys.has(k)) props[k] = s.props[k];
-        return withElements({ ...s, effect, props, duration: meta.defaultDuration }, undefined);
+        const next = withSlideMap({ ...s, effect, props, duration: meta.defaultDuration }, 'elements', undefined);
+        return withSlideMap(next, 'motions', undefined);
       }),
   };
 }

@@ -22,7 +22,7 @@ export function useThumbnails(doc: Presentation) {
       const next: Record<string, string> = {};
       for (const s of doc.slides) {
         if (cancelled) return;
-        const key = JSON.stringify([s.effect, s.props, s.elements, s.duration, doc.theme]);
+        const key = JSON.stringify([s.effect, s.props, s.elements, s.motions, s.duration, doc.theme]);
         let url = cache.current.get(key);
         if (!url) {
           await e.load(s, doc.theme);
