@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
 import {
   TextLine, makeGlow, makeParticles, seg, lerp, easeOutCubic, easeInOutCubic, disposeTree,
-  canvasTexture, roundRect, cssColor, FONT_STACK,
+  canvasTexture, roundRect, cssColor, FONT_STACK, excludeFromBounds,
 } from '../../engine/kit';
 
 /** 把图片（或占位图）画成圆角卡片，同时生成一张渐隐的倒影 */
@@ -67,26 +67,30 @@ export const render: EffectRenderer = {
     glow.mesh.position.set(0, 0.2, -2.5);
     root.add(glow.mesh);
 
+    // 产品图：锚点在卡片中心，飞入动画作用在里面的 pivot 上，倒影跟着走但不算进选择框
+    const cardY = 0.15;
+    const productEl = ctx.element('product', { y: cardY });
+    root.add(productEl);
     const pivot = new THREE.Group();
-    root.add(pivot);
+    productEl.add(pivot);
     const cardMat = new THREE.MeshBasicMaterial({ map: canvasTexture(c), transparent: true, side: THREE.DoubleSide });
     const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cardMat);
-    const cardY = 0.15;
-    card.position.y = cardY;
     pivot.add(card);
     const reflMat = new THREE.MeshBasicMaterial({ map: canvasTexture(rc), transparent: true, depthWrite: false });
-    const refl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), reflMat);
-    refl.position.y = cardY - h - 0.06;
+    const refl = excludeFromBounds(new THREE.Mesh(new THREE.PlaneGeometry(w, h), reflMat));
+    refl.position.y = -h - 0.06;
     pivot.add(refl);
 
     const title = new TextLine(String(props.title), { size: 0.5, weight: 700, gradient: ['#ffffff', '#c9ccd6'], spacing: 0.05 });
     title.group.scale.setScalar(Math.min(1, 9 / title.width));
-    title.group.position.y = cardY + h / 2 + 0.55;
-    root.add(title.group);
+    const titleEl = ctx.element('title', { y: cardY + h / 2 + 0.55 });
+    titleEl.add(title.group);
+    root.add(titleEl);
     const sub = new TextLine(String(props.subtitle), { size: 0.24, weight: 400, color: '#a7abb5', spacing: 0.15 });
     sub.group.scale.setScalar(Math.min(1, 9 / sub.width));
-    sub.group.position.set(0, cardY - h / 2 - 0.5, 0.3);
-    root.add(sub.group);
+    const subEl = ctx.element('subtitle', { y: cardY - h / 2 - 0.5, z: 0.3 });
+    subEl.add(sub.group);
+    root.add(subEl);
 
     return {
       root,

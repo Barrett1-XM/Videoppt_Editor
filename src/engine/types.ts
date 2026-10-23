@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { SlideProps } from '../core/model/types';
+import type { ElementAnchor } from './elements';
 
 /** 引擎交给效果的上下文 */
 export interface EffectContext {
@@ -7,6 +8,13 @@ export interface EffectContext {
   accent: THREE.Color;
   /** 已加载好的图片（键是 props 里 image 类型字段的名字） */
   images: Record<string, HTMLImageElement | undefined>;
+  /**
+   * 创建一个用户可以调整（拖动、缩放、隐藏）的元素，key 必须在效果元数据的 elements 里声明过，
+   * 而且每个声明过的元素都必须创建。返回的 Group 已经放在 anchor 处：
+   * 把元素内容加进去（坐标相对 anchor），再把 Group 加进 root。
+   * 不要在 update(t) 里改这个 Group 自身的位置/缩放/可见性——那是用户布局的地盘；动画请作用在它的子对象上。
+   */
+  element(key: string, anchor?: ElementAnchor): THREE.Group;
 }
 
 /**

@@ -1,4 +1,5 @@
 export { Engine } from './Engine';
-export { FADE, fadeAt, frameCount } from './timeline';
+export { FADE, fadeAt, frameCount, holdTime } from './timeline';
+export type { ElementAnchor, ScreenPoint, ScreenRect } from './elements';
 export { RendererRegistry } from './registry';
 export type { EffectContext, EffectInstance, EffectRenderer } from './types';

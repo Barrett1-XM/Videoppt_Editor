@@ -2,6 +2,7 @@ import type { Presentation } from '../model/types';
 import type { Command } from '../commands/types';
 import { History } from '../history/History';
 import { findSlide } from '../model/queries';
+import { EffectCatalog } from '../effects/catalog';
 
 /**
  * 编辑器状态仓库：文档 + 选择 + 历史。
@@ -11,6 +12,11 @@ import { findSlide } from '../model/queries';
 export interface EditorState {
   doc: Presentation;
   selectedId: string | null;
+  /**
+   * 当前页里选中的元素（画布上的选择框）。只是界面状态，不进撤销历史；
+   * 切换页面或元素不存在了（换效果、撤销）时自动清空。
+   */
+  selectedElement: string | null;
   canUndo: boolean;
   canRedo: boolean;
   undoLabel?: string;
@@ -28,7 +34,7 @@ export class EditorStore {
   private listeners = new Set<Listener>();
 
   constructor(doc: Presentation) {
-    this.state = this.compose(doc, doc.slides[0]?.id ?? null, 0);
+    this.state = this.compose(doc, doc.slides[0]?.id ?? null, null, 0);
   }
 
   getState = (): EditorState => this.state;
@@ -50,7 +56,14 @@ export class EditorStore {
   select = (id: string | null) => {
     if (id === this.state.selectedId) return;
     this.history.seal();
-    this.set(this.state.doc, id, this.state.revision);
+    this.set(this.state.doc, id, this.state.revision, null);
+  };
+
+  /** 选中当前页里的一个元素（null 取消选择） */
+  selectElement = (key: string | null) => {
+    if (key === this.state.selectedElement) return;
+    this.history.seal();
+    this.set(this.state.doc, this.state.selectedId, this.state.revision, key);
   };
 
   undo = () => this.restore(this.history.undo(this.snapshot()));
@@ -71,17 +84,20 @@ export class EditorStore {
     this.set(s.doc, s.selectedId, this.state.revision + 1);
   }
 
-  private set(doc: Presentation, selectedId: string | null, revision: number) {
-    this.state = this.compose(doc, selectedId, revision);
+  private set(doc: Presentation, selectedId: string | null, revision: number, element = this.state.selectedElement) {
+    this.state = this.compose(doc, selectedId, element, revision);
     this.listeners.forEach((l) => l());
   }
 
-  private compose(doc: Presentation, selectedId: string | null, revision: number): EditorState {
+  private compose(doc: Presentation, selectedId: string | null, element: string | null, revision: number): EditorState {
     // 选择的页面不存在时（被删、撤销后）自动落到第一页
-    const sel = findSlide(doc, selectedId) ? selectedId : doc.slides[0]?.id ?? null;
+    const slide = findSlide(doc, selectedId) ?? doc.slides[0];
+    const sel = slide?.id ?? null;
+    // 选中的元素必须是这一页的效果声明过的元素
+    const hasElement = !!element && sel === selectedId && !!EffectCatalog.get(slide.effect)?.elements.some((e) => e.key === element);
     const h = this.history;
     return {
-      doc, selectedId: sel, revision,
+      doc, selectedId: sel, selectedElement: hasElement ? element : null, revision,
       canUndo: h?.canUndo ?? false, canRedo: h?.canRedo ?? false,
       undoLabel: h?.undoLabel, redoLabel: h?.redoLabel,
     };

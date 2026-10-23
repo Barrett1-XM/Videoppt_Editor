@@ -17,6 +17,8 @@ const STEPS: Record<number, (d: Raw) => Raw> = {
     theme: { accent: d.accent },
     slides: ((d.scenes as Raw[]) ?? []).map((s) => ({ id: s.id, effect: s.type, duration: s.duration, props: s.props })),
   }),
+  // v2 → v3（2026-10 布局层）：页面多了可选的 elements 字段，缺省即默认布局，旧数据不需要转换
+  2: (d) => ({ ...d, schemaVersion: 3 }),
 };
 
 export class MigrationError extends Error {}

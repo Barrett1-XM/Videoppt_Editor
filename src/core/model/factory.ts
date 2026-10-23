@@ -21,4 +21,8 @@ export function createPresentation(init: Partial<Omit<Presentation, 'schemaVersi
 }
 
 /** 复制一页（新 ID） */
-export const cloneSlide = (s: Slide): Slide => ({ ...s, id: createId(), props: { ...s.props } });
+export function cloneSlide(s: Slide): Slide {
+  const copy: Slide = { ...s, id: createId(), props: { ...s.props } };
+  if (s.elements) copy.elements = Object.fromEntries(Object.entries(s.elements).map(([k, l]) => [k, { ...l }]));
+  return copy;
+}

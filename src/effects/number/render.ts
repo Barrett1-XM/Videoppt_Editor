@@ -3,7 +3,7 @@ import type { EffectRenderer } from '../../engine/types';
 import { formatNumber } from './format';
 import {
   TextLine, makeGlow, makeParticles, seg, lerp, easeOutCubic, easeOutExpo, disposeTree,
-  canvasTexture, makeTextMaterial, cssColor, FONT_STACK,
+  canvasTexture, makeTextMaterial, cssColor, FONT_STACK, excludeFromBounds,
 } from '../../engine/kit';
 
 
@@ -65,8 +65,9 @@ export const render: EffectRenderer = {
     worldW *= fit;
     const numMat = makeTextMaterial(tex);
     const num = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH * fit), numMat);
-    num.position.y = 0.25;
-    root.add(num);
+    const numberEl = ctx.element('number', { y: 0.25 });
+    numberEl.add(num);
+    root.add(numberEl);
 
     const rings: THREE.Mesh[] = [];
     for (let i = 0; i < 3; i++) {
@@ -75,15 +76,16 @@ export const render: EffectRenderer = {
         new THREE.RingGeometry(r, r + 0.012 + i * 0.006, 160, 1, 0, Math.PI * (1.2 + i * 0.3)),
         new THREE.MeshBasicMaterial({ color: ctx.accent, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }),
       );
-      ring.position.set(0, 0.25, -0.8 - i * 0.3);
-      root.add(ring);
+      ring.position.set(0, 0, -0.8 - i * 0.3);
+      numberEl.add(excludeFromBounds(ring)); // 光环跟着数字走，但选择框只框数字
       rings.push(ring);
     }
 
     const cap = new TextLine(String(props.caption), { size: 0.3, weight: 500, color: '#c3c7d1', spacing: 0.12 });
     cap.group.scale.setScalar(Math.min(1, 9 / cap.width));
-    cap.group.position.y = -1.55;
-    root.add(cap.group);
+    const capEl = ctx.element('caption', { y: -1.55 });
+    capEl.add(cap.group);
+    root.add(capEl);
 
     let lastShown = NaN;
     return {
@@ -117,7 +119,7 @@ export const render: EffectRenderer = {
 
         const ck = easeOutCubic(seg(t, 2.2, 1));
         cap.setOpacity(ck);
-        cap.group.position.y = -1.55 - (1 - ck) * 0.15;
+        cap.group.position.y = -(1 - ck) * 0.15;
       },
       dispose: () => disposeTree(root),
     };

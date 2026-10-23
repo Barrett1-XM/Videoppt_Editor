@@ -162,3 +162,44 @@ textarea.outline { width: 100%; background: var(--bg); border: 1px solid var(--l
 }
 .statusbar .spacer { flex: 1; }
 .menu kbd { float: right; color: var(--muted); font: 11px ui-monospace, monospace; margin-left: 12px; }
+
+/* ---- 画布上的元素编辑层 ---- */
+.stage { position: relative; }
+.element-overlay { position: absolute; inset: 0; cursor: pointer; touch-action: none; user-select: none; }
+.element-overlay.editing { cursor: default; }
+.element-overlay.editing.over-element { cursor: move; }
+.el-box { position: absolute; pointer-events: none; border-radius: 2px; }
+.el-box.hover { outline: 1px dashed rgba(255,255,255,.45); }
+.el-box.selected { outline: 1.5px solid var(--accent); box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.el-label {
+  position: absolute; left: -1.5px; bottom: 100%; margin-bottom: 4px; white-space: nowrap;
+  background: var(--accent); color: #fff; font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 4px;
+}
+.el-handle {
+  position: absolute; width: 10px; height: 10px; background: #fff; border: 1.5px solid var(--accent); border-radius: 2px;
+  pointer-events: auto;
+}
+.el-handle.nw { left: -6px; top: -6px; cursor: nwse-resize; }
+.el-handle.ne { right: -6px; top: -6px; cursor: nesw-resize; }
+.el-handle.sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.el-handle.se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.el-guide { position: absolute; pointer-events: none; background: #ff4fa3; }
+.el-guide.v { top: 0; bottom: 0; width: 1px; }
+.el-guide.h { left: 0; right: 0; height: 1px; }
+
+/* ---- 属性面板：元素 ---- */
+.element-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.element-list li { display: flex; align-items: center; border-radius: 6px; }
+.element-list li:hover { background: var(--panel-2); }
+.element-list li.on { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.element-list li.hidden .element-name { color: var(--muted); text-decoration: line-through; }
+.element-name { flex: 1; text-align: left; background: transparent; border: 0; padding: 6px 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.element-name .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.element-detail { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+.element-detail .row { gap: 10px; }
+.field.compact { flex: 1; margin-bottom: 8px; }
+.field .num { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: inherit; }
+.link:hover { text-decoration: underline; }
+.el-box.label-below .el-label { bottom: auto; top: 100%; margin: 4px 0 0; }
+.element-list .icon { font-size: 15px; }

@@ -2,8 +2,9 @@ import { EffectCatalog } from '../../core/effects/catalog';
 import { changeSlideEffect, setSlideDuration, setSlideProp } from '../../core/commands';
 import { useEditorStore, useSelectedSlide } from '../state/EditorContext';
 import { FieldEditor } from '../fields/FieldEditor';
+import { ElementSection } from './ElementSection';
 
-/** 右侧属性面板：换效果、改内容、调时长 */
+/** 右侧属性面板：换效果、改内容、调整元素布局、调时长 */
 export function Inspector() {
   const store = useEditorStore();
   const slide = useSelectedSlide();
@@ -28,6 +29,8 @@ export function Inspector() {
           onChange={(v) => store.dispatch(setSlideProp(slide.id, f.key, v))}
           onCommit={store.sealHistory} />
       ))}
+
+      <ElementSection slide={slide} />
 
       <div className="section-title">时长</div>
       <label className="field inline" htmlFor="field-duration">

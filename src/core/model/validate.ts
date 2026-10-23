@@ -1,4 +1,6 @@
 import { EffectCatalog } from '../effects/catalog';
+import { elementKeys } from '../effects/types';
+import { normalizeLayouts } from '../layout/layout';
 import type { Presentation, Slide } from './types';
 import { SCHEMA_VERSION } from './types';
 import { createId } from './ids';
@@ -27,7 +29,10 @@ export function normalizePresentation(p: Presentation): Presentation {
     seen.add(id);
     const props: Slide['props'] = { ...meta.defaults };
     for (const [k, v] of Object.entries(s.props ?? {})) if (typeof v === 'string' || typeof v === 'number') props[k] = v;
-    return { id, effect: s.effect, duration: clampDuration(s.duration), props };
+    const slide: Slide = { id, effect: s.effect, duration: clampDuration(s.duration), props };
+    const elements = normalizeLayouts(s.elements, elementKeys(meta));
+    if (elements) slide.elements = elements;
+    return slide;
   });
   return {
     schemaVersion: SCHEMA_VERSION,

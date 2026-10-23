@@ -1,21 +1,11 @@
 import type { Command } from './types';
-import type { Presentation, PropValue, Slide } from '../model/types';
+import type { PropValue, Slide } from '../model/types';
 import { cloneSlide, createSlide } from '../model/factory';
 import { EffectCatalog } from '../effects/catalog';
 import { indexOfSlide } from '../model/queries';
+import { mapSlide, withElements } from './helpers';
 
 /** 所有"页面"相关的编辑命令。每个函数返回一个 Command，纯数据，可测试。 */
-
-const mapSlide = (doc: Presentation, id: string, fn: (s: Slide) => Slide): Presentation => {
-  let changed = false;
-  const slides = doc.slides.map((s) => {
-    if (s.id !== id) return s;
-    const n = fn(s);
-    if (n !== s) changed = true;
-    return n;
-  });
-  return changed ? { ...doc, slides } : doc;
-};
 
 export function insertSlide(effect: string, afterId: string | null, props?: Slide['props']): Command {
   const slide = createSlide(effect, props);
@@ -93,7 +83,10 @@ export function setSlideDuration(id: string, duration: number): Command {
   };
 }
 
-/** 换效果：保留同名字段（如标题），图片字段不跨效果保留，其余用新效果默认值 */
+/**
+ * 换效果：保留同名字段（如标题），图片字段不跨效果保留，其余用新效果默认值。
+ * 布局调整不保留：不同效果的默认布局完全不同，沿用旧的偏移量只会把元素推到奇怪的位置。
+ */
 export function changeSlideEffect(id: string, effect: string): Command {
   return {
     label: '更换效果',
@@ -104,7 +97,7 @@ export function changeSlideEffect(id: string, effect: string): Command {
         const props = { ...meta.defaults };
         const imageKeys = new Set(meta.fields.filter((f) => f.kind === 'image').map((f) => f.key));
         for (const k of Object.keys(props)) if (k in s.props && !imageKeys.has(k)) props[k] = s.props[k];
-        return { ...s, effect, props, duration: meta.defaultDuration };
+        return withElements({ ...s, effect, props, duration: meta.defaultDuration }, undefined);
       }),
   };
 }

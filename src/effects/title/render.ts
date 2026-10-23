@@ -19,20 +19,23 @@ export const render: EffectRenderer = {
     const maxW = 9.6;
     const fit = Math.min(1, maxW / title.width);
     title.group.scale.setScalar(fit);
-    title.group.position.y = 0.35;
-    root.add(title.group);
+    const titleEl = ctx.element('title', { y: 0.35 });
+    titleEl.add(title.group);
+    root.add(titleEl);
 
     const sub = new TextLine(String(props.subtitle), { size: 0.3, weight: 400, color: '#a7abb5', spacing: 0.25 });
     sub.group.scale.setScalar(Math.min(1, maxW / sub.width));
-    sub.group.position.y = -0.75;
-    root.add(sub.group);
+    const subEl = ctx.element('subtitle', { y: -0.75 });
+    subEl.add(sub.group);
+    root.add(subEl);
 
     const line = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 0.012),
       new THREE.MeshBasicMaterial({ color: ctx.accent, transparent: true }),
     );
-    line.position.y = -0.3;
-    root.add(line);
+    const lineEl = ctx.element('divider', { y: -0.3 });
+    lineEl.add(line);
+    root.add(lineEl);
 
     return {
       root,
@@ -55,7 +58,7 @@ export const render: EffectRenderer = {
 
         const sk = easeOutCubic(seg(t, 1.9, 1.2));
         sub.setOpacity(sk);
-        sub.group.position.y = -0.75 - (1 - sk) * 0.15;
+        sub.group.position.y = -(1 - sk) * 0.15;
       },
       dispose: () => disposeTree(root),
     };

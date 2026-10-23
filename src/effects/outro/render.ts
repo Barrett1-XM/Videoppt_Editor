@@ -81,14 +81,16 @@ export const render: EffectRenderer = {
       logo = brand.group;
       setLogoOpacity = (a) => brand.setOpacity(a);
     }
-    logo.position.y = 0.25;
     const baseScale = logo.scale.x;
-    root.add(logo);
+    const logoEl = ctx.element('logo', { y: 0.25 });
+    logoEl.add(logo);
+    root.add(logoEl);
 
     const slogan = new TextLine(String(props.slogan), { size: 0.32, weight: 400, color: '#b9bdc8', spacing: 0.35 });
     slogan.group.scale.setScalar(Math.min(1, 9 / slogan.width));
-    slogan.group.position.y = -1.35;
-    root.add(slogan.group);
+    const sloganEl = ctx.element('slogan', { y: -1.35 });
+    sloganEl.add(slogan.group);
+    root.add(sloganEl);
 
     return {
       root,
@@ -112,7 +114,7 @@ export const render: EffectRenderer = {
 
         const sk = easeOutCubic(seg(t, 2.6, 1.2));
         slogan.setOpacity(sk);
-        slogan.group.position.y = -1.35 - (1 - sk) * 0.12;
+        slogan.group.position.y = -(1 - sk) * 0.12;
       },
       dispose: () => disposeTree(root),
     };

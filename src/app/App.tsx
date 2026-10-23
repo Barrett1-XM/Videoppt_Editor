@@ -6,7 +6,7 @@ import { useShortcuts } from './shortcuts/useShortcuts';
 import { saveProjectFile } from './actions/project';
 import { Toolbar } from './layout/Toolbar';
 import { SlidePanel } from './layout/SlidePanel';
-import { Stage } from './layout/Stage';
+import { Stage } from './stage/Stage';
 import { Inspector } from './layout/Inspector';
 import { StatusBar } from './layout/StatusBar';
 import { AddSlideDialog } from './dialogs/AddSlideDialog';

@@ -10,6 +10,16 @@ export type FieldDef =
   | { key: string; label: string; kind: 'text' | 'textarea' | 'color' | 'image' }
   | { key: string; label: string; kind: 'number'; min?: number; max?: number; step?: number };
 
+/**
+ * 页面里一个可以被用户单独调整（拖动、缩放、隐藏）的元素，例如标题、产品图。
+ * 渲染器用同样的 key 调用 ctx.element(key) 创建它。
+ */
+export interface ElementDef {
+  key: string;
+  /** 给用户看的名字 */
+  label: string;
+}
+
 export type EffectCategory = 'opening' | 'content' | 'data' | 'closing';
 
 export interface EffectMeta {
@@ -20,7 +30,11 @@ export interface EffectMeta {
   defaultDuration: number;
   fields: FieldDef[];
   defaults: Record<string, PropValue>;
+  /** 可调整的元素，顺序就是编辑器元素列表的顺序 */
+  elements: ElementDef[];
 }
+
+export const elementKeys = (meta: EffectMeta) => meta.elements.map((e) => e.key);
 
 /** 合并默认值：缺失的字段用默认值补上 */
 export function withDefaults(meta: EffectMeta, props: SlideProps): SlideProps {

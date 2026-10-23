@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { Engine, fadeAt } from '../../engine';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Engine, fadeAt, holdTime } from '../../engine';
 import type { Slide, Theme } from '../../core/model/types';
+import { ElementOverlay, type StageControls } from './ElementOverlay';
 
-/** 编辑区中间的画布：循环播放当前这一页，可拖动时间轴 */
+/**
+ * 编辑区中间的画布：循环播放当前这一页，可拖动时间轴；
+ * 上面叠一层 ElementOverlay，可以直接点选、拖动、缩放页面里的元素。
+ */
 export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -12,6 +16,8 @@ export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
   const state = useRef({ playing: true, t: 0, last: 0, duration: slide.duration });
   state.current.playing = playing;
   state.current.duration = slide.duration;
+  /** 每画完一帧通知一次（选择框要跟着画面更新） */
+  const frameListeners = useRef(new Set<() => void>());
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -33,26 +39,57 @@ export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
         if (s.t > s.duration + 0.6) s.t = 0; // 末尾留一点黑场再循环
         setTime(s.t);
       }
-      if (engine.ready) engine.render(s.t, fadeAt(s.t, s.duration));
+      if (engine.ready) {
+        engine.render(s.t, fadeAt(s.t, s.duration));
+        frameListeners.current.forEach((fn) => fn());
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); engine.dispose(); };
   }, []);
 
-  // 内容一变就重新加载并从头播放
+  // 内容一变就重新加载并从头播放（暂停编辑时保持当前画面）
   useEffect(() => {
     engineRef.current?.load(slide, theme).then(() => {
       if (state.current.playing) state.current.t = 0;
     });
   }, [slide.effect, JSON.stringify(slide.props), theme.accent]);
 
+  // 只改了布局（拖动、缩放、隐藏）：不重建场景，立即生效
+  useEffect(() => {
+    engineRef.current?.setLayout(slide.elements);
+  }, [JSON.stringify(slide.elements)]);
+
   const seek = (t: number) => { state.current.t = t; setTime(t); };
+
+  // 进入编辑：停在定格帧，并立刻画出来，保证接下来的点选用的就是这一帧的画面
+  const freezeForEditing = useCallback(() => {
+    const s = state.current;
+    if (!s.playing) return;
+    setPlaying(false);
+    s.playing = false;
+    s.t = holdTime(s.duration);
+    setTime(s.t);
+    const engine = engineRef.current;
+    if (engine?.ready) engine.render(s.t, fadeAt(s.t, s.duration));
+  }, []);
+
+  const onFrame = useCallback((fn: () => void) => {
+    frameListeners.current.add(fn);
+    return () => { frameListeners.current.delete(fn); };
+  }, []);
+
+  const controls = useMemo<StageControls>(
+    () => ({ engine: () => engineRef.current, freezeForEditing, onFrame }),
+    [freezeForEditing, onFrame],
+  );
 
   return (
     <div className="preview">
       <div className="stage" ref={wrapRef}>
         <canvas ref={canvasRef} />
+        <ElementOverlay slide={slide} controls={controls} paused={!playing} />
       </div>
       <div className="transport">
         <button className="icon" onClick={() => setPlaying(!playing)} title={playing ? '暂停' : '播放'}>
@@ -64,6 +101,9 @@ export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
         />
         <span className="time">{Math.min(time, slide.duration).toFixed(1)}s / {slide.duration}s</span>
       </div>
+      <p className="muted small center-tip">
+        {playing ? '点击画面里的文字或图片，就能直接拖动、缩放。' : '拖动元素移动，拖四角缩放；按住 Alt 不吸附，方向键微调，Esc 取消选择。'}
+      </p>
     </div>
   );
 }
