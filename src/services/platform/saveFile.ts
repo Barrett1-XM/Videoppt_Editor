@@ -1,13 +1,13 @@
 type Downloads = { save(r: { filename: string; data: Blob }): Promise<unknown> };
-type ClaudeHost = { use(name: string): Promise<unknown> };
+type HostBridge = { use(name: string): Promise<unknown> };
 
 /**
  * 把生成的文件交给用户保存。
- * 在 claude.ai 的 Artifact 预览里，普通下载链接被沙箱禁用，要走宿主提供的 downloads 能力；
+ * 在线预览页面里，普通下载链接被沙箱禁用，要走宿主提供的 downloads 能力；
  * 本地运行时用普通的 <a download>。
  */
 export async function saveFile(filename: string, data: Blob): Promise<void> {
-  const host = (window as unknown as { claude?: ClaudeHost }).claude;
+  const host = (window as unknown as { claude?: HostBridge }).claude;
   if (host?.use) {
     const dl = (await host.use('downloads').catch(() => null)) as Downloads | null;
     if (dl) {

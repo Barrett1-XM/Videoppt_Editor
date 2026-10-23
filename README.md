@@ -1,5 +1,7 @@
 # 发布会级演示编辑器 v1.1
 
+[![CI](https://github.com/Barrett1-XM/Videoppt_Editor/actions/workflows/ci.yml/badge.svg)](https://github.com/Barrett1-XM/Videoppt_Editor/actions/workflows/ci.yml)
+
 让普通人几分钟做出"发布会"质感的演示：黑场大字、产品旋转亮相、数字滚动、3D 对比柱、Logo 粒子收尾。
 可以全屏放映，也可以导出成视频。纯前端，没有后端，所有内容只存在你的浏览器里。
 
@@ -56,6 +58,13 @@ docs/         ARCHITECTURE.md：架构说明（新人必读）
 npm run check        # 类型检查 + 分层检查 + 单元测试（build 前自动跑）
 npm test             # 只跑单元测试
 ```
+
+## 开发流程
+
+- `main` 永远是可发布的状态，不直接往 main 推代码。
+- 每个改动开一个分支，提 PR 到 `main`。GitHub Actions 会自动跑 `npm run check` 和构建，绿了才合并。
+- 合并后删掉分支。发版时更新 [CHANGELOG.md](CHANGELOG.md) 和 `package.json` 的版本号，在 main 上打 `vX.Y.Z` 标签。
+- 每次 CI 都会产出单文件版 HTML（Actions 页面的 `editor-single-html`），可以直接下载试用。
 
 ## 加一个新效果
 
