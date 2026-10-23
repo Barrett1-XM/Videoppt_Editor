@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { ResolvedMotion } from '../../core/motion/motion';
 import { seg } from '../kit/easing';
-import { EASING_FUNCTIONS, PRESETS, fullState, type MotionState } from './presets';
+import { PRESETS, easingFunction, fullState, type MotionState } from './presets';
 
 /**
  * 把入场动画作用到一个元素上。效果的 update(t) 先把画面摆好，这里再在上面叠加入场偏移，
@@ -59,7 +59,7 @@ function collectUnits(root: THREE.Object3D): THREE.Object3D[] {
 export function applyEnterMotion(target: THREE.Object3D, m: ResolvedMotion, t: number): Restore {
   const preset = PRESETS[m.preset];
   if (!preset) return () => {};
-  const ease = EASING_FUNCTIONS[m.easing] ?? EASING_FUNCTIONS.soft;
+  const ease = easingFunction(m.easing);
   const undo: Restore[] = [];
   const units = preset.perUnit ? collectUnits(target) : [];
 

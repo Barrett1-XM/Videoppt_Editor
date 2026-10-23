@@ -2,6 +2,10 @@ import { EffectCatalog } from '../effects/catalog';
 import { elementKeys } from '../effects/types';
 import { normalizeLayouts } from '../layout/layout';
 import { normalizeMotions, normalizePace } from '../motion/motion';
+import { normalizeCamera } from '../camera/camera';
+import { normalizeTransition } from '../transitions/catalog';
+import { normalizeMusic } from '../music/catalog';
+import { TemplateCatalog } from '../templates/catalog';
 import type { Presentation, Slide, Theme } from './types';
 import { SCHEMA_VERSION } from './types';
 import { createId } from './ids';
@@ -42,13 +46,22 @@ export function normalizePresentation(p: Presentation): Presentation {
     if (elements) slide.elements = elements;
     const motions = normalizeMotions(s.motions, elementKeys(meta));
     if (motions) slide.motions = motions;
+    const camera = normalizeCamera(s.camera);
+    if (camera) slide.camera = camera;
+    const transition = normalizeTransition(s.transition);
+    if (transition) slide.transition = transition;
     return slide;
   });
-  return {
+  const doc: Presentation = {
     schemaVersion: SCHEMA_VERSION,
     id: typeof p.id === 'string' && p.id ? p.id : createId(),
     title: typeof p.title === 'string' ? p.title : '未命名演示',
     theme: normalizeTheme(p.theme),
     slides,
   };
+  // 不认识的模板（例如来自更新版本、或模板已下架）直接去掉，页面按效果自带风格显示
+  if (TemplateCatalog.get(p.templateId)) doc.templateId = p.templateId;
+  const music = normalizeMusic(p.music);
+  if (music) doc.music = music;
+  return doc;
 }

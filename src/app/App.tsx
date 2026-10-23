@@ -33,7 +33,7 @@ export function App() {
       <main className="workspace">
         <SlidePanel onAdd={() => setDialog('add')} />
         <section className="center">
-          <Stage slide={slide} theme={doc.theme} />
+          <Stage doc={doc} index={Math.max(0, indexOfSlide(doc, slide.id))} />
         </section>
         <aside className="side"><Inspector /></aside>
       </main>

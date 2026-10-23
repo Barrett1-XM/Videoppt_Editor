@@ -17,3 +17,35 @@ export const easeOutElastic = (k: number) => {
   if (k >= 1) return 1;
   return Math.pow(2, -10 * k) * Math.sin((k * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
 };
+
+/**
+ * CSS 同款的三次贝塞尔缓动：控制点 (x1, y1)、(x2, y2)，起点 (0,0)、终点 (1,1)。
+ * 先用牛顿迭代（失败时二分）从 x 反解参数 u，再算 y。
+ */
+export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (u: number) => ((ax * u + bx) * u + cx) * u;
+  const sy = (u: number) => ((ay * u + by) * u + cy) * u;
+  const dx = (u: number) => (3 * ax * u + 2 * bx) * u + cx;
+  const solve = (x: number) => {
+    let u = x;
+    for (let i = 0; i < 8; i++) {
+      const err = sx(u) - x;
+      if (Math.abs(err) < 1e-6) return u;
+      const d = dx(u);
+      if (Math.abs(d) < 1e-6) break;
+      u -= err / d;
+    }
+    let lo = 0, hi = 1;
+    u = x;
+    for (let i = 0; i < 30; i++) {
+      const v = sx(u);
+      if (Math.abs(v - x) < 1e-6) break;
+      if (v < x) lo = u; else hi = u;
+      u = (lo + hi) / 2;
+    }
+    return u;
+  };
+  return (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : sy(solve(k)));
+}

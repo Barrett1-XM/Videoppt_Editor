@@ -1,5 +1,6 @@
 import type { Presentation } from '../../core/model/types';
-import { Engine, fadeAt, frameCount } from '../../engine';
+import { Engine, frameCount } from '../../engine';
+import { planSlideFrame } from '../../core/timeline';
 import { pickFormat } from './encoders';
 
 export interface ExportOptions {
@@ -20,7 +21,7 @@ export const isVideoExportSupported = () => typeof window !== 'undefined' && 'Vi
 
 /**
  * 逐帧离线渲染整份演示并编码成视频，全部在浏览器里完成。
- * 因为每个效果都是时间的纯函数，第 n 帧就是 render(n / fps)，和预览完全一致。
+ * 因为每个效果都是时间的纯函数，第 n 帧就是按画面计划画出的 n / fps 时刻，和预览完全一致。
  */
 export async function exportVideo(doc: Presentation, o: ExportOptions): Promise<ExportResult> {
   if (!isVideoExportSupported()) throw new Error('当前浏览器不支持视频编码（WebCodecs），请使用新版 Chrome 或 Edge。');
@@ -40,14 +41,20 @@ export async function exportVideo(doc: Presentation, o: ExportOptions): Promise<
   const total = doc.slides.reduce((n, s) => n + frameCount(s.duration, o.fps), 0);
   let frame = 0;
   try {
-    for (const slide of doc.slides) {
-      await engine.load(slide, doc.theme);
-      const n = frameCount(slide.duration, o.fps);
+    let prepared = '';
+    for (let index = 0; index < doc.slides.length; index++) {
+      const n = frameCount(doc.slides[index].duration, o.fps);
       for (let i = 0; i < n; i++) {
         if (o.signal?.aborted) throw new DOMException('已取消', 'AbortError');
         if (failure) throw failure;
-        const t = i / o.fps;
-        engine.render(t, fadeAt(t, slide.duration));
+        const plan = planSlideFrame(doc, index, i / o.fps);
+        // 只在画面里的页面变了（翻页、转场开始/结束）时准备场景
+        const want = `${plan.main.slide.id}|${plan.from?.slide.id ?? ''}`;
+        if (want !== prepared) {
+          await engine.prepare(plan, doc.theme);
+          prepared = want;
+        }
+        engine.renderPlan(plan);
         const vf = new VideoFrame(canvas, { timestamp: Math.round((frame * 1e6) / o.fps), duration: Math.round(1e6 / o.fps) });
         encoder.encode(vf, { keyFrame: frame % (o.fps * 2) === 0 });
         vf.close();

@@ -58,7 +58,7 @@ export function ElementOverlay({ slide, controls, paused }: { slide: Slide; cont
     if (!engine) return;
     const next: Record<string, ScreenRect> = {};
     for (const key of [selected, hover]) {
-      const r = key && engine.elementRect(key);
+      const r = key && engine.view.elementRect(key);
       if (key && r) next[key] = r;
     }
     setRects((prev) => (sameRects(prev, next) ? prev : next));
@@ -79,12 +79,12 @@ export function ElementOverlay({ slide, controls, paused }: { slide: Slide; cont
     const engine = controls.engine();
     if (!engine?.ready) return;
     const p = toPoint(e);
-    const key = engine.pickElement(p);
+    const key = engine.view.pickElement(p);
     store.selectElement(key);
     setHover(null);
-    const rect = key && engine.elementRect(key);
+    const rect = key && engine.view.elementRect(key);
     if (!key || !rect) return;
-    const others = engine.elementKeys().filter((k) => k !== key).map((k) => engine.elementRect(k)).filter((r): r is ScreenRect => !!r);
+    const others = engine.view.elementKeys().filter((k) => k !== key).map((k) => engine.view.elementRect(k)).filter((r): r is ScreenRect => !!r);
     drag.current = { mode: 'move', key, start: p, startRect: rect, layout: layoutOf(key), targets: collectTargets(others), moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
@@ -104,7 +104,7 @@ export function ElementOverlay({ slide, controls, paused }: { slide: Slide; cont
     const p = toPoint(e);
     const d = drag.current;
     if (!d) {
-      if (paused) setHover(engine.pickElement(p));
+      if (paused) setHover(engine.view.pickElement(p));
       return;
     }
     const box = ref.current!.getBoundingClientRect();
@@ -122,7 +122,7 @@ export function ElementOverlay({ slide, controls, paused }: { slide: Slide; cont
       }
       setGuides(shown);
       // 屏幕上的位移换算成元素平面上的位移：镜头有透视、有倾斜时元素也能紧跟鼠标
-      const [wx, wy] = engine.elementDragDelta(d.key, d.start, [d.start[0] + dx, d.start[1] + dy]);
+      const [wx, wy] = engine.view.elementDragDelta(d.key, d.start, [d.start[0] + dx, d.start[1] + dy]);
       store.dispatch(setElementLayout(slide.id, d.key, { dx: d.layout.dx + wx, dy: d.layout.dy + wy }, '移动元素'));
     } else {
       // 缩放倍数 = 鼠标到元素中心的距离之比（按像素算，横竖比例一致）

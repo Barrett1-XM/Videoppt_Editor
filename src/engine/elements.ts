@@ -37,6 +37,9 @@ const _v = new THREE.Vector3();
 const _box = new THREE.Box3();
 const _plane = new THREE.Plane();
 const _ray = new THREE.Raycaster();
+/** 效果自带入场动画的估计时长（秒），见 settledAt */
+const SETTLE = 1.2;
+
 const _hit = [new THREE.Vector3(), new THREE.Vector3()];
 
 /**
@@ -98,6 +101,15 @@ export class ElementSlots {
   /** 效果自带的入场动画该用的时间：元素被换了入场动画时直接跳到结束 */
   entranceTime(key: string, t: number): number {
     return this.slots.get(key)?.motion ? ENTRANCE_DONE : t;
+  }
+
+  /**
+   * 元素大约在什么时候（动画时间）入场完毕、停稳。用于出画检查：入场过程中飞出画面是动画本身，不算问题。
+   * 效果自带的入场动画没有精确时长，按入场开始后 SETTLE 秒估计。
+   */
+  settledAt(key: string): number {
+    const m = this.slots.get(key)?.motion;
+    return m ? m.delay + m.duration : (this.defs.get(key)?.enterAt ?? 0) + SETTLE;
   }
 
   /** 在时间 t 把用户换的入场动画叠加上去；画完这一帧后调用返回的函数还原 */

@@ -20,10 +20,7 @@ export function createPresentation(init: Partial<Omit<Presentation, 'schemaVersi
   };
 }
 
-/** 复制一页（新 ID） */
+/** 复制一页（新 ID）。整页深拷贝，副本和原页互不影响 */
 export function cloneSlide(s: Slide): Slide {
-  const copy: Slide = { ...s, id: createId(), props: { ...s.props } };
-  if (s.elements) copy.elements = Object.fromEntries(Object.entries(s.elements).map(([k, l]) => [k, { ...l }]));
-  if (s.motions) copy.motions = Object.fromEntries(Object.entries(s.motions).map(([k, m]) => [k, { ...m }]));
-  return copy;
+  return { ...structuredClone(s), id: createId() };
 }

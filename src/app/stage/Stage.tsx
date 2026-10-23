@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Engine, fadeAt, holdTime } from '../../engine';
-import type { Slide, Theme } from '../../core/model/types';
+import { Engine, holdTime } from '../../engine';
+import type { Presentation } from '../../core/model/types';
+import { planSlideFrame } from '../../core/timeline';
 import { ElementOverlay, type StageControls } from './ElementOverlay';
 import { previewBus } from '../state/previewBus';
+import { stageStatus } from '../state/stageStatus';
 
 /**
- * 编辑区中间的画布：循环播放当前这一页，可拖动时间轴；
+ * 编辑区中间的画布：循环播放当前这一页（含从上一页进来的转场），可拖动时间轴；
  * 上面叠一层 ElementOverlay，可以直接点选、拖动、缩放页面里的元素。
+ * 画面一律按 core/timeline 的画面计划来画，和导出视频完全一致。
  */
-export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
+export function Stage({ doc, index }: { doc: Presentation; index: number }) {
+  const slide = doc.slides[index];
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine>();
@@ -17,6 +21,9 @@ export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
   const state = useRef({ playing: true, t: 0, last: 0, duration: slide.duration });
   state.current.playing = playing;
   state.current.duration = slide.duration;
+  /** 渲染循环每帧按最新的文档和页码出画面计划 */
+  const docRef = useRef({ doc, index });
+  docRef.current = { doc, index };
   /** 每画完一帧通知一次（选择框要跟着画面更新） */
   const frameListeners = useRef(new Set<() => void>());
 
@@ -41,7 +48,7 @@ export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
         setTime(s.t);
       }
       if (engine.ready) {
-        engine.render(s.t, fadeAt(s.t, s.duration));
+        engine.renderPlan(planSlideFrame(docRef.current.doc, docRef.current.index, s.t));
         frameListeners.current.forEach((fn) => fn());
       }
       raf = requestAnimationFrame(loop);
@@ -50,23 +57,22 @@ export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
     return () => { cancelAnimationFrame(raf); ro.disconnect(); engine.dispose(); };
   }, []);
 
-  // 内容一变就重新加载并从头播放（暂停编辑时保持当前画面）
+  // 这一页（和转场的上一页）的实际内容与风格。只有它变了才需要重新准备场景；
+  // 引擎会判断是重建场景，还是只同步布局、动画、镜头（拖动元素时很轻）
+  const plan0 = planSlideFrame(doc, index, 0);
+  const prepareKey = JSON.stringify([plan0.main.slide, plan0.from?.slide, doc.theme]);
+  // 内容（效果、文字、图片、主题色）一变就从头播放（暂停编辑时保持当前画面）
+  const contentKey = JSON.stringify([slide.id, slide.effect, slide.props, doc.theme.accent]);
+  const lastContent = useRef('');
   useEffect(() => {
-    engineRef.current?.load(slide, theme).then(() => {
-      if (state.current.playing) state.current.t = 0;
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.prepare(plan0, doc.theme).then(() => {
+      if (lastContent.current !== contentKey && state.current.playing) state.current.t = 0;
+      lastContent.current = contentKey;
+      if (engine.view.slideId === slide.id) stageStatus.setOutOfFrame(slide.id, engine.view.elementsOutOfFrame(slide.duration));
     });
-  }, [slide.effect, JSON.stringify(slide.props), theme.accent]);
-
-  // 只改了布局、入场动画或节奏：不重建场景，立即生效
-  useEffect(() => {
-    engineRef.current?.setLayout(slide.elements);
-  }, [JSON.stringify(slide.elements)]);
-  useEffect(() => {
-    engineRef.current?.setMotions(slide.motions);
-  }, [JSON.stringify(slide.motions)]);
-  useEffect(() => {
-    engineRef.current?.setPace(theme.pace);
-  }, [theme.pace]);
+  }, [prepareKey]);
 
   // 别处（例如换了入场动画）请求从头播放
   useEffect(() => previewBus.onReplay(() => {
@@ -86,7 +92,8 @@ export function Stage({ slide, theme }: { slide: Slide; theme: Theme }) {
     s.t = holdTime(s.duration);
     setTime(s.t);
     const engine = engineRef.current;
-    if (engine?.ready) engine.render(s.t, fadeAt(s.t, s.duration));
+    const { doc, index } = docRef.current;
+    if (engine?.ready) engine.renderPlan(planSlideFrame(doc, index, s.t));
   }, []);
 
   const onFrame = useCallback((fn: () => void) => {

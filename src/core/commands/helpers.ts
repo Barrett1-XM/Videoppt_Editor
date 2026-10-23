@@ -14,8 +14,11 @@ export function mapSlide(doc: Presentation, id: string, fn: (s: Slide) => Slide)
   return changed ? { ...doc, slides } : doc;
 }
 
-/** 换掉一页的元素布局表或入场动画表（undefined = 全部恢复默认，字段直接去掉，不留空对象） */
-export function withSlideMap<K extends 'elements' | 'motions'>(s: Slide, field: K, value: Slide[K]): Slide {
+/** 页面上"可选的风格设置"字段：缺省即使用效果或模板的默认值 */
+export type SlideStyleField = 'elements' | 'motions' | 'camera' | 'transition';
+
+/** 换掉一页的某项风格设置（undefined = 恢复默认，字段直接去掉，不留空对象） */
+export function withSlideMap<K extends SlideStyleField>(s: Slide, field: K, value: Slide[K]): Slide {
   if (value === s[field]) return s;
   const next = { ...s };
   if (value) next[field] = value;

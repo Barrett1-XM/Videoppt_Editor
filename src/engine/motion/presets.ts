@@ -1,4 +1,4 @@
-import { clamp01, easeInOutCubic, easeInOutQuart, easeOutBack, easeOutCubic, easeOutElastic, easeOutExpo, lerp } from '../kit/easing';
+import { clamp01, cubicBezier, easeInOutCubic, easeInOutQuart, easeOutBack, easeOutCubic, easeOutElastic, easeOutExpo, lerp } from '../kit/easing';
 import { seeded } from '../kit/random';
 
 /**
@@ -72,6 +72,12 @@ export const EASING_FUNCTIONS: Record<string, (k: number) => number> = {
   bouncy: easeOutBack,
   elastic: easeOutElastic,
 };
+
+/** 曲线名或自定义贝塞尔曲线 → 缓动函数（不认识的名字退回"柔和"） */
+export function easingFunction(e: string | readonly [number, number, number, number]): (k: number) => number {
+  if (typeof e === 'string') return EASING_FUNCTIONS[e] ?? EASING_FUNCTIONS.soft;
+  return cubicBezier(e[0], e[1], e[2], e[3]);
+}
 
 /** 补全一个状态 */
 export const fullState = (s: Partial<MotionState>): MotionState => ({ ...IDENTITY_STATE, ...s });

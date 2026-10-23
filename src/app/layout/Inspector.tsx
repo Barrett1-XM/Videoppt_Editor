@@ -1,13 +1,19 @@
 import { EffectCatalog } from '../../core/effects/catalog';
 import { changeSlideEffect, setSlideDuration, setSlideProp } from '../../core/commands';
-import { useEditorStore, useSelectedSlide } from '../state/EditorContext';
+import { styledSlide } from '../../core/templates';
+import { indexOfSlide } from '../../core/model/queries';
+import { useDocument, useEditorStore, useSelectedSlide } from '../state/EditorContext';
 import { FieldEditor } from '../fields/FieldEditor';
 import { ElementSection } from './ElementSection';
+import { CameraSection } from './CameraSection';
+import { TransitionSection } from './TransitionSection';
 
-/** 右侧属性面板：换效果、改内容、调整元素布局、调时长 */
+/** 右侧属性面板：换效果、改内容、调整元素布局和入场动画、镜头、转场、时长 */
 export function Inspector() {
   const store = useEditorStore();
+  const doc = useDocument();
   const slide = useSelectedSlide();
+  const styled = styledSlide(doc, slide);
   const meta = EffectCatalog.require(slide.effect);
 
   return (
@@ -31,6 +37,8 @@ export function Inspector() {
       ))}
 
       <ElementSection slide={slide} />
+      <CameraSection slide={slide} styled={styled} />
+      <TransitionSection slide={slide} styled={styled} first={indexOfSlide(doc, slide.id) === 0} />
 
       <div className="section-title">时长</div>
       <label className="field inline" htmlFor="field-duration">
