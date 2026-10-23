@@ -41,6 +41,9 @@ export function normalizePresentation(p: Presentation): Presentation {
     seen.add(id);
     const props: Slide['props'] = { ...meta.defaults };
     for (const [k, v] of Object.entries(s.props ?? {})) if (typeof v === 'string' || typeof v === 'number') props[k] = v;
+    for (const f of meta.fields) {
+      if (f.kind === 'select' && !f.options.some((o) => o.value === props[f.key])) props[f.key] = meta.defaults[f.key];
+    }
     const slide: Slide = { id, effect: s.effect, duration: clampDuration(s.duration), props };
     const elements = normalizeLayouts(s.elements, elementKeys(meta));
     if (elements) slide.elements = elements;

@@ -23,6 +23,16 @@ export function FieldEditor({ field, value, onChange, onCommit }: {
         <input id={id} type="number" value={Number(v)} min={field.min} max={field.max} step={field.step ?? 'any'}
           onChange={(e) => onChange(Number(e.target.value))} onBlur={onCommit} />
       )}
+      {field.kind === 'select' && (
+        <div className="chip-grid three" role="radiogroup" id={id}>
+          {field.options.map((o) => (
+            <button key={o.value} type="button" role="radio" aria-checked={v === o.value} className={'chip' + (v === o.value ? ' on' : '')}
+              onClick={() => { onChange(o.value); onCommit(); }}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
       {field.kind === 'color' && <input id={id} type="color" value={String(v)} onChange={(e) => onChange(e.target.value)} onBlur={onCommit} />}
       {field.kind === 'image' && (
         <div className="image-field">

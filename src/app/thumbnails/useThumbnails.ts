@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Engine, holdTime } from '../../engine';
-import type { Presentation } from '../../core/model/types';
+import type { Presentation, Slide } from '../../core/model/types';
 import { styledSlide } from '../../core/templates';
 
 let shared: Engine | undefined;
@@ -12,30 +12,42 @@ function engine() {
   return shared;
 }
 
-/** 给每一页渲染一张缩略图（取定格帧，即入场动画结束后的画面），内容或风格变了才重画 */
+/** 所有缩略图共用一个引擎，渲染必须排队，否则两处同时渲染会互相覆盖画面 */
+let queue: Promise<unknown> = Promise.resolve();
+const cache = new Map<string, string>();
+
+/** 一页的缩略图（定格帧，即入场动画结束后的画面），按内容和风格缓存 */
+export function renderThumbnail(doc: Presentation, raw: Slide): Promise<string> {
+  const s = styledSlide(doc, raw);
+  const { id: _id, transition: _tr, ...look } = s; // 转场不影响定格帧
+  const key = JSON.stringify([look, doc.theme]);
+  const hit = cache.get(key);
+  if (hit) return Promise.resolve(hit);
+  const job = queue.then(async () => {
+    const again = cache.get(key);
+    if (again) return again;
+    const e = engine();
+    const plan = { main: { slide: s, t: holdTime(s.duration), fade: 1 } };
+    await e.prepare(plan, doc.theme);
+    e.renderPlan(plan);
+    const url = e.canvas.toDataURL('image/jpeg', 0.8);
+    cache.set(key, url);
+    return url;
+  });
+  queue = job.catch(() => {});
+  return job;
+}
+
+/** 给每一页渲染一张缩略图，内容或风格变了才重画 */
 export function useThumbnails(doc: Presentation) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
-  const cache = useRef(new Map<string, string>());
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const e = engine();
       const next: Record<string, string> = {};
-      for (const raw of doc.slides) {
+      for (const s of doc.slides) {
         if (cancelled) return;
-        const s = styledSlide(doc, raw);
-        const { id: _id, transition: _tr, ...look } = s; // 转场不影响定格帧
-        const key = JSON.stringify([look, doc.theme]);
-        let url = cache.current.get(key);
-        if (!url) {
-          const plan = { main: { slide: s, t: holdTime(s.duration), fade: 1 } };
-          await e.prepare(plan, doc.theme);
-          if (cancelled) return;
-          e.renderPlan(plan);
-          url = e.canvas.toDataURL('image/jpeg', 0.8);
-          cache.current.set(key, url);
-        }
-        next[raw.id] = url;
+        next[s.id] = await renderThumbnail(doc, s);
       }
       if (!cancelled) setThumbs(next);
     }, 400);

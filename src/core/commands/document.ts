@@ -2,6 +2,8 @@ import type { Command } from './types';
 import type { MusicSpec, Presentation } from '../model/types';
 import { normalizePace } from '../motion/motion';
 import { normalizeMusic } from '../music/catalog';
+import { TemplateCatalog } from '../templates/catalog';
+import { applyTemplate } from '../templates/apply';
 
 export function setTitle(title: string): Command {
   return { label: '修改标题', mergeKey: 'title', run: (doc) => (doc.title === title ? doc : { ...doc, title }) };
@@ -39,6 +41,17 @@ export function setMusic(music: MusicSpec | undefined): Command {
       if (JSON.stringify(next) === JSON.stringify(doc.music)) return doc;
       const { music: _old, ...rest } = doc;
       return next ? { ...rest, music: next } : rest;
+    },
+  };
+}
+
+/** 换模板（保留内容和页面上自己改过的设置），见 templates/apply.ts */
+export function switchTemplate(templateId: string): Command {
+  return {
+    label: '更换模板',
+    run: (doc) => {
+      const t = TemplateCatalog.get(templateId);
+      return !t || doc.templateId === templateId ? doc : applyTemplate(doc, t);
     },
   };
 }

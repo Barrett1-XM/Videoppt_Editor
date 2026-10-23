@@ -17,6 +17,8 @@ export function createPresentation(init: Partial<Omit<Presentation, 'schemaVersi
     title: init.title ?? '未命名演示',
     theme: init.theme ?? { accent: DEFAULT_ACCENT },
     slides: init.slides ?? [],
+    ...(init.templateId ? { templateId: init.templateId } : {}),
+    ...(init.music ? { music: init.music } : {}),
   };
 }
 

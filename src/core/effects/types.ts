@@ -8,7 +8,8 @@ import type { PropValue, SlideProps } from '../model/types';
 
 export type FieldDef =
   | { key: string; label: string; kind: 'text' | 'textarea' | 'color' | 'image' }
-  | { key: string; label: string; kind: 'number'; min?: number; max?: number; step?: number };
+  | { key: string; label: string; kind: 'number'; min?: number; max?: number; step?: number }
+  | { key: string; label: string; kind: 'select'; options: readonly { value: string; label: string }[] };
 
 /**
  * 页面里一个可以被用户单独调整（拖动、缩放、隐藏）的元素，例如标题、产品图。

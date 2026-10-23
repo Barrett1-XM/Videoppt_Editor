@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { TemplateCatalog, TEMPLATE_CATEGORIES, applyTemplate, presentationFromTemplate, styledSlide } from '../src/core/templates';
+import { EffectCatalog } from '../src/core/effects/catalog';
+import { normalizePresentation } from '../src/core/model/validate';
+import { normalizeCamera } from '../src/core/camera';
+import { normalizeTransition } from '../src/core/transitions';
+import { normalizeMotions } from '../src/core/motion';
+import { normalizeMusic } from '../src/core/music/catalog';
+import { elementKeys } from '../src/core/effects/types';
+import { switchTemplate, setSlideCamera, setMusic } from '../src/core/commands';
+import { EditorStore } from '../src/core/store/EditorStore';
+import { samplePresentation } from '../src/core/io/samples';
+import { parseSeries, ringShares } from '../src/effects/chart/series';
+import { createSlide } from '../src/core/model/factory';
+
+describe('内置模板', () => {
+  const all = TemplateCatalog.list();
+
+  it('9 套模板，三个场景各 3 套，id 不重复', () => {
+    expect(all).toHaveLength(9);
+    for (const c of TEMPLATE_CATEGORIES) expect(all.filter((t) => t.category === c.id)).toHaveLength(3);
+    expect(new Set(all.map((t) => t.id)).size).toBe(all.length);
+  });
+
+  it('模板数据全部合法：效果存在、字段存在，风格经过规范化后不变', () => {
+    for (const t of all) {
+      if (t.music) expect(normalizeMusic(t.music), t.id).toEqual(t.music);
+      for (const s of t.slides) {
+        const meta = EffectCatalog.require(s.effect);
+        for (const k of Object.keys(s.props ?? {})) expect(meta.defaults, `${t.id}/${s.effect}.${k}`).toHaveProperty(k);
+      }
+      for (const [effect, style] of Object.entries(t.styles)) {
+        const meta = EffectCatalog.require(effect);
+        if (style.camera) expect(normalizeCamera(style.camera), `${t.id}/${effect}`).toEqual(style.camera);
+        if (style.transition) expect(normalizeTransition(style.transition), `${t.id}/${effect}`).toEqual(style.transition);
+        if (style.motions) expect(Object.keys(normalizeMotions(style.motions, elementKeys(meta)) ?? {})).toEqual(Object.keys(style.motions));
+      }
+    }
+  });
+
+  it('用模板新建的演示能通过校验，并且记住模板、主题和音乐', () => {
+    for (const t of all) {
+      const doc = presentationFromTemplate(t);
+      const checked = normalizePresentation(structuredClone(doc));
+      expect(checked.templateId).toBe(t.id);
+      expect(checked.slides).toHaveLength(t.slides.length);
+      expect(checked.theme).toEqual(t.theme);
+      expect(checked.music).toEqual(t.music);
+    }
+  });
+});
+
+describe('模板风格与页面设置', () => {
+  it('页面自己的设置优先于模板默认', () => {
+    const doc = presentationFromTemplate(TemplateCatalog.get('launch-flagship')!);
+    const reveal = doc.slides[1];
+    expect(styledSlide(doc, reveal).camera?.preset).toBe('low-reveal');
+    const own = { ...reveal, camera: { preset: 'static' } };
+    expect(styledSlide(doc, own).camera?.preset).toBe('static');
+  });
+
+  it('换模板：保留内容和自己改过的设置，换主题、节奏和配乐；自己上传的音乐不换', () => {
+    const store = new EditorStore(presentationFromTemplate(TemplateCatalog.get('launch-flagship')!));
+    const id = store.getState().doc.slides[1].id;
+    store.dispatch(setSlideCamera(id, { preset: 'truck' }));
+    store.dispatch(switchTemplate('launch-neon'));
+    const doc = store.getState().doc;
+    expect(doc.templateId).toBe('launch-neon');
+    expect(doc.theme).toEqual(TemplateCatalog.get('launch-neon')!.theme);
+    expect(doc.music).toEqual(TemplateCatalog.get('launch-neon')!.music);
+    expect(doc.slides[1].camera).toEqual({ preset: 'truck' });
+    expect(doc.slides[0].props.title).toBe('重新定义影像');
+    // 未改过的页面跟着新模板走
+    expect(styledSlide(doc, doc.slides[2]).camera?.preset).toBe('truck'); // ENERGETIC.bullets
+
+    store.dispatch(setMusic({ src: 'asset:mysong' }));
+    store.dispatch(switchTemplate('launch-minimal'));
+    expect(store.getState().doc.music).toEqual({ src: 'asset:mysong' });
+    store.undo();
+    expect(store.getState().doc.templateId).toBe('launch-neon');
+  });
+
+  it('没有模板的旧文档行为不变', () => {
+    const doc = samplePresentation();
+    expect(styledSlide(doc, doc.slides[0])).toBe(doc.slides[0]);
+    expect(applyTemplate(doc, TemplateCatalog.get('pitch-clarity')!).slides).toBe(doc.slides);
+  });
+});
+
+describe('图表数据', () => {
+  it('支持中英文逗号、顿号、空格分隔，最多 6 个，非数字按 0', () => {
+    expect(parseSeries('一月，二月、三月', '10, 20.5 abc')).toEqual([
+      { label: '一月', value: 10 }, { label: '二月', value: 20.5 }, { label: '三月', value: 0 },
+    ]);
+    expect(parseSeries('', '1,2,3,4,5,6,7,8')).toHaveLength(6);
+    expect(parseSeries('a', '')).toEqual([]);
+  });
+  it('环形图占比之和为 1，全为 0 时平分', () => {
+    const r = ringShares([{ label: '', value: 1 }, { label: '', value: 3 }]);
+    expect(r).toEqual([{ start: 0, share: 0.25 }, { start: 0.25, share: 0.75 }]);
+    expect(ringShares([{ label: '', value: 0 }, { label: '', value: 0 }]).map((x) => x.share)).toEqual([0.5, 0.5]);
+  });
+  it('下拉字段的非法值会被修复成默认值', () => {
+    const doc = samplePresentation();
+    doc.slides.push({ ...createSlide('chart'), props: { chartType: 'pie3d' } });
+    expect(normalizePresentation(doc).slides.at(-1)!.props.chartType).toBe('bar');
+  });
+});
