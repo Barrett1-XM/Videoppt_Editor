@@ -5,6 +5,14 @@ import { planSlideFrame } from '../../core/timeline';
 import { ElementOverlay, type StageControls } from './ElementOverlay';
 import { previewBus } from '../state/previewBus';
 import { stageStatus } from '../state/stageStatus';
+import { styledSlide } from '../../core/templates';
+import { resolvePace } from '../../core/motion';
+import { AdvancedTimeline } from './AdvancedTimeline';
+
+/** 时间轴展开状态记在本机（只是个人习惯，不属于文档） */
+const TIMELINE_KEY = 'vppt.timeline';
+const readTimelineOpen = () => { try { return localStorage.getItem(TIMELINE_KEY) === '1'; } catch { return false; } };
+const writeTimelineOpen = (open: boolean) => { try { localStorage.setItem(TIMELINE_KEY, open ? '1' : '0'); } catch { /* 忽略 */ } };
 
 /**
  * 编辑区中间的画布：循环播放当前这一页（含从上一页进来的转场），可拖动时间轴；
@@ -18,6 +26,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   const engineRef = useRef<Engine>();
   const [playing, setPlaying] = useState(true);
   const [time, setTime] = useState(0);
+  const [timelineOpen, setTimelineOpen] = useState(readTimelineOpen);
   const state = useRef({ playing: true, t: 0, last: 0, duration: slide.duration });
   state.current.playing = playing;
   state.current.duration = slide.duration;
@@ -83,6 +92,16 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
 
   const seek = (t: number) => { state.current.t = t; setTime(t); };
 
+  // 给属性面板用的操作：当前时间、跳转、取机位（添加镜头关键帧）
+  useEffect(() => {
+    stageStatus.setApi({
+      time: () => state.current.t,
+      seek: (t) => { state.current.playing = false; setPlaying(false); state.current.t = t; setTime(t); },
+      cameraAt: (t) => { const e = engineRef.current; return e?.view.ready ? e.view.cameraAt(t) : null; },
+    });
+    return () => stageStatus.setApi(null);
+  }, []);
+
   // 进入编辑：停在定格帧，并立刻画出来，保证接下来的点选用的就是这一帧的画面
   const freezeForEditing = useCallback(() => {
     const s = state.current;
@@ -121,7 +140,15 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
           onChange={(e) => { setPlaying(false); seek(Number(e.target.value)); }}
         />
         <span className="time">{Math.min(time, slide.duration).toFixed(1)}s / {slide.duration}s</span>
+        <button className={'btn small ghost' + (timelineOpen ? ' on' : '')} title="高级模式：逐个元素调整入场时间，查看镜头关键帧"
+          onClick={() => { setTimelineOpen(!timelineOpen); writeTimelineOpen(!timelineOpen); }}>
+          时间轴
+        </button>
       </div>
+      {timelineOpen && (
+        <AdvancedTimeline slide={slide} styled={styledSlide(doc, slide)} pace={resolvePace(doc.theme.pace)} time={Math.min(time, slide.duration)}
+          onSeek={(t) => { setPlaying(false); seek(t); }} />
+      )}
       <p className="muted small center-tip">
         {playing ? '点击画面里的文字或图片，就能直接拖动、缩放。' : '拖动元素移动，拖四角缩放；按住 Alt 不吸附，方向键微调，Esc 取消选择。'}
       </p>

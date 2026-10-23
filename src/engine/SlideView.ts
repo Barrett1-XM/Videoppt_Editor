@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CameraSpec, Slide, Theme } from '../core/model/types';
+import type { CameraKey, CameraSpec, Slide, Theme } from '../core/model/types';
 import type { ElementLayouts } from '../core/layout/layout';
 import { resolvePace, type EnterMotions } from '../core/motion/motion';
 import { resolveCamera, type ResolvedCamera } from '../core/camera/camera';
@@ -157,6 +157,26 @@ export class SlideView {
 
   elementDragDelta(key: string, from: ScreenPoint, to: ScreenPoint): [number, number] {
     return this.slots?.dragDelta(key, from, to, this.camera) ?? [0, 0];
+  }
+
+  /**
+   * 时间 t（真实时间）时的机位，写成镜头关键帧（高级模式里"在当前时间添加关键帧"用）。
+   * 看向点取视线和画面所在平面（z = 0）的交点。
+   */
+  cameraAt(t: number): CameraKey {
+    const restore = this.pose(t);
+    restore();
+    const cam = this.camera;
+    const dir = cam.getWorldDirection(new THREE.Vector3());
+    const dist = Math.abs(dir.z) > 1e-3 ? -cam.position.z / dir.z : 10;
+    const target = cam.position.clone().addScaledVector(dir, dist > 0 ? dist : 10);
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    return {
+      t: Math.round(t * this.pace * 100) / 100, // 关键帧和入场动画一样用动画时间（受整体节奏影响）
+      pos: [r(cam.position.x), r(cam.position.y), r(cam.position.z)],
+      target: [r(target.x), r(target.y), r(target.z)],
+      fov: Math.round(cam.fov * 100) / 100,
+    };
   }
 
   /**

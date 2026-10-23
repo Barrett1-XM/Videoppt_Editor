@@ -252,3 +252,49 @@ textarea.outline { width: 100%; background: var(--bg); border: 1px solid var(--l
 .template-name { display: flex; align-items: center; gap: 8px; }
 .swatch-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .template-meta .row { margin-top: 6px; }
+
+/* ---- 高级模式：时间轴 ---- */
+.adv-timeline { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--panel); user-select: none; }
+.adv-row { display: flex; align-items: center; gap: 8px; height: 24px; }
+.adv-ruler { height: 20px; }
+.adv-label { width: 76px; flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-track { position: relative; flex: 1; height: 100%; border-bottom: 1px solid var(--line); cursor: pointer; }
+.adv-ruler .adv-track { border-bottom: 0; }
+.adv-tick { position: absolute; top: 2px; font-size: 10px; color: var(--muted); transform: translateX(-50%); }
+.adv-tick:first-child { transform: none; }
+.adv-head { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--danger); pointer-events: none; }
+.adv-bar {
+  position: absolute; top: 5px; height: 14px; border-radius: 4px; cursor: grab;
+  background: color-mix(in srgb, var(--accent) 70%, transparent); border-right: 3px solid var(--accent);
+}
+.adv-bar:active { cursor: grabbing; }
+.adv-bar.builtin { background: color-mix(in srgb, var(--muted) 35%, transparent); border-right-color: transparent; cursor: default; }
+.adv-bar.camera { background: color-mix(in srgb, var(--accent) 25%, transparent); border-right-color: transparent; cursor: default; }
+.adv-key {
+  position: absolute; top: 6px; width: 11px; height: 11px; margin-left: -5px; transform: rotate(45deg);
+  background: var(--accent); border: 1px solid #fff; cursor: ew-resize;
+}
+.btn.small.on { border-color: var(--accent); color: var(--accent); }
+.transport .btn.small { margin-left: 8px; }
+
+/* ---- 高级：贝塞尔曲线、镜头关键帧 ---- */
+details.advanced { margin: 6px 0 8px; }
+details.advanced > summary { font-size: 12px; color: var(--muted); cursor: pointer; padding: 4px 0; }
+details.advanced[open] > summary { color: var(--text, inherit); }
+.bezier { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; }
+.bezier svg { width: 150px; overflow: visible; touch-action: none; }
+.bz-frame { fill: var(--bg); stroke: var(--line); }
+.bz-diag { stroke: var(--line); stroke-dasharray: 3 3; }
+.bz-arm { stroke: var(--muted); stroke-width: 1; }
+.bz-curve { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.bz-handle { fill: #fff; stroke: var(--accent); stroke-width: 2; cursor: grab; }
+.key-list { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.key-item { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--panel-2); }
+.key-item .row { gap: 6px; align-items: center; }
+.key-item .field.compact { margin-bottom: 4px; }
+.key-head { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; }
+.key-head .spacer { flex: 1; }
+.vec { display: grid; grid-template-columns: 38px repeat(3, 1fr); gap: 4px; align-items: center; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.vec input { width: 100%; min-width: 0; }
+.key-head .field.inline { flex-direction: row; align-items: center; gap: 4px; margin: 0; flex: none; }
+.key-head .field.inline input { width: 56px; flex: none; }

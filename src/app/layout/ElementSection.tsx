@@ -10,7 +10,7 @@ import { ElementMotionPanel } from './ElementMotionPanel';
  * 属性面板里的"元素"部分：列出这一页可调整的元素，可以选中、显示/隐藏，
  * 对选中的元素精确调整位置和大小、换入场动画，或者恢复默认。
  */
-export function ElementSection({ slide }: { slide: Slide }) {
+export function ElementSection({ slide, styled }: { slide: Slide; styled: Slide }) {
   const store = useEditorStore();
   const selected = useEditor((s) => s.selectedElement);
   const meta = EffectCatalog.require(slide.effect);
@@ -61,7 +61,7 @@ export function ElementSection({ slide }: { slide: Slide }) {
             onClick={() => store.dispatch(resetElementLayout(slide.id, current.key))}>
             恢复默认位置
           </button>
-          <ElementMotionPanel slide={slide} element={current} />
+          <ElementMotionPanel slide={slide} styled={styled} element={current} />
         </div>
       )}
 

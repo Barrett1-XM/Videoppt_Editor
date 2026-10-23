@@ -36,7 +36,7 @@ export function Inspector() {
           onCommit={store.sealHistory} />
       ))}
 
-      <ElementSection slide={slide} />
+      <ElementSection slide={slide} styled={styled} />
       <CameraSection slide={slide} styled={styled} />
       <TransitionSection slide={slide} styled={styled} first={indexOfSlide(doc, slide.id) === 0} />
 

@@ -5,6 +5,7 @@ import { EffectCatalog } from '../../core/effects/catalog';
 import { useEditorStore } from '../state/EditorContext';
 import { previewBus } from '../state/previewBus';
 import { useOutOfFrame } from '../state/stageStatus';
+import { CameraKeyframes } from './CameraKeyframes';
 
 /** 滑块上的运镜时长上限（数据允许更长，但编辑器里 8 秒足够） */
 const MOVE_SLIDER_MAX = 8;
@@ -50,12 +51,7 @@ export function CameraSection({ slide, styled }: { slide: Slide; styled: Slide }
       </div>
       {cam && !cam.keys && <p className="muted small">{findCameraPreset(cam.preset)?.description}</p>}
 
-      {cam?.keys && (
-        <p className="muted small">
-          正在使用高级模式里的 {cam.keys.length} 个镜头关键帧。{' '}
-          <button className="link" onClick={() => patch({ keys: undefined })}>清除关键帧</button>
-        </p>
-      )}
+      {cam?.keys && <p className="muted small">正在使用 {cam.keys.length} 个镜头关键帧（见下方"高级"），预设暂不生效。</p>}
 
       {cam && !cam.keys && cam.preset !== 'static' && (
         <>
@@ -85,6 +81,7 @@ export function CameraSection({ slide, styled }: { slide: Slide; styled: Slide }
         </div>
       )}
 
+      <CameraKeyframes slide={slide} camera={spec} />
     </>
   );
 }
