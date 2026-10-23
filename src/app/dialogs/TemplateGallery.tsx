@@ -49,14 +49,14 @@ export function TemplateGallery({ onClose }: { onClose: () => void }) {
               <div className="template-name">
                 <span className="swatch-dot" style={{ background: t.theme.accent }} />
                 <strong>{t.name}</strong>
-                {t.id === currentId && <span className="inherited">使用中</span>}
+                {t.id === currentId && <span className="badge">使用中</span>}
               </div>
-              <p className="muted small">{t.description}</p>
-              <p className="muted small">
+              <p className="hint">{t.description}</p>
+              <p className="hint">
                 {t.slides.length} 页 · {TEMPLATE_CATEGORIES.find((c) => c.id === t.category)?.label}
                 {t.music && findBuiltinTrack(t.music.src) ? ` · 配乐：${findBuiltinTrack(t.music.src)!.label}` : ''}
               </p>
-              <div className="row gap">
+              <div className="template-actions">
                 <button className="btn small primary" onClick={() => create(t)}>用它新建</button>
                 <button className="btn small" disabled={t.id === currentId} onClick={() => apply(t)} title="保留现在的内容，只换风格、颜色和音乐">
                   套用到当前演示
@@ -66,7 +66,7 @@ export function TemplateGallery({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </div>
-      <p className="muted small">新建会替换当前演示，可以按 Ctrl+Z 撤销。套用只换风格：你改过的布局、动画、镜头、转场都会保留。</p>
+      <p className="hint">新建会替换当前演示，可以按 Ctrl+Z 撤销。套用只换风格：你改过的布局、动画、镜头、转场都会保留。</p>
     </Modal>
   );
 }

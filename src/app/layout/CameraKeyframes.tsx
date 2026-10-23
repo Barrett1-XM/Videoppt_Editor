@@ -5,6 +5,7 @@ import { useEditor, useEditorStore } from '../state/EditorContext';
 import { stageStatus } from '../state/stageStatus';
 import { previewBus } from '../state/previewBus';
 import { NumberInput } from '../ui/NumberInput';
+import { Icon } from '../ui/Icon';
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const AXES = ['x', 'y', 'z'] as const;
@@ -52,12 +53,12 @@ export function CameraKeyframes({ slide, camera }: { slide: Slide; camera: Camer
   return (
     <details className="advanced" open={keys.length > 0}>
       <summary>高级：镜头关键帧{keys.length ? `（${keys.length}）` : ''}</summary>
-      <p className="muted small">在画布上暂停到想要的时刻，点"添加关键帧"记下此刻的机位，再修改数值。两个以上关键帧时，镜头按它们平滑移动。</p>
+      <p className="hint">在画布上暂停到想要的时刻，点"添加关键帧"记下此刻的机位，再修改数值。两个以上关键帧时，镜头按它们平滑移动。</p>
       <ul className="key-list">
         {keys.map((k, i) => (
           <li className="key-item" key={i}>
             <div className="key-head">
-              <strong>◆ {i + 1}</strong>
+              <strong className="key-index"><Icon name="keyframe" size={12} />{i + 1}</strong>
               <label className="field compact inline" htmlFor={`key-t-${i}`}>
                 <span>时间</span>
                 <NumberInput id={`key-t-${i}`} step={0.1} value={k.t / pace}
@@ -70,8 +71,8 @@ export function CameraKeyframes({ slide, camera }: { slide: Slide; camera: Camer
                 const c = capture(stageStatus.api()?.time() ?? 0);
                 if (c) patch(i, { pos: c.pos, target: c.target, fov: c.fov }, true);
               }}>取当前画面</button>
-              <button className="icon" aria-label={`删除关键帧 ${i + 1}`} title="删除"
-                onClick={() => save(keys.length > 2 ? keys.filter((_, j) => j !== i) : undefined)}>✕</button>
+              <button className="icon-btn sm" aria-label={`删除关键帧 ${i + 1}`} title="删除"
+                onClick={() => save(keys.length > 2 ? keys.filter((_, j) => j !== i) : undefined)}><Icon name="close" size={14} /></button>
             </div>
             {(['pos', 'target'] as const).map((field) => (
               <div className="vec" key={field}>
@@ -89,7 +90,7 @@ export function CameraKeyframes({ slide, camera }: { slide: Slide; camera: Camer
         ))}
       </ul>
       <div className="row gap">
-        <button className="btn small" onClick={add}>＋ 在当前时间添加关键帧</button>
+        <button className="btn small" onClick={add}><Icon name="plus" size={13} />在当前时间添加关键帧</button>
         {keys.length > 0 && <button className="btn small ghost" onClick={() => save(undefined)}>清除全部</button>}
       </div>
     </details>

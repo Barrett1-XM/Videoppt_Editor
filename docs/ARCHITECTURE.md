@@ -182,8 +182,32 @@ app/
   fields/                  按字段类型渲染输入控件
   presenter/               全屏放映
   shortcuts/               快捷键表（集中定义，方便以后做设置和帮助面板）
-  thumbnails/  ui/  actions/  styles/
+  ui/                      通用小组件：Icon（线条图标）、Popover（下拉面板）、PanelSection（属性面板分组）、Modal、NumberInput、BezierEditor
+  styles/                  样式（见下）
+  thumbnails/  actions/
 ```
+
+### 界面样式（`app/styles/`）
+
+界面是浅色主题。样式按"令牌 → 基础 → 控件 → 区域"分层，入口是 `styles/index.css`：
+
+```
+tokens.css      设计令牌：色板、语义色、字号、间距、圆角、阴影、尺寸、层级、动效
+base.css        重置、排版、通用工具类（.hint .muted .row …）
+controls.css    按钮、图标按钮、输入框、滑块、选项块、分类标签、色块、提示条
+overlays.css    对话框、下拉面板、菜单
+layout.css      应用骨架（三栏网格）和响应式断点
+components/     每个区域一个文件：topbar、slides、stage、inspector、timeline、element-overlay、statusbar、dialogs、presenter
+```
+
+规则：
+
+1. **组件样式只用语义令牌**（`--color-text`、`--color-accent`、`--radius-md` …），不直接写色值。
+   换品牌色或以后加深色界面，只改 `tokens.css`。
+2. **界面颜色和演示的主题色是两回事。** `--color-accent` 是编辑器自己的品牌色；
+   用户选的主题色存在文档里（`doc.theme.accent`），只影响演示画面。
+3. 画布、缩略图、放映的底色永远是黑的（`--color-screen`），因为效果是在黑底上做的发光。
+4. 图标统一用 `ui/Icon.tsx`，不要再用 ↶ ▶ ✕ 这类字符当图标；新图标在 `ICONS` 里加一项。
 
 快捷键：Ctrl/⌘+Z 撤销，Ctrl/⌘+Shift+Z 或 Ctrl+Y 重做，Ctrl/⌘+D 复制页，Delete 删除页，
 ↑/↓ 切换页，Alt+↑/↓ 移动页，Ctrl/⌘+S 保存工程文件，F5 或 Ctrl/⌘+Enter 放映。

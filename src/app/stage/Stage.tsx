@@ -8,6 +8,7 @@ import { stageStatus } from '../state/stageStatus';
 import { styledSlide } from '../../core/templates';
 import { resolvePace } from '../../core/motion';
 import { AdvancedTimeline } from './AdvancedTimeline';
+import { Icon } from '../ui/Icon';
 
 /** 时间轴展开状态记在本机（只是个人习惯，不属于文档） */
 const TIMELINE_KEY = 'vppt.timeline';
@@ -132,24 +133,26 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
         <ElementOverlay slide={slide} controls={controls} paused={!playing} />
       </div>
       <div className="transport">
-        <button className="icon" onClick={() => setPlaying(!playing)} title={playing ? '暂停' : '播放'}>
-          {playing ? '❚❚' : '▶'}
+        <button className="play-btn" onClick={() => setPlaying(!playing)} aria-label={playing ? '暂停' : '播放'} title={playing ? '暂停' : '播放'}>
+          <Icon name={playing ? 'pause' : 'play'} size={14} />
         </button>
         <input
-          type="range" min={0} max={slide.duration} step={0.01} value={Math.min(time, slide.duration)}
+          type="range" className="scrubber" aria-label="播放位置" min={0} max={slide.duration} step={0.01} value={Math.min(time, slide.duration)}
           onChange={(e) => { setPlaying(false); seek(Number(e.target.value)); }}
         />
         <span className="time">{Math.min(time, slide.duration).toFixed(1)}s / {slide.duration}s</span>
-        <button className={'btn small ghost' + (timelineOpen ? ' on' : '')} title="高级模式：逐个元素调整入场时间，查看镜头关键帧"
+        <span className="transport-sep" />
+        <button className={'btn small ghost' + (timelineOpen ? ' active' : '')} aria-pressed={timelineOpen}
+          title="高级模式：逐个元素调整入场时间，查看镜头关键帧"
           onClick={() => { setTimelineOpen(!timelineOpen); writeTimelineOpen(!timelineOpen); }}>
-          时间轴
+          <Icon name="timeline" size={14} />时间轴
         </button>
       </div>
       {timelineOpen && (
         <AdvancedTimeline slide={slide} styled={styledSlide(doc, slide)} pace={resolvePace(doc.theme.pace)} time={Math.min(time, slide.duration)}
           onSeek={(t) => { setPlaying(false); seek(t); }} />
       )}
-      <p className="muted small center-tip">
+      <p className="hint center-tip">
         {playing ? '点击画面里的文字或图片，就能直接拖动、缩放。' : '拖动元素移动，拖四角缩放；按住 Alt 不吸附，方向键微调，Esc 取消选择。'}
       </p>
     </div>

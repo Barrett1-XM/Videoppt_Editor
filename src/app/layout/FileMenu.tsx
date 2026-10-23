@@ -3,6 +3,8 @@ import { replaceDocument } from '../../core/commands';
 import { samplePresentation } from '../../core/io/samples';
 import { useEditorStore } from '../state/EditorContext';
 import { openProjectFile, saveProjectFile } from '../actions/project';
+import { Icon } from '../ui/Icon';
+import { Popover } from '../ui/Popover';
 
 export function FileMenu() {
   const store = useEditorStore();
@@ -10,27 +12,30 @@ export function FileMenu() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [err, setErr] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
-  const close = () => { setOpen(false); setConfirmReset(false); setErr(''); };
+  const toggle = (v: boolean) => { setOpen(v); if (!v) { setConfirmReset(false); setErr(''); } };
+  const close = () => toggle(false);
 
   return (
-    <div className="menu-wrap">
-      <button className="btn ghost" onClick={() => (open ? close() : setOpen(true))}>文件 ▾</button>
-      {open && (
-        <div className="menu">
-          <button onClick={() => saveProjectFile(store.getState().doc).then(close).catch((e) => setErr(String(e.message || e)))}>
-            保存为工程文件 <kbd>Ctrl+S</kbd>
+    <>
+      <Popover label="文件" open={open} onOpenChange={toggle} trigger={<><Icon name="file" />文件<Icon name="chevronDown" size={14} /></>}>
+        <div className="menu" role="menu">
+          <button role="menuitem" onClick={() => saveProjectFile(store.getState().doc).then(close).catch((e) => setErr(String(e.message || e)))}>
+            <Icon name="save" />保存为工程文件<kbd>Ctrl+S</kbd>
           </button>
-          <button onClick={() => fileRef.current?.click()}>打开工程文件</button>
+          <button role="menuitem" onClick={() => fileRef.current?.click()}>
+            <Icon name="folder" />打开工程文件
+          </button>
+          <div className="menu-sep" />
           {confirmReset ? (
-            <button className="danger" onClick={() => { store.dispatch(replaceDocument(samplePresentation(), '恢复示例')); close(); }}>
-              确定替换当前内容？（可撤销）
+            <button role="menuitem" className="danger" onClick={() => { store.dispatch(replaceDocument(samplePresentation(), '恢复示例')); close(); }}>
+              <Icon name="reset" />确定替换当前内容？（可撤销）
             </button>
           ) : (
-            <button onClick={() => setConfirmReset(true)}>恢复示例演示</button>
+            <button role="menuitem" onClick={() => setConfirmReset(true)}><Icon name="reset" />恢复示例演示</button>
           )}
           {err && <div className="menu-err">{err}</div>}
         </div>
-      )}
+      </Popover>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={async (e) => {
         const f = e.target.files?.[0];
         e.target.value = '';
@@ -40,6 +45,6 @@ export function FileMenu() {
           close();
         } catch (ex) { setErr(`无法打开：${(ex as Error).message}`); setOpen(true); }
       }} />
-    </div>
+    </>
   );
 }

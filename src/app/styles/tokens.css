@@ -1,0 +1,127 @@
+/*
+ * 设计令牌：界面里所有颜色、字号、圆角、阴影、间距都从这里取。
+ * 组件样式只用语义令牌（--color-*、--radius-* …），不直接写色值；
+ * 以后做深色界面或换品牌色，只改这一个文件。
+ *
+ * 注意：这里是编辑器界面自己的颜色。演示画面的主题色存在文档里（doc.theme.accent），两者无关。
+ */
+:root {
+  /* ---- 基础色板 ---- */
+  --gray-0: #ffffff;
+  --gray-25: #fcfcfd;
+  --gray-50: #f8f9fb;
+  --gray-100: #f2f4f7;
+  --gray-150: #eaedf1;
+  --gray-200: #e2e6ec;
+  --gray-300: #cdd3dc;
+  --gray-400: #98a1b0;
+  --gray-500: #6b7486;
+  --gray-600: #4a5263;
+  --gray-700: #333a47;
+  --gray-900: #121620;
+
+  --brand-50: #eff2ff;
+  --brand-100: #e0e6ff;
+  --brand-200: #c4ceff;
+  --brand-500: #4f63ff;
+  --brand-600: #3d4ff0;
+  --brand-700: #2f3ed4;
+
+  --red-50: #fff1f0;
+  --red-200: #ffc9c2;
+  --red-600: #e5402b;
+  --green-600: #12a37a;
+  --pink-500: #ff3d9a;
+
+  /* ---- 语义色 ---- */
+  --color-bg: var(--gray-50);
+  --color-canvas: #eef0f4;
+  --color-surface: var(--gray-0);
+  --color-surface-muted: var(--gray-50);
+  --color-surface-hover: var(--gray-100);
+  --color-surface-pressed: var(--gray-150);
+  --color-border: var(--gray-200);
+  --color-border-subtle: var(--gray-150);
+  --color-border-strong: var(--gray-300);
+  --color-text: var(--gray-900);
+  --color-text-secondary: var(--gray-600);
+  --color-text-tertiary: var(--gray-500);
+  --color-text-disabled: var(--gray-400);
+  --color-text-on-accent: #ffffff;
+
+  --color-accent: var(--brand-500);
+  --color-accent-hover: var(--brand-600);
+  --color-accent-pressed: var(--brand-700);
+  --color-accent-soft: var(--brand-50);
+  --color-accent-soft-strong: var(--brand-100);
+  --color-accent-border: var(--brand-200);
+  --color-accent-text: var(--brand-600);
+
+  --color-danger: var(--red-600);
+  --color-danger-soft: var(--red-50);
+  --color-danger-border: var(--red-200);
+  --color-success: var(--green-600);
+  --color-guide: var(--pink-500);
+
+  /* 画布、放映、缩略图这些"放映画面"的底色永远是黑的 */
+  --color-screen: #000000;
+  --color-overlay: rgb(16 20 30 / 0.42);
+  --focus-ring: 0 0 0 3px rgb(79 99 255 / 0.22);
+
+  /* ---- 字体 ---- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* ---- 间距（4 的倍数） ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* ---- 圆角 ---- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+
+  /* ---- 阴影 ---- */
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(16 24 40 / 0.08), 0 1px 2px rgb(16 24 40 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
+  --shadow-lg: 0 12px 32px -6px rgb(16 24 40 / 0.14), 0 4px 8px -4px rgb(16 24 40 / 0.05);
+  --shadow-xl: 0 24px 56px -12px rgb(16 24 40 / 0.22);
+  --shadow-stage: 0 1px 2px rgb(16 24 40 / 0.06), 0 18px 48px -12px rgb(16 24 40 / 0.28);
+
+  /* ---- 尺寸 ---- */
+  --topbar-h: 56px;
+  --slides-w: 228px;
+  --inspector-w: 320px;
+  --control-h: 34px;
+  --control-h-sm: 28px;
+
+  /* ---- 层级 ---- */
+  --z-popover: 20;
+  --z-modal: 50;
+  --z-presenter: 100;
+
+  /* ---- 动效 ---- */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+
+  color-scheme: light;
+}

@@ -8,7 +8,7 @@ export function AddSlideDialog({ onPick, onClose }: { onPick: (effect: string) =
         {EffectCatalog.list().map((e) => (
           <button key={e.type} className="add-option" onClick={() => onPick(e.type)}>
             <strong>{e.name}</strong>
-            <span className="muted small">{e.description}</span>
+            <span className="hint">{e.description}</span>
           </button>
         ))}
       </div>

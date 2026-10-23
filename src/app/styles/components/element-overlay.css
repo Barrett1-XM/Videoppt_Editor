@@ -1,0 +1,24 @@
+/* 画布上的元素编辑层（叠在黑色画面上，所以用白色描边） */
+.element-overlay { position: absolute; inset: 0; cursor: pointer; touch-action: none; user-select: none; }
+.element-overlay.editing { cursor: default; }
+.element-overlay.editing.over-element { cursor: move; }
+.el-box { position: absolute; pointer-events: none; border-radius: 2px; }
+.el-box.hover { outline: 1px dashed rgb(255 255 255 / .5); }
+.el-box.selected { outline: 1.5px solid var(--color-accent); box-shadow: 0 0 0 1px rgb(0 0 0 / .35); }
+.el-label {
+  position: absolute; left: -1.5px; bottom: 100%; margin-bottom: var(--space-1); white-space: nowrap;
+  background: var(--color-accent); color: var(--color-text-on-accent); font-size: var(--text-2xs); font-weight: var(--weight-medium);
+  line-height: 1; padding: 4px 6px; border-radius: var(--radius-xs);
+}
+.el-box.label-below .el-label { bottom: auto; top: 100%; margin: var(--space-1) 0 0; }
+.el-handle {
+  position: absolute; width: 10px; height: 10px; pointer-events: auto;
+  background: #fff; border: 1.5px solid var(--color-accent); border-radius: 2px;
+}
+.el-handle.nw { left: -6px; top: -6px; cursor: nwse-resize; }
+.el-handle.ne { right: -6px; top: -6px; cursor: nesw-resize; }
+.el-handle.sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.el-handle.se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.el-guide { position: absolute; pointer-events: none; background: var(--color-guide); }
+.el-guide.v { top: 0; bottom: 0; width: 1px; }
+.el-guide.h { left: 0; right: 0; height: 1px; }

@@ -9,7 +9,7 @@ export function OutlineDialog({ accent, onApply, onClose }: { accent: string; on
   const preview = useMemo(() => presentationFromOutline(text, accent), [text, accent]);
   return (
     <Modal title="从大纲一键生成" onClose={onClose}>
-      <p className="muted small">
+      <p className="hint lead">
         每行一页。第一行是开场标题；含数字的行变成数字滚动；“A 40 vs B 100 分”变成对比；以 - 开头的三行变成要点三连；
         “结尾：品牌 | 标语”变成 Logo 收尾；其他行变成产品亮相（用 | 分隔标题和说明）。
       </p>
