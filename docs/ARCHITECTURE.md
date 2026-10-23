@@ -7,15 +7,16 @@
 ```
 ┌────────────────────────────────────────────────────────────┐
 │ app/        界面层（React）：布局、对话框、快捷键、放映       │
-├──────────────────────────────┬─────────────────────────────┤
-│ services/   平台服务          │ effects/   效果插件          │
-│ 视频导出、本地存储、文件保存   │ 每个效果 = 元数据 + 渲染器   │
-├──────────────────────────────┴─────────────────────────────┤
-│ engine/     渲染引擎（Three.js）：一页在时间 t 的画面          │
-├────────────────────────────────────────────────────────────┤
+├───────────────────┬───────────────────┬────────────────────┤
+│ services/ 平台服务 │ effects/ 效果插件  │ templates/ 内置模板 │
+│ 导出、音频、存储   │ 元数据 + 渲染器    │ 纯数据              │
+├───────────────────┴───────────────────┤                    │
+│ engine/  渲染引擎（Three.js）          │                    │
+├───────────────────────────────────────┴────────────────────┤
 │ core/       核心层（纯 TypeScript）：文档模型、命令、撤销、     │
-│             状态仓库、文件读写、大纲导入、元素布局与吸附、      │
-│             入场动画目录                                       │
+│             状态仓库、文件读写、大纲导入、布局与吸附、          │
+│             入场动画 / 镜头 / 转场 / 音乐 / 模板的目录和数据、   │
+│             画面计划（timeline）                               │
 └────────────────────────────────────────────────────────────┘
 ```
 
@@ -26,6 +27,7 @@
 | core | core | React、Three.js、浏览器界面、其他所有层 |
 | engine | core、three | React、services、app |
 | effects | core、engine、three | services、app |
+| templates | core | 其他所有层（模板是纯数据） |
 | services | core、engine、编码库 | React、app |
 | app | 全部 | — |
 
@@ -56,10 +58,13 @@
 ## 三、文档模型（`core/model`）
 
 ```ts
-Presentation  { schemaVersion, id, title, theme: { accent, pace? }, slides: Slide[] }
-Slide         { id, effect, duration, props, elements?, motions? }
-ElementLayout { dx?, dy?, scale?, hidden? }               // elements 的值，键是元素名
-EnterMotion   { preset, easing?, delay?, duration? }      // motions 的值，键是元素名
+Presentation  { schemaVersion, id, title, theme: { accent, pace? }, slides: Slide[], templateId?, music? }
+Slide         { id, effect, duration, props, elements?, motions?, camera?, transition? }
+ElementLayout { dx?, dy?, scale?, hidden? }                    // elements 的值，键是元素名
+EnterMotion   { preset, easing?, delay?, duration? }           // motions 的值；easing 是预设名或贝塞尔 [x1,y1,x2,y2]
+CameraSpec    { preset, intensity?, duration?, keys? }         // keys：高级模式的镜头关键帧
+TransitionSpec{ preset, duration? }                            // 进入这一页时的转场
+MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
 ```
 
 - `elements`：用户对页面元素的布局调整（v3 起）。存的是**相对效果默认布局的偏移**，不是绝对坐标，
@@ -68,6 +73,15 @@ EnterMotion   { preset, easing?, delay?, duration? }      // motions 的值，�
 - `motions`：用户给元素换的入场动画。没有的元素用效果自带的入场。预设和曲线的目录（id、名字、
   推荐曲线）在 `core/motion/catalog.ts`，实现在 `engine/motion/presets.ts`，单元测试保证两边一一对应。
 - `theme.pace`：整体节奏，所有动画的速度倍数（0.6～1.6，缺省 1）。只影响动画快慢，不影响页面时长和淡入淡出。
+  入场动画的 delay/duration 和镜头关键帧的时间都是"动画时间"，界面上显示时除以节奏换成真实时间。
+- `camera`：用户换的镜头。12 种预设的目录在 `core/camera/catalog.ts`，实现在 `engine/camera/presets.ts`
+  （纯数学：时间 → 机位）。除"呼吸漂移"外所有预设最后都停在标准机位，所以编辑时的定格画面和布局一致。
+  有 `keys`（至少两个）时按关键帧走（Catmull-Rom 平滑），预设暂不生效。没有 = 效果自带的镜头。
+- `transition`：进入这一页的转场，目录在 `core/transitions/catalog.ts`，实现是 `engine/transitions/compositor.ts`
+  里的着色器分支。没有 = 黑场（和 v1 完全一样，两页不重叠）；其他转场在这一页开头和上一页交叠。
+- `music`：背景音乐。内置配乐由 `services/audio` 实时合成（无版权问题）；用户上传的存在本机素材库
+  （IndexedDB，`services/storage/assetStore.ts`），文档里只记 `asset:<id>`，保存工程文件时打包进文件的 `assets` 字段。
+- `templateId`：使用的模板。模板只提供**默认风格**，见第五节"模板"。
 
 - `schemaVersion`：结构版本。**改结构必须** +1，并在 `migrate.ts` 里加一步 `n → n+1`。旧步骤永远不改。
 - 所有外部来的数据（工程文件、本地草稿、以后的云端）一律走 `parseProject / loadProject`：
@@ -114,37 +128,57 @@ root.add(titleEl);
 新增效果：建文件夹 → 写 meta 和 render → 加进 `effects/index.ts` 的 `BUILTIN_EFFECTS` 和 `effects/metas.ts`。
 编辑器的效果列表、属性面板、添加页对话框、导出都会自动支持。常用积木在 `engine/kit/`。
 
-## 五、渲染引擎（`engine/`）
+## 五、模板（`templates/`）
+
+模板是**纯数据**（`core/templates/types.ts` 的 `TemplateDef`）：主题色、节奏、配乐、每种页面的默认镜头/转场/入场动画、
+示例内容。内置的 9 套在 `src/templates/`：三套风格套件（`styles.ts`：电影感、沉稳、动感）× 不同颜色、音乐和内容。
+
+- **页面自己的设置永远优先。** 渲染、放映、导出前都先过 `styledSlide(doc, slide)`：模板默认值垫在下面，
+  页面上自己改过的盖在上面。编辑命令只改页面自己的设置。
+- **换模板**（`switchTemplate` 命令 → `applyTemplate`）只换 `templateId`、主题、节奏和配乐；页面内容和自己改过的
+  设置全部保留；用户上传的音乐不会被换掉。
+- 新增模板：在对应分类文件里加一项。单元测试会检查数据是否合法（效果、字段、预设都存在，数值已经是规范化后的样子）。
+- 以后的模板商店、"另存为模板"：同样走 `TemplateCatalog.register`。
+
+## 六、渲染引擎（`engine/`）
+
+**画面计划。** 某一时刻屏幕上画什么（哪一页、页内第几秒、亮度、是否正在和上一页转场）由
+`core/timeline/plan.ts` 的纯函数算出（`planSlideFrame`、`planDeckFrame`、放映翻页用的 `planManualTransition`）。
+编辑预览、缩略图、放映、导出都是"出计划 → `engine.prepare(plan)` → `engine.renderPlan(plan)`"，所以四处画面一致。
 
 | 文件 | 职责 |
 |---|---|
-| `Engine.ts` | 一个 canvas 一个实例；`load(slide, theme)` 准备一页，`render(t, fade)` 画一帧 |
-| `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出 |
-| `timeline.ts` | 淡入淡出、帧数、定格时刻等时间纯函数 |
+| `Engine.ts` | 一个 canvas 一个实例；内有两个 `SlideView`（当前页、转场时的上一页）。`prepare` 准备计划里的页面，`renderPlan` 画一帧 |
+| `SlideView.ts` | 一页的场景：效果实例、元素槽位、镜头、后期管线。`pose(t)` 依次叠加效果动画 → 用户镜头 → 用户入场动画，画完还原；元素查询、出画检查、取机位 |
+| `transitions/compositor.ts` | 转场合成：两页各画到离屏贴图，再用着色器按转场方式混合 |
+| `camera/presets.ts` | 镜头预设和关键帧的实现（时间 → 机位） |
+| `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出；可画到屏幕或离屏贴图 |
+| `timeline.ts` | 帧数、定格时刻等时间纯函数（淡入淡出在 core/timeline） |
 | `elements.ts` | 元素槽位：应用用户布局和入场动画；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
-| `motion/` | 入场动画：15 种预设、6 种曲线的实现，以及叠加/还原 |
+| `motion/` | 入场动画：15 种预设、6 种曲线和自定义贝塞尔曲线的实现，以及叠加/还原 |
 | `assets.ts` | 图片加载与缓存 |
 | `registry.ts` | 效果类型 → 渲染器 |
 | `kit/` | 写效果用的积木：缓动、随机数、逐字文字、粒子、光晕、画布工具 |
 
-## 六、服务（`services/`）
+## 七、服务（`services/`）
 
 | 目录 | 职责 | 扩展方式 |
 |---|---|---|
-| `export/` | 逐帧渲染 + WebCodecs 编码 | 新格式实现一个 `VideoFormat` 加进 `FORMATS` |
-| `storage/` | 草稿自动保存与恢复 | 云端/桌面存储实现一个 `StorageAdapter` |
+| `export/` | 逐帧渲染 + WebCodecs 编码；有背景音乐时先混好整段配乐，用 AudioEncoder 编码成音轨（MP4 用 AAC，WebM 用 Opus），浏览器不支持时导出无声视频并提示 | 新格式实现一个 `VideoFormat`（含音频编码）加进 `FORMATS` |
+| `audio/` | 内置配乐合成（`synth.ts` 小型合成器 + `builtinTracks.ts` 四首曲子）、配乐混音、实时播放 | 新曲子在 `TRACK_DEFS` 和 `core/music/catalog.ts` 各加一项 |
+| `storage/` | 草稿自动保存与恢复；本机素材库（上传的音乐）及其打包/还原 | 云端/桌面存储实现一个 `StorageAdapter` / 同接口的素材库 |
 | `platform/` | 文件保存、图片读取 | 桌面端替换成原生文件对话框 |
 
-## 七、界面（`app/`）
+## 八、界面（`app/`）
 
 ```
 app/
-  main.tsx  bootstrap.ts   启动：登记效果 → 恢复草稿 → 建 store → 自动保存
+  main.tsx  bootstrap.ts   启动：登记效果和模板 → 恢复草稿 → 建 store → 自动保存
   App.tsx                  外壳：布局 + 对话框开关
-  state/                   EditorStore 接入 React（useEditor / useSelectedSlide）
-  layout/                  工具栏、页面列表、属性面板（含元素列表）、状态栏、文件菜单
-  stage/                   中间画布 + 元素编辑层（点选、拖动、吸附、缩放）
-  dialogs/                 添加页、大纲生成、导出
+  state/                   EditorStore 接入 React；previewBus（请求重播）；stageStatus（画布 ↔ 属性面板：出画检查、当前时间、取机位）
+  layout/                  工具栏、页面列表、属性面板（元素、入场动画、镜头、关键帧、转场）、状态栏、文件菜单
+  stage/                   中间画布 + 元素编辑层（点选、拖动、吸附、缩放）+ 高级模式时间轴
+  dialogs/                 模板库、添加页、大纲生成、背景音乐、导出
   fields/                  按字段类型渲染输入控件
   presenter/               全屏放映
   shortcuts/               快捷键表（集中定义，方便以后做设置和帮助面板）
@@ -156,18 +190,25 @@ app/
 选中元素时：方向键微调（Shift 大步），Delete 隐藏元素，Esc 取消选择。
 同一个键可以有多条快捷键，靠 `when` 条件区分（见 `shortcuts/keymap.ts`）。
 
-## 八、质量关卡
+## 九、质量关卡
 
 `npm run check` = 类型检查 + 分层检查 + 单元测试（`tests/`，Vitest）。`npm run build` 会先跑它，不通过不出包。
-单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、大纲导入、时间函数、元素布局与吸附、入场动画；
+单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、大纲导入、时间函数、元素布局与吸附、入场动画、
+镜头和关键帧、转场与画面计划、背景音乐与素材打包、模板数据与换模板、图表数据；
 以及引擎的元素槽位和入场动画叠加（Three.js 的数学部分在 Node 里也能跑）。
+"目录 ↔ 实现"成对的地方（入场动画、镜头、转场、配乐）都有测试保证两边一一对应。
 
-## 九、这套架构为后续功能留好的位置
+渲染改动的验收方法：在无头 Chromium 里按固定时间点渲染所有效果，和改动前的截图逐字节比较。
+默认设置（黑场、效果自带镜头和入场）下，v1.1 和 v1.0 的画面逐像素一致。
+
+## 十、这套架构为后续功能留好的位置
 
 | 以后要做的 | 落在哪里 |
 |---|---|
 | AI 导演（自动挑效果、写文案） | 产出 `Presentation`，用 `replaceDocument` 命令放进编辑器；可在服务端跑 core 层 |
-| 背景音乐、转场 | 模型加字段（schemaVersion +1 + 迁移），引擎加音轨/转场，导出加音频编码 |
+| 浅色模板 | 现在所有效果都是暗色背景 + 发光叠加，浅色需要效果支持"背景色/混合方式"这一主题参数 |
+| 字体选择 | `Theme` 加字体字段，`kit/text.ts` 的 `FONT_STACK` 改为从主题读取，并处理字体加载 |
+| 另存为模板 / 模板商店 | 从当前文档抽出 `TemplateDef`，`TemplateCatalog.register` |
 | 云端保存、分享链接 | 新的 `StorageAdapter` + 账号；文档格式已经版本化 |
 | 多人协同 | 命令已经是可序列化的操作单元，可以转成 OT/CRDT 操作 |
 | 付费效果包 / 第三方效果 | `registerEffects([...])` 接收任意插件列表 |
