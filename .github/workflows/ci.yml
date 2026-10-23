@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # build 会先跑 npm run check（类型检查 + 分层检查 + 单元测试）
+      - run: npm run build
+      - run: npx vite build --mode single
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-single-html
+          path: dist-single/index.html
+          retention-days: 14
