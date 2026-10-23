@@ -1,6 +1,7 @@
 import type { Command } from './types';
-import type { Presentation } from '../model/types';
+import type { MusicSpec, Presentation } from '../model/types';
 import { normalizePace } from '../motion/motion';
+import { normalizeMusic } from '../music/catalog';
 
 export function setTitle(title: string): Command {
   return { label: '修改标题', mergeKey: 'title', run: (doc) => (doc.title === title ? doc : { ...doc, title }) };
@@ -24,6 +25,20 @@ export function setPace(pace: number): Command {
       if (next === doc.theme.pace) return doc;
       const { pace: _old, ...theme } = doc.theme;
       return { ...doc, theme: next === undefined ? theme : { ...theme, pace: next } };
+    },
+  };
+}
+
+/** 背景音乐（undefined = 不要音乐）。拖动音量时连续修改合并为一步撤销 */
+export function setMusic(music: MusicSpec | undefined): Command {
+  return {
+    label: '修改背景音乐',
+    mergeKey: 'music',
+    run: (doc) => {
+      const next = music && normalizeMusic(music);
+      if (JSON.stringify(next) === JSON.stringify(doc.music)) return doc;
+      const { music: _old, ...rest } = doc;
+      return next ? { ...rest, music: next } : rest;
     },
   };
 }

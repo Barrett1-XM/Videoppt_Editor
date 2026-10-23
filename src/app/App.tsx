@@ -12,9 +12,10 @@ import { StatusBar } from './layout/StatusBar';
 import { AddSlideDialog } from './dialogs/AddSlideDialog';
 import { OutlineDialog } from './dialogs/OutlineDialog';
 import { ExportDialog } from './dialogs/ExportDialog';
+import { MusicDialog } from './dialogs/MusicDialog';
 import { Presenter } from './presenter/Presenter';
 
-type Dialog = null | 'add' | 'outline' | 'export';
+type Dialog = null | 'add' | 'outline' | 'music' | 'export';
 
 /** 应用外壳：只负责布局和对话框开关，具体功能都在各自的组件里 */
 export function App() {
@@ -29,7 +30,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Toolbar onOutline={() => setDialog('outline')} onExport={() => setDialog('export')} onPresent={present} />
+      <Toolbar onOutline={() => setDialog('outline')} onMusic={() => setDialog('music')} onExport={() => setDialog('export')} onPresent={present} />
       <main className="workspace">
         <SlidePanel onAdd={() => setDialog('add')} />
         <section className="center">
@@ -46,6 +47,7 @@ export function App() {
         <OutlineDialog accent={doc.theme.accent} onClose={() => setDialog(null)}
           onApply={(d) => { store.dispatch(replaceDocument(d, '从大纲生成')); setDialog(null); }} />
       )}
+      {dialog === 'music' && <MusicDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog doc={doc} onClose={() => setDialog(null)} />}
       {presentFrom !== null && <Presenter doc={doc} start={presentFrom} onExit={() => setPresentFrom(null)} />}
     </div>

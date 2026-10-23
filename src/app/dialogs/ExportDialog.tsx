@@ -10,7 +10,7 @@ const PRESETS = { '1080': [1920, 1080], '720': [1280, 720] } as const;
 export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () => void }) {
   const [res, setRes] = useState<keyof typeof PRESETS>('1080');
   const [progress, setProgress] = useState<number | null>(null);
-  const [result, setResult] = useState<{ url: string; blob: Blob; ext: string } | null>(null);
+  const [result, setResult] = useState<{ url: string; blob: Blob; ext: string; warnings: string[] } | null>(null);
   const [error, setError] = useState('');
   const abort = useRef<AbortController>();
   const supported = isVideoExportSupported();
@@ -21,7 +21,7 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
     const [width, height] = PRESETS[res];
     try {
       const r = await exportVideo(doc, { width, height, fps: 30, signal: abort.current.signal, onProgress: (d, t) => setProgress(d / t) });
-      setResult({ url: URL.createObjectURL(r.blob), blob: r.blob, ext: r.extension });
+      setResult({ url: URL.createObjectURL(r.blob), blob: r.blob, ext: r.extension, warnings: r.warnings });
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError(String((e as Error).message || e));
     } finally {
@@ -50,6 +50,7 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
           <button className="btn primary" onClick={() => saveFile(`${doc.title || '演示'}.${result.ext}`, result.blob).catch((e) => setError(String(e.message || e)))}>
             下载 {result.ext.toUpperCase()}
           </button>
+          {result.warnings.map((w) => <p key={w} className="warn small">{w}</p>)}
           {result.ext === 'webm' && <p className="muted small">这个浏览器没有 H.264 编码器，已导出为 WebM。用 Chrome 或 Edge 可以导出 MP4。</p>}
         </div>
       )}

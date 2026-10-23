@@ -6,7 +6,9 @@ import { FileMenu } from './FileMenu';
 const ACCENTS = ['#3d8bff', '#8b5cf6', '#ff5a36', '#18c29c', '#f5b400', '#e6e8ee'];
 
 /** 顶部工具栏 */
-export function Toolbar({ onOutline, onExport, onPresent }: { onOutline: () => void; onExport: () => void; onPresent: () => void }) {
+export function Toolbar({ onOutline, onMusic, onExport, onPresent }: {
+  onOutline: () => void; onMusic: () => void; onExport: () => void; onPresent: () => void;
+}) {
   const store = useEditorStore();
   const title = useEditor((s) => s.doc.title);
   const accent = useEditor((s) => s.doc.theme.accent);
@@ -15,6 +17,7 @@ export function Toolbar({ onOutline, onExport, onPresent }: { onOutline: () => v
   const canRedo = useEditor((s) => s.canRedo);
   const undoLabel = useEditor((s) => s.undoLabel);
   const redoLabel = useEditor((s) => s.redoLabel);
+  const hasMusic = useEditor((s) => !!s.doc.music);
 
   return (
     <header className="topbar">
@@ -42,6 +45,7 @@ export function Toolbar({ onOutline, onExport, onPresent }: { onOutline: () => v
       </label>
       <div className="spacer" />
       <button className="btn ghost" onClick={onOutline}>✦ 从大纲一键生成</button>
+      <button className={'btn ghost' + (hasMusic ? ' on' : '')} onClick={onMusic} title="背景音乐">♪ 音乐</button>
       <FileMenu />
       <button className="btn" onClick={onExport}>导出视频</button>
       <button className="btn primary" onClick={onPresent} title="F5">▶ 放映</button>

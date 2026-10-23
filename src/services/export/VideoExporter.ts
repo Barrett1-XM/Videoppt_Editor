@@ -1,7 +1,10 @@
 import type { Presentation } from '../../core/model/types';
 import { Engine, frameCount } from '../../engine';
 import { planSlideFrame } from '../../core/timeline';
-import { pickFormat } from './encoders';
+import { totalDuration } from '../../core/model/queries';
+import { pickAudioConfig, pickFormat } from './encoders';
+import { encodeAudio } from './audioEncoding';
+import { SAMPLE_RATE, renderSoundtrack } from '../audio/soundtrack';
 
 export interface ExportOptions {
   width: number;
@@ -15,6 +18,8 @@ export interface ExportOptions {
 export interface ExportResult {
   blob: Blob;
   extension: string;
+  /** 导出成功但有需要告诉用户的情况（例如浏览器不支持音频编码，导出的视频没有声音） */
+  warnings: string[];
 }
 
 export const isVideoExportSupported = () => typeof window !== 'undefined' && 'VideoEncoder' in window;
@@ -28,7 +33,26 @@ export async function exportVideo(doc: Presentation, o: ExportOptions): Promise<
   const picked = await pickFormat(o.width, o.height, o.fps, o.bitrate ?? 12_000_000);
   if (!picked) throw new Error('当前浏览器没有可用的视频编码器，请使用新版 Chrome 或 Edge。');
   const { format, config } = picked;
-  const sink = format.createSink(config.codec, o.width, o.height, o.fps);
+  const warnings: string[] = [];
+
+  // 背景音乐：先混好整段配乐，确认浏览器能编码这种音轨，再建封装器
+  let soundtrack: AudioBuffer | undefined;
+  let audioConfig: AudioEncoderConfig | null = null;
+  if (doc.music) {
+    const track = { sampleRate: SAMPLE_RATE, numberOfChannels: 2 };
+    audioConfig = await pickAudioConfig(format, track);
+    if (!audioConfig) warnings.push('当前浏览器不支持音频编码，导出的视频没有背景音乐。用新版 Chrome 或 Edge 可以带上音乐。');
+    else {
+      try {
+        soundtrack = await renderSoundtrack(doc.music, totalDuration(doc));
+      } catch (e) {
+        audioConfig = null;
+        warnings.push(`背景音乐没能加入视频：${(e as Error).message || e}`);
+      }
+    }
+  }
+  const sink = format.createSink(config.codec, o.width, o.height, o.fps, soundtrack && audioConfig ? { sampleRate: SAMPLE_RATE, numberOfChannels: 2 } : undefined);
+  if (soundtrack && audioConfig) await encodeAudio(soundtrack, audioConfig, (c, m) => sink.addAudioChunk(c, m));
 
   let failure: unknown;
   const encoder = new VideoEncoder({ output: (c, m) => sink.addChunk(c, m), error: (e) => { failure = e; } });
@@ -69,7 +93,7 @@ export async function exportVideo(doc: Presentation, o: ExportOptions): Promise<
     await encoder.flush();
     if (failure) throw failure;
     o.onProgress?.(total, total);
-    return { blob: sink.finish(), extension: format.extension };
+    return { blob: sink.finish(), extension: format.extension, warnings };
   } finally {
     if (encoder.state !== 'closed') encoder.close();
     engine.dispose();

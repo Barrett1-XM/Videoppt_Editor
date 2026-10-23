@@ -3,6 +3,7 @@ import { Engine } from '../../engine';
 import type { Presentation, Slide, TransitionSpec } from '../../core/model/types';
 import { fadeAt, manualEntryTime, planManualTransition, type FramePlan } from '../../core/timeline';
 import { styledSlide } from '../../core/templates';
+import { MusicPlayer } from '../../services/audio/soundtrack';
 
 /** 一次翻页：从哪页、在页内第几秒离开，到哪页，用什么转场 */
 interface Turn {
@@ -40,7 +41,13 @@ export function Presenter({ doc, start, onExit }: { doc: Presentation; start: nu
     const s = { index: start, t0: 0, turn: null as Turn | null, loaded: false, opening: true };
     const single = (i: number, t: number, fade = 1): FramePlan => ({ main: { slide: slides[i], t, fade } });
 
-    engine.prepare(single(start, 0), doc.theme).then(() => { s.t0 = performance.now(); s.loaded = true; });
+    // 背景音乐和第一页同时开始；放映是手动翻页的，音乐循环播放直到退出
+    const music = new MusicPlayer();
+    engine.prepare(single(start, 0), doc.theme).then(() => {
+      s.t0 = performance.now();
+      s.loaded = true;
+      if (doc.music) music.play(doc.music).catch(() => {}); // 音乐出错不影响放映
+    });
 
     const go = (d: number) => {
       const next = s.index + d;
@@ -103,6 +110,7 @@ export function Presenter({ doc, start, onExit }: { doc: Presentation; start: nu
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('fullscreenchange', onFs);
+      music.stop();
       engine.dispose();
     };
   }, []);
