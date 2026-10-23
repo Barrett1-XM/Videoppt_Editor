@@ -2,6 +2,7 @@
 //   core     → 只能依赖 core（不能碰 React / Three.js / 浏览器界面）
 //   engine   → core、three
 //   effects  → core、engine、three
+//   templates→ 只能依赖 core（模板是纯数据）
 //   services → core、engine、第三方编码库（不能依赖界面）
 //   app      → 都可以
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -12,6 +13,7 @@ const RULES = {
   core: { layers: ['core'], packages: [] },
   engine: { layers: ['core', 'engine'], packages: ['three'] },
   effects: { layers: ['core', 'engine', 'effects'], packages: ['three'] },
+  templates: { layers: ['core', 'templates'], packages: [] },
   services: { layers: ['core', 'engine', 'services'], packages: ['mp4-muxer', 'webm-muxer'] },
   app: null,
 };

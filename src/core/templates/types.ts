@@ -1,0 +1,31 @@
+import type { CameraSpec, EnterMotion, MusicSpec, SlideProps, Theme, TransitionSpec } from '../model/types';
+
+/** 模板给某种页面（某个效果）的默认风格。页面上自己设置过的优先 */
+export interface SlideStyle {
+  camera?: CameraSpec;
+  transition?: TransitionSpec;
+  /** 元素名 → 入场动画 */
+  motions?: Record<string, EnterMotion>;
+}
+
+export type TemplateCategory = 'pitch' | 'launch' | 'review';
+
+export const TEMPLATE_CATEGORIES: readonly { id: TemplateCategory; label: string }[] = [
+  { id: 'pitch', label: '融资路演' },
+  { id: 'launch', label: '产品发布会' },
+  { id: 'review', label: '年终汇报' },
+];
+
+/** 模板：一份纯数据，不含代码。设计师以后可以在编辑器里做好一套演示，再"另存为模板" */
+export interface TemplateDef {
+  id: string;
+  name: string;
+  category: TemplateCategory;
+  description: string;
+  theme: Theme;
+  music?: MusicSpec;
+  /** 效果类型 → 默认风格 */
+  styles: Record<string, SlideStyle>;
+  /** 用这个模板新建时的页面（带示例文字） */
+  slides: { effect: string; duration?: number; props?: SlideProps }[];
+}

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
 import {
   TextLine, makeGlow, makeParticles, seg, lerp, easeOutCubic, easeInOutCubic, disposeTree,
-  canvasTexture, roundRect, cssColor, FONT_STACK,
+  canvasTexture, roundRect, cssColor, FONT_STACK, excludeFromBounds,
 } from '../../engine/kit';
 
 /** 把图片（或占位图）画成圆角卡片，同时生成一张渐隐的倒影 */
@@ -67,31 +67,36 @@ export const render: EffectRenderer = {
     glow.mesh.position.set(0, 0.2, -2.5);
     root.add(glow.mesh);
 
+    // 产品图：锚点在卡片中心，飞入动画作用在里面的 pivot 上，倒影跟着走但不算进选择框
+    const cardY = 0.15;
+    const productEl = ctx.element('product', { y: cardY });
+    root.add(productEl);
     const pivot = new THREE.Group();
-    root.add(pivot);
+    productEl.add(pivot);
     const cardMat = new THREE.MeshBasicMaterial({ map: canvasTexture(c), transparent: true, side: THREE.DoubleSide });
     const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cardMat);
-    const cardY = 0.15;
-    card.position.y = cardY;
     pivot.add(card);
     const reflMat = new THREE.MeshBasicMaterial({ map: canvasTexture(rc), transparent: true, depthWrite: false });
-    const refl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), reflMat);
-    refl.position.y = cardY - h - 0.06;
+    const refl = excludeFromBounds(new THREE.Mesh(new THREE.PlaneGeometry(w, h), reflMat));
+    refl.position.y = -h - 0.06;
     pivot.add(refl);
 
     const title = new TextLine(String(props.title), { size: 0.5, weight: 700, gradient: ['#ffffff', '#c9ccd6'], spacing: 0.05 });
     title.group.scale.setScalar(Math.min(1, 9 / title.width));
-    title.group.position.y = cardY + h / 2 + 0.55;
-    root.add(title.group);
+    const titleEl = ctx.element('title', { y: cardY + h / 2 + 0.55 });
+    titleEl.add(title.group);
+    root.add(titleEl);
     const sub = new TextLine(String(props.subtitle), { size: 0.24, weight: 400, color: '#a7abb5', spacing: 0.15 });
     sub.group.scale.setScalar(Math.min(1, 9 / sub.width));
-    sub.group.position.set(0, cardY - h / 2 - 0.5, 0.3);
-    root.add(sub.group);
+    const subEl = ctx.element('subtitle', { y: cardY - h / 2 - 0.5, z: 0.3 });
+    subEl.add(sub.group);
+    root.add(subEl);
 
     return {
       root,
       update(t) {
-        const k = easeOutCubic(seg(t, 0.2, 2.2));
+        const tp = ctx.entranceTime('product', t);
+        const k = easeOutCubic(seg(tp, 0.2, 2.2));
         const orbit = easeInOutCubic(seg(t, 0, 4.5));
         const cam = ctx.camera;
         const ang = lerp(0.55, 0, orbit) + Math.sin(t * 0.25) * 0.03 * orbit;
@@ -105,16 +110,17 @@ export const render: EffectRenderer = {
         pivot.position.z = lerp(-9, 0, k);
         pivot.rotation.y = lerp(-1.1, 0, k);
         pivot.position.y = Math.sin(t * 0.9) * 0.04 * k;
-        cardMat.opacity = easeOutCubic(seg(t, 0.2, 0.9));
+        cardMat.opacity = easeOutCubic(seg(tp, 0.2, 0.9));
         reflMat.opacity = cardMat.opacity;
 
         glow.mat.opacity = 0.35 * easeInOutCubic(seg(t, 1.2, 1.8)) * (0.9 + 0.1 * Math.sin(t * 1.7));
         glow.mesh.scale.set(lerp(0.6, 1.3, easeOutCubic(seg(t, 1.2, 2))), 0.7, 1);
 
-        title.revealRise(t, 2.0, 0.05, 0.8, 0.25);
-        const sw = seg(t, 3.0, 1.2);
+        const tt = ctx.entranceTime('title', t);
+        title.revealRise(tt, 2.0, 0.05, 0.8, 0.25);
+        const sw = seg(tt, 3.0, 1.2);
         title.sweep(-6 + 12 * sw, sw > 0 && sw < 1 ? 0.8 : 0);
-        sub.setOpacity(easeOutCubic(seg(t, 2.8, 1.0)));
+        sub.setOpacity(easeOutCubic(seg(ctx.entranceTime('subtitle', t), 2.8, 1.0)));
       },
       dispose: () => disposeTree(root),
     };

@@ -6,15 +6,17 @@ import { useShortcuts } from './shortcuts/useShortcuts';
 import { saveProjectFile } from './actions/project';
 import { Toolbar } from './layout/Toolbar';
 import { SlidePanel } from './layout/SlidePanel';
-import { Stage } from './layout/Stage';
+import { Stage } from './stage/Stage';
 import { Inspector } from './layout/Inspector';
 import { StatusBar } from './layout/StatusBar';
 import { AddSlideDialog } from './dialogs/AddSlideDialog';
 import { OutlineDialog } from './dialogs/OutlineDialog';
 import { ExportDialog } from './dialogs/ExportDialog';
+import { MusicDialog } from './dialogs/MusicDialog';
+import { TemplateGallery } from './dialogs/TemplateGallery';
 import { Presenter } from './presenter/Presenter';
 
-type Dialog = null | 'add' | 'outline' | 'export';
+type Dialog = null | 'templates' | 'add' | 'outline' | 'music' | 'export';
 
 /** 应用外壳：只负责布局和对话框开关，具体功能都在各自的组件里 */
 export function App() {
@@ -29,11 +31,11 @@ export function App() {
 
   return (
     <div className="app">
-      <Toolbar onOutline={() => setDialog('outline')} onExport={() => setDialog('export')} onPresent={present} />
+      <Toolbar onTemplates={() => setDialog('templates')} onOutline={() => setDialog('outline')} onMusic={() => setDialog('music')} onExport={() => setDialog('export')} onPresent={present} />
       <main className="workspace">
         <SlidePanel onAdd={() => setDialog('add')} />
         <section className="center">
-          <Stage slide={slide} theme={doc.theme} />
+          <Stage doc={doc} index={Math.max(0, indexOfSlide(doc, slide.id))} />
         </section>
         <aside className="side"><Inspector /></aside>
       </main>
@@ -46,6 +48,8 @@ export function App() {
         <OutlineDialog accent={doc.theme.accent} onClose={() => setDialog(null)}
           onApply={(d) => { store.dispatch(replaceDocument(d, '从大纲生成')); setDialog(null); }} />
       )}
+      {dialog === 'templates' && <TemplateGallery onClose={() => setDialog(null)} />}
+      {dialog === 'music' && <MusicDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog doc={doc} onClose={() => setDialog(null)} />}
       {presentFrom !== null && <Presenter doc={doc} start={presentFrom} onExit={() => setPresentFrom(null)} />}
     </div>

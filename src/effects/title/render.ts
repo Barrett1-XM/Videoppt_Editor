@@ -19,20 +19,23 @@ export const render: EffectRenderer = {
     const maxW = 9.6;
     const fit = Math.min(1, maxW / title.width);
     title.group.scale.setScalar(fit);
-    title.group.position.y = 0.35;
-    root.add(title.group);
+    const titleEl = ctx.element('title', { y: 0.35 });
+    titleEl.add(title.group);
+    root.add(titleEl);
 
     const sub = new TextLine(String(props.subtitle), { size: 0.3, weight: 400, color: '#a7abb5', spacing: 0.25 });
     sub.group.scale.setScalar(Math.min(1, maxW / sub.width));
-    sub.group.position.y = -0.75;
-    root.add(sub.group);
+    const subEl = ctx.element('subtitle', { y: -0.75 });
+    subEl.add(sub.group);
+    root.add(subEl);
 
     const line = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 0.012),
       new THREE.MeshBasicMaterial({ color: ctx.accent, transparent: true }),
     );
-    line.position.y = -0.3;
-    root.add(line);
+    const lineEl = ctx.element('divider', { y: -0.3 });
+    lineEl.add(line);
+    root.add(lineEl);
 
     return {
       root,
@@ -45,17 +48,18 @@ export const render: EffectRenderer = {
         pMat.uniforms.opacity.value = easeOutCubic(seg(t, 0, 1.5));
         glow.mat.opacity = 0.18 * easeInOutCubic(seg(t, 0.8, 2)) + 0.03 * Math.sin(t * 1.3);
 
-        title.revealRise(t, 0.4, 0.07, 0.9);
-        const sw = seg(t, 1.7, 1.4);
+        const tt = ctx.entranceTime('title', t);
+        title.revealRise(tt, 0.4, 0.07, 0.9);
+        const sw = seg(tt, 1.7, 1.4);
         title.sweep(-7 + 14 * easeInOutCubic(sw), sw > 0 && sw < 1 ? 0.9 : 0);
 
-        const lk = easeOutCubic(seg(t, 1.3, 1.0));
+        const lk = easeOutCubic(seg(ctx.entranceTime('divider', t), 1.3, 1.0));
         line.scale.x = Math.max(0.0001, lk * Math.min(title.width * fit * 0.6, 5));
         (line.material as THREE.MeshBasicMaterial).opacity = lk;
 
-        const sk = easeOutCubic(seg(t, 1.9, 1.2));
+        const sk = easeOutCubic(seg(ctx.entranceTime('subtitle', t), 1.9, 1.2));
         sub.setOpacity(sk);
-        sub.group.position.y = -0.75 - (1 - sk) * 0.15;
+        sub.group.position.y = -(1 - sk) * 0.15;
       },
       dispose: () => disposeTree(root),
     };

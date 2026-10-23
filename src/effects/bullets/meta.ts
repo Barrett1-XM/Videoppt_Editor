@@ -22,4 +22,10 @@ export const meta: EffectMeta = {
     h2: '自研影像芯片', d2: '每秒 40 万亿次运算，实时处理 4K 视频。',
     h3: '双日续航', d3: '新一代硅碳电池，轻度使用两天一充。',
   },
+  elements: [
+    { key: 'title', label: '标题', enterAt: 0.2 },
+    { key: 'card1', label: '要点卡片 1', enterAt: 0.7 },
+    { key: 'card2', label: '要点卡片 2', enterAt: 1.05 },
+    { key: 'card3', label: '要点卡片 3', enterAt: 1.4 },
+  ],
 };

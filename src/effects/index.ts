@@ -6,10 +6,15 @@ import { revealEffect } from './reveal';
 import { numberEffect } from './number';
 import { bulletsEffect } from './bullets';
 import { compareEffect } from './compare';
+import { teamEffect } from './team';
+import { timelineEffect } from './timeline';
+import { chartEffect } from './chart';
 import { outroEffect } from './outro';
 
 /** 内置效果，顺序就是编辑器里的显示顺序 */
-export const BUILTIN_EFFECTS: EffectPlugin[] = [titleEffect, revealEffect, numberEffect, bulletsEffect, compareEffect, outroEffect];
+export const BUILTIN_EFFECTS: EffectPlugin[] = [
+  titleEffect, revealEffect, numberEffect, bulletsEffect, teamEffect, timelineEffect, compareEffect, chartEffect, outroEffect,
+];
 
 /** 把效果登记到文档层（元数据）和引擎（渲染器）。启动时调用一次。 */
 export function registerEffects(plugins: EffectPlugin[] = BUILTIN_EFFECTS) {

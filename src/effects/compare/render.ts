@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
 import {
   TextLine, makeGlow, seg, lerp, easeOutCubic, easeInOutCubic, easeOutBack, disposeTree,
-  canvasTexture, makeTextMaterial, cssColor, FONT_STACK,
+  canvasTexture, makeTextMaterial, cssColor, FONT_STACK, excludeFromBounds,
 } from '../../engine/kit';
 import { formatNumber } from '../number/format';
 
@@ -39,7 +39,7 @@ export const render: EffectRenderer = {
     const rv = Math.max(0, Number(props.rightValue) || 0);
     const unit = String(props.unit ?? '');
     const maxV = Math.max(lv, rv, 1e-6);
-    const maxH = 2.6, baseY = -1.6, gap = 1.5, bw = 1.15;
+    const maxH = 2.6, gap = 1.5, bw = 1.15;
     const dec = Number.isInteger(lv) && Number.isInteger(rv) ? 0 : 1;
 
     root.add(new THREE.AmbientLight(0xffffff, 0.25));
@@ -50,22 +50,29 @@ export const render: EffectRenderer = {
     rim.position.set(6, 2, -2);
     root.add(rim);
 
+    // 整个对比图（柱子、数值、名称、倍数、光晕、地面）是一个元素，锚点在柱子区域的中心。
+    // 下面的坐标都相对锚点：base 是柱子底部的高度
+    const chartY = -0.3;
+    const base = -1.6 - chartY;
+    const chartEl = ctx.element('chart', { y: chartY });
+    root.add(chartEl);
+
     const glow = makeGlow(ctx.accent, 7);
-    glow.mesh.position.set(gap, 0, -1.5);
-    root.add(glow.mesh);
+    glow.mesh.position.set(gap, -chartY, -1.5);
+    chartEl.add(excludeFromBounds(glow.mesh));
 
     const floor = makeGlow(ctx.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.6), 9);
     floor.mat.opacity = 0.12;
     floor.mesh.rotation.x = -Math.PI / 2;
-    floor.mesh.position.y = baseY;
-    root.add(floor.mesh);
+    floor.mesh.position.y = base;
+    chartEl.add(excludeFromBounds(floor.mesh));
 
     const mkBar = (x: number, mat: THREE.Material) => {
       const geo = new THREE.BoxGeometry(bw, 1, bw * 0.6);
       geo.translate(0, 0.5, 0); // 底部在原点，向上生长
       const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, baseY, 0);
-      root.add(m);
+      m.position.set(x, base, 0);
+      chartEl.add(m);
       return m;
     };
     const leftMat = new THREE.MeshStandardMaterial({ color: 0x8a8f9a, roughness: 0.55, metalness: 0.2, transparent: true });
@@ -78,13 +85,13 @@ export const render: EffectRenderer = {
     const lh = (lv / maxV) * maxH, rh = (rv / maxV) * maxH;
     const lLab = liveLabel('#c3c7d1', 0.42, formatNumber(maxV, dec) + unit);
     const rLab = liveLabel('#ffffff', 0.42, formatNumber(maxV, dec) + unit);
-    root.add(lLab.mesh, rLab.mesh);
+    chartEl.add(lLab.mesh, rLab.mesh);
 
     const mkName = (s: string, x: number, color: string) => {
       const l = new TextLine(s, { size: 0.26, weight: 500, color, spacing: 0.08 });
       l.group.scale.setScalar(Math.min(1, 2.6 / l.width));
-      l.group.position.set(x, baseY - 0.35, 0.4);
-      root.add(l.group);
+      l.group.position.set(x, base - 0.35, 0.4);
+      chartEl.add(l.group);
       return l;
     };
     const lName = mkName(String(props.leftLabel), -gap, '#a7abb5');
@@ -92,14 +99,15 @@ export const render: EffectRenderer = {
 
     const title = new TextLine(String(props.title), { size: 0.5, weight: 700, gradient: ['#ffffff', '#c9ccd6'], spacing: 0.06 });
     title.group.scale.setScalar(Math.min(1, 9 / title.width));
-    title.group.position.y = 2.25;
-    root.add(title.group);
+    const titleEl = ctx.element('title', { y: 2.25 });
+    titleEl.add(title.group);
+    root.add(titleEl);
 
     const ratioText = lv > 0 && rv > lv ? `${formatNumber(rv / lv, rv / lv >= 10 ? 0 : 1)}×` : '';
     const ratio = ratioText ? new TextLine(ratioText, { size: 0.9, weight: 800, color: cssColor(ctx.accent) }) : null;
     if (ratio) {
-      ratio.group.position.set(gap + bw / 2 + 0.35 + ratio.width / 2, baseY + rh * 0.6, 0.3);
-      root.add(ratio.group);
+      ratio.group.position.set(gap + bw / 2 + 0.35 + ratio.width / 2, base + rh * 0.6, 0.3);
+      chartEl.add(ratio.group);
     }
 
     return {
@@ -110,7 +118,8 @@ export const render: EffectRenderer = {
         cam.position.set(lerp(-3.5, 0.3, o) + Math.sin(t * 0.3) * 0.15 * o, lerp(2.4, 0.5, o), lerp(12.5, 10.5, o));
         cam.lookAt(0, -0.1, 0);
 
-        title.revealRise(t, 0.2, 0.05, 0.8, 0.25);
+        // 柱子升起、数值滚动是对比图的内容，始终播放；换入场动画只换整体出场方式
+        title.revealRise(ctx.entranceTime('title', t), 0.2, 0.05, 0.8, 0.25);
         const lk = easeOutCubic(seg(t, 0.8, 1.4));
         const rk = easeOutCubic(seg(t, 1.4, 1.8));
         left.scale.y = Math.max(0.001, lh * lk);
@@ -121,8 +130,8 @@ export const render: EffectRenderer = {
 
         lLab.draw(formatNumber(lv * lk, dec) + unit);
         rLab.draw(formatNumber(rv * rk, dec) + unit);
-        lLab.mesh.position.set(-gap, baseY + lh * lk + 0.4, 0.3);
-        rLab.mesh.position.set(gap, baseY + rh * rk + 0.4, 0.3);
+        lLab.mesh.position.set(-gap, base + lh * lk + 0.4, 0.3);
+        rLab.mesh.position.set(gap, base + rh * rk + 0.4, 0.3);
         lLab.mat.uniforms.opacity.value = Math.min(1, lk * 4);
         rLab.mat.uniforms.opacity.value = Math.min(1, rk * 4);
 

@@ -17,8 +17,12 @@ export function createPresentation(init: Partial<Omit<Presentation, 'schemaVersi
     title: init.title ?? '未命名演示',
     theme: init.theme ?? { accent: DEFAULT_ACCENT },
     slides: init.slides ?? [],
+    ...(init.templateId ? { templateId: init.templateId } : {}),
+    ...(init.music ? { music: init.music } : {}),
   };
 }
 
-/** 复制一页（新 ID） */
-export const cloneSlide = (s: Slide): Slide => ({ ...s, id: createId(), props: { ...s.props } });
+/** 复制一页（新 ID）。整页深拷贝，副本和原页互不影响 */
+export function cloneSlide(s: Slide): Slide {
+  return { ...structuredClone(s), id: createId() };
+}

@@ -30,5 +30,16 @@ export function createPipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   return {
     composer,
     setFade(f: number) { finish.uniforms.fade.value = f; },
+    /** 直接画到屏幕 */
+    renderToScreen() {
+      composer.renderToScreen = true;
+      composer.render();
+    },
+    /** 画到离屏贴图并返回它（转场时两页各画一张，再由合成器混合） */
+    renderToTexture(): THREE.Texture {
+      composer.renderToScreen = false;
+      composer.render();
+      return composer.readBuffer.texture;
+    },
   };
 }

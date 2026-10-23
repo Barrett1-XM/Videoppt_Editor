@@ -1,84 +1,98 @@
 import * as THREE from 'three';
 import type { Slide, Theme } from '../core/model/types';
-import { EffectCatalog } from '../core/effects/catalog';
-import type { EffectInstance } from './types';
-import { RendererRegistry } from './registry';
-import { createPipeline } from './postprocessing';
-import { loadImage } from './assets';
+import type { FramePlan } from '../core/timeline/plan';
+import { SlideView } from './SlideView';
+import { TransitionCompositor } from './transitions/compositor';
 
 /**
- * 渲染引擎。一个 Engine 绑定一个 canvas，一次显示一页。
+ * 渲染引擎。一个 Engine 绑定一个 canvas。
  * 预览、缩略图、放映、导出各用一个实例，但调用的是同一套效果代码。
+ *
+ * 内部有两个 SlideView：主视图（当前页）和副视图（转场时的上一页）。
+ * 只画一页时只用主视图；转场时两页各画到离屏贴图，再由 TransitionCompositor 合成到屏幕。
  */
 export class Engine {
   readonly renderer: THREE.WebGLRenderer;
-  readonly camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 200);
-  private scene = new THREE.Scene();
-  private pipeline: ReturnType<typeof createPipeline>;
-  private instance?: EffectInstance;
-  private key = '';
-  private loading = 0;
+  private views: [SlideView, SlideView];
+  private compositor = new TransitionCompositor();
+  private aspect = 16 / 9;
 
   constructor(readonly canvas: HTMLCanvasElement, width: number, height: number, opts: { preserveDrawingBuffer?: boolean } = {}) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: opts.preserveDrawingBuffer });
     this.renderer.setPixelRatio(1);
-    this.scene.background = new THREE.Color(0x000000);
-    this.pipeline = createPipeline(this.renderer, this.scene, this.camera, width, height);
+    this.views = [new SlideView(this.renderer, width, height), new SlideView(this.renderer, width, height)];
     this.setSize(width, height);
   }
 
   setSize(w: number, h: number) {
     this.renderer.setSize(w, h, false);
-    this.pipeline.composer.setSize(w, h);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.aspect = w / h;
+    for (const v of this.views) v.setSize(w, h);
   }
 
-  /** 加载一页（内容没变就什么都不做）。resolve 之后即可 render。 */
-  async load(slide: Slide, theme: Theme) {
-    const key = JSON.stringify([slide.effect, slide.props, theme]);
-    if (key === this.key) return;
-    const token = ++this.loading;
-    const meta = EffectCatalog.require(slide.effect);
-    const renderer = RendererRegistry.require(slide.effect);
-    const images: Record<string, HTMLImageElement | undefined> = {};
-    for (const f of meta.fields) if (f.kind === 'image') images[f.key] = await loadImage(String(slide.props[f.key] ?? ''));
-    if (document.fonts?.ready) await document.fonts.ready;
-    if (token !== this.loading) return; // 期间又有新的加载请求，放弃这次
-    this.clear();
-    this.instance = renderer.create(
-      { camera: this.camera, accent: new THREE.Color(theme.accent), images },
-      { ...meta.defaults, ...slide.props },
-    );
-    this.scene.add(this.instance.root);
-    this.key = key;
+  /** 主视图（当前页）。编辑器的选择框、点选、拖动都查询它 */
+  get view(): SlideView {
+    return this.views[0];
   }
 
-  get ready() { return !!this.instance; }
+  get ready() {
+    return this.view.ready;
+  }
 
-  /** 画出当前页在时间 t 的一帧。fade 是整体亮度（0 黑场 ~ 1 正常） */
+  /** 把一页加载到主视图（只画一页的场合：缩略图、简单预览） */
+  load(slide: Slide, theme: Theme) {
+    return this.view.load(slide, theme);
+  }
+
+  /** 只画主视图这一页在时间 t 的画面 */
   render(t: number, fade = 1) {
-    this.camera.position.set(0, 0, 10);
-    this.camera.fov = 35;
-    this.camera.lookAt(0, 0, 0);
-    this.instance?.update(Math.max(0, t));
-    this.camera.updateProjectionMatrix();
-    this.pipeline.setFade(fade);
-    this.pipeline.composer.render();
+    this.view.draw(t, fade);
   }
 
-  clear() {
-    if (this.instance) {
-      this.scene.remove(this.instance.root);
-      this.instance.dispose();
-      this.instance = undefined;
+  /**
+   * 准备好画面计划需要的页面：当前页进主视图，转场的上一页进副视图。
+   * 已经装着的页面不会重建（只同步布局、动画等），所以每次画之前都可以放心调用。
+   */
+  async prepare(plan: FramePlan, theme: Theme) {
+    const [main, other] = this.views;
+    // 已经装着的页面换到它该在的视图里，免得重建：
+    // 转场刚结束（副视图里正是当前页），或者刚开始（主视图里正是要退场的上一页）
+    const wantsSwap =
+      (other.slideId === plan.main.slide.id && main.slideId !== plan.main.slide.id) ||
+      (!!plan.from && main.slideId === plan.from.slide.id && other.slideId !== plan.from.slide.id);
+    if (wantsSwap) this.views.reverse();
+    const jobs = [this.views[0].load(plan.main.slide, theme)];
+    if (plan.from) jobs.push(this.views[1].load(plan.from.slide, theme));
+    await Promise.all(jobs);
+  }
+
+  /** 装着这一页、并且已经可以画的视图 */
+  private viewOf(slideId: string): SlideView | undefined {
+    return this.views.find((v) => v.ready && v.slideId === slideId);
+  }
+
+  /**
+   * 按画面计划画一帧。页面还在准备时（prepare 没完成）不会画错页：
+   * 当前页没准备好就保持上一帧，转场的上一页没准备好就先只画当前页。
+   */
+  renderPlan(plan: FramePlan) {
+    const main = this.viewOf(plan.main.slide.id);
+    if (!main) return;
+    const other = plan.from && plan.transition ? this.viewOf(plan.from.slide.id) : undefined;
+    if (plan.from && plan.transition && other && other !== main) {
+      const from = other.draw(plan.from.t, plan.from.fade, true);
+      const to = main.draw(plan.main.t, plan.main.fade, true);
+      this.compositor.render(this.renderer, from, to, plan.transition.preset, plan.transition.progress, this.aspect);
+      // 合成完再把当前页摆回这一刻，保证之后的元素查询（选择框）对应这一帧
+      main.pose(plan.main.t)();
+      return;
     }
-    this.key = '';
+    main.draw(plan.main.t, plan.main.fade);
   }
 
   dispose() {
-    this.clear();
-    this.pipeline.composer.dispose();
+    for (const v of this.views) v.dispose();
+    this.compositor.dispose();
     this.renderer.dispose();
   }
 }

@@ -1,5 +1,9 @@
 import type { Command } from './types';
-import type { Presentation } from '../model/types';
+import type { MusicSpec, Presentation } from '../model/types';
+import { normalizePace } from '../motion/motion';
+import { normalizeMusic } from '../music/catalog';
+import { TemplateCatalog } from '../templates/catalog';
+import { applyTemplate } from '../templates/apply';
 
 export function setTitle(title: string): Command {
   return { label: '修改标题', mergeKey: 'title', run: (doc) => (doc.title === title ? doc : { ...doc, title }) };
@@ -10,6 +14,45 @@ export function setAccent(accent: string): Command {
     label: '修改主题色',
     mergeKey: 'accent',
     run: (doc) => (doc.theme.accent === accent ? doc : { ...doc, theme: { ...doc.theme, accent } }),
+  };
+}
+
+/** 整体节奏（所有动画的速度倍数），拖动滑块时连续修改合并为一步撤销 */
+export function setPace(pace: number): Command {
+  return {
+    label: '修改节奏',
+    mergeKey: 'pace',
+    run: (doc) => {
+      const next = normalizePace(pace);
+      if (next === doc.theme.pace) return doc;
+      const { pace: _old, ...theme } = doc.theme;
+      return { ...doc, theme: next === undefined ? theme : { ...theme, pace: next } };
+    },
+  };
+}
+
+/** 背景音乐（undefined = 不要音乐）。拖动音量时连续修改合并为一步撤销 */
+export function setMusic(music: MusicSpec | undefined): Command {
+  return {
+    label: '修改背景音乐',
+    mergeKey: 'music',
+    run: (doc) => {
+      const next = music && normalizeMusic(music);
+      if (JSON.stringify(next) === JSON.stringify(doc.music)) return doc;
+      const { music: _old, ...rest } = doc;
+      return next ? { ...rest, music: next } : rest;
+    },
+  };
+}
+
+/** 换模板（保留内容和页面上自己改过的设置），见 templates/apply.ts */
+export function switchTemplate(templateId: string): Command {
+  return {
+    label: '更换模板',
+    run: (doc) => {
+      const t = TemplateCatalog.get(templateId);
+      return !t || doc.templateId === templateId ? doc : applyTemplate(doc, t);
+    },
   };
 }
 

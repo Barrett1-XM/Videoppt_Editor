@@ -12,7 +12,7 @@ export function useShortcuts(ui: UiActions, enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      const sc = matchShortcut(e);
+      const sc = matchShortcut(e, store);
       if (!sc) return;
       if (isTyping(e.target) && !sc.inInputs) return;
       // 输入框里的撤销交给全局历史，而不是浏览器自带的输入框撤销

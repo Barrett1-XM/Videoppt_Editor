@@ -13,4 +13,8 @@ export const meta: EffectMeta = {
     { key: 'slogan', label: '标语', kind: 'text' },
   ],
   defaults: { brand: 'NOVA', logo: '', slogan: '未来，此刻开始' },
+  elements: [
+    { key: 'logo', label: 'Logo', enterAt: 1.6 },
+    { key: 'slogan', label: '标语', enterAt: 2.6 },
+  ],
 };
