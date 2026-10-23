@@ -6,6 +6,7 @@ import { useEditorStore } from '../state/EditorContext';
 import { previewBus } from '../state/previewBus';
 import { useOutOfFrame } from '../state/stageStatus';
 import { CameraKeyframes } from './CameraKeyframes';
+import { PanelSection } from '../ui/PanelSection';
 
 /** 滑块上的运镜时长上限（数据允许更长，但编辑器里 8 秒足够） */
 const MOVE_SLIDER_MAX = 8;
@@ -35,10 +36,7 @@ export function CameraSection({ slide, styled }: { slide: Slide; styled: Slide }
   const patch = (p: Partial<CameraSpec>, replay = true) => spec && set({ ...spec, ...p }, replay);
 
   return (
-    <>
-      <div className="section-title">
-        镜头{fromTemplate && <span className="inherited">模板默认</span>}
-      </div>
+    <PanelSection title="镜头" badge={fromTemplate && '模板默认'}>
       <div className="chip-grid">
         <button className={'chip' + (!slide.camera ? ' on' : '')} onClick={() => set(undefined)}
           title={fromTemplate ? '使用模板给这种页面设定的镜头' : '使用这个效果自带的镜头'}>默认</button>
@@ -49,9 +47,9 @@ export function CameraSection({ slide, styled }: { slide: Slide; styled: Slide }
           </button>
         ))}
       </div>
-      {cam && !cam.keys && <p className="muted small">{findCameraPreset(cam.preset)?.description}</p>}
+      {cam && !cam.keys && <p className="hint">{findCameraPreset(cam.preset)?.description}</p>}
 
-      {cam?.keys && <p className="muted small">正在使用 {cam.keys.length} 个镜头关键帧（见下方"高级"），预设暂不生效。</p>}
+      {cam?.keys && <p className="hint">正在使用 {cam.keys.length} 个镜头关键帧（见下方"高级"），预设暂不生效。</p>}
 
       {cam && !cam.keys && cam.preset !== 'static' && (
         <>
@@ -82,6 +80,6 @@ export function CameraSection({ slide, styled }: { slide: Slide; styled: Slide }
       )}
 
       <CameraKeyframes slide={slide} camera={spec} />
-    </>
+    </PanelSection>
   );
 }

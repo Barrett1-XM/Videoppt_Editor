@@ -1,0 +1,15 @@
+/* 样式入口：顺序 = 令牌 → 基础 → 通用控件 → 浮层 → 骨架 → 各区域 */
+@import './tokens.css';
+@import './base.css';
+@import './controls.css';
+@import './overlays.css';
+@import './layout.css';
+@import './components/topbar.css';
+@import './components/slides.css';
+@import './components/stage.css';
+@import './components/element-overlay.css';
+@import './components/timeline.css';
+@import './components/inspector.css';
+@import './components/statusbar.css';
+@import './components/dialogs.css';
+@import './components/presenter.css';

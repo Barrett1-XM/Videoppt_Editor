@@ -1,0 +1,33 @@
+/* 基础：重置、排版、通用小工具类 */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: var(--text-md)/1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+h1, h2, h3, h4 { margin: 0; font-weight: var(--weight-semibold); }
+p { margin: 0; }
+kbd { font: var(--text-2xs) var(--font-mono); color: var(--color-text-tertiary); }
+code { font-family: var(--font-mono); }
+
+/* 滚动条：细、浅，不抢内容 */
+* { scrollbar-width: thin; scrollbar-color: var(--gray-300) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: var(--radius-full); border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--gray-400); }
+
+.ico { flex: none; display: block; }
+.muted { color: var(--color-text-tertiary); }
+.small { font-size: var(--text-xs); }
+.hint { font-size: var(--text-xs); line-height: 1.6; color: var(--color-text-tertiary); margin: var(--space-2) 0 0; }
+.hint.lead { margin: 0 0 var(--space-3); }
+.warn { color: var(--color-danger); font-size: var(--text-sm); margin: var(--space-2) 0; }
+.row { display: flex; align-items: center; gap: var(--space-2); }
+.row.gap { gap: var(--space-3); margin: var(--space-3) 0 0; flex-wrap: wrap; }
+.spacer { flex: 1; }

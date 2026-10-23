@@ -6,6 +6,7 @@ import { AssetStore } from '../../services/storage/assetStore';
 import { MusicPlayer } from '../../services/audio/soundtrack';
 import { useEditor, useEditorStore } from '../state/EditorContext';
 import { Modal } from '../ui/Modal';
+import { Icon } from '../ui/Icon';
 
 /** 上传音乐的大小上限：素材会打包进工程文件，太大会让保存、打开都很慢 */
 const MAX_UPLOAD_MB = 20;
@@ -63,11 +64,11 @@ export function MusicDialog({ onClose }: { onClose: () => void }) {
   const row = (src: string | null, label: string, note: string) => (
     <li className={'music-row' + ((music?.src ?? null) === src ? ' on' : '')} key={src ?? 'none'}>
       <button className="music-pick" onClick={() => choose(src)}>
-        <strong>{label}</strong><span className="muted small">{note}</span>
+        <span className="music-icon"><Icon name="music" size={15} /></span><strong>{label}</strong><span className="hint">{note}</span>
       </button>
       {src && (
-        <button className="icon" onClick={() => preview({ src, volume })} aria-label={`试听${label}`} title="试听">
-          {playing === src ? '■' : '▶'}
+        <button className="icon-btn" onClick={() => preview({ src, volume })} aria-label={`试听${label}`} title="试听">
+          <Icon name={playing === src ? 'stop' : 'play'} size={14} />
         </button>
       )}
     </li>
@@ -80,9 +81,9 @@ export function MusicDialog({ onClose }: { onClose: () => void }) {
         {BUILTIN_TRACKS.map((t) => row(BUILTIN_PREFIX + t.id, t.label, t.mood))}
         {music && isAssetRef(music.src) && row(music.src, uploadName ?? '我的音乐', '已上传')}
       </ul>
-      <button className="btn ghost" onClick={() => fileRef.current?.click()}>上传自己的音乐…</button>
+      <button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" />上传自己的音乐…</button>
       <input ref={fileRef} type="file" accept="audio/*" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
-      <p className="muted small">支持 MP3、M4A、WAV 等，不超过 {MAX_UPLOAD_MB} MB。音乐只存在这台电脑上，保存工程文件时会一起打包。请确认你有这首音乐的使用权。</p>
+      <p className="hint">支持 MP3、M4A、WAV 等，不超过 {MAX_UPLOAD_MB} MB。音乐只存在这台电脑上，保存工程文件时会一起打包。请确认你有这首音乐的使用权。</p>
 
       {music && (
         <label className="field inline" htmlFor="music-volume">
@@ -93,7 +94,7 @@ export function MusicDialog({ onClose }: { onClose: () => void }) {
         </label>
       )}
       {error && <p className="warn small">{error}</p>}
-      <p className="muted small">放映时自动播放；导出视频时混进音轨，循环铺满整份演示，结尾淡出。</p>
+      <p className="hint">放映时自动播放；导出视频时混进音轨，循环铺满整份演示，结尾淡出。</p>
     </Modal>
   );
 }

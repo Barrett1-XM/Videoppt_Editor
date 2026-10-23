@@ -5,6 +5,8 @@ import { SCALE_MAX, SCALE_MIN, resolveLayout } from '../../core/layout';
 import { useEditor, useEditorStore } from '../state/EditorContext';
 import { NumberInput } from '../ui/NumberInput';
 import { ElementMotionPanel } from './ElementMotionPanel';
+import { Icon } from '../ui/Icon';
+import { PanelSection } from '../ui/PanelSection';
 
 /**
  * 属性面板里的"元素"部分：列出这一页可调整的元素，可以选中、显示/隐藏，
@@ -19,8 +21,7 @@ export function ElementSection({ slide, styled }: { slide: Slide; styled: Slide 
   const patch = (p: Parameters<typeof setElementLayout>[2]) => current && store.dispatch(setElementLayout(slide.id, current.key, p));
 
   return (
-    <>
-      <div className="section-title">元素</div>
+    <PanelSection title="元素">
       <ul className="element-list">
         {meta.elements.map((e) => {
           const l = resolveLayout(slide.elements?.[e.key]);
@@ -30,9 +31,9 @@ export function ElementSection({ slide, styled }: { slide: Slide; styled: Slide 
               <button className="element-name" onClick={() => store.selectElement(e.key === selected ? null : e.key)}>
                 {e.label}{adjusted && <span className="dot" title="已调整" />}
               </button>
-              <button className="icon" title={l.hidden ? '显示' : '隐藏'} aria-label={l.hidden ? `显示${e.label}` : `隐藏${e.label}`}
+              <button className="icon-btn sm" title={l.hidden ? '显示' : '隐藏'} aria-label={l.hidden ? `显示${e.label}` : `隐藏${e.label}`}
                 onClick={() => store.dispatch(setElementHidden(slide.id, e.key, !l.hidden))}>
-                {l.hidden ? '◌' : '◉'}
+                <Icon name={l.hidden ? 'eyeOff' : 'eye'} size={15} />
               </button>
             </li>
           );
@@ -59,18 +60,18 @@ export function ElementSection({ slide, styled }: { slide: Slide; styled: Slide 
           </label>
           <button className="btn small ghost" disabled={!slide.elements?.[current.key]}
             onClick={() => store.dispatch(resetElementLayout(slide.id, current.key))}>
-            恢复默认位置
+            <Icon name="reset" size={13} />恢复默认位置
           </button>
           <ElementMotionPanel slide={slide} styled={styled} element={current} />
         </div>
       )}
 
-      <p className="muted small">
+      <p className="hint">
         在画面上点选元素即可拖动，拖四角缩放。
         {slide.elements && (
           <> <button className="link" onClick={() => store.dispatch(resetSlideLayout(slide.id))}>恢复本页全部布局</button></>
         )}
       </p>
-    </>
+    </PanelSection>
   );
 }

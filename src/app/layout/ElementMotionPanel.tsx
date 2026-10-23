@@ -43,7 +43,7 @@ export function ElementMotionPanel({ slide, styled, element }: { slide: Slide; s
   return (
     <div className="motion-panel">
       <div className="sub-title">
-        入场动画{!own && effective && <span className="inherited">模板默认</span>}
+        入场动画{!own && effective && <span className="badge">模板默认</span>}
       </div>
       <div className="chip-grid">
         <button className={'chip' + (!own ? ' on' : '')} onClick={() => set(null)}

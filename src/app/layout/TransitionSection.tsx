@@ -3,6 +3,7 @@ import { setSlideTransition } from '../../core/commands';
 import { TRANSITIONS, TRANSITION_MAX, TRANSITION_MIN, resolveTransition } from '../../core/transitions';
 import { useEditorStore } from '../state/EditorContext';
 import { previewBus } from '../state/previewBus';
+import { PanelSection } from '../ui/PanelSection';
 
 /**
  * 属性面板里的"转场"：从上一页进入这一页的方式和时长。画布预览会从转场开始播。
@@ -22,10 +23,7 @@ export function TransitionSection({ slide, styled, first }: { slide: Slide; styl
   };
 
   return (
-    <>
-      <div className="section-title">
-        转场{fromTemplate && <span className="inherited">模板默认</span>}
-      </div>
+    <PanelSection title="转场" badge={fromTemplate && '模板默认'}>
       <div className="chip-grid three">
         {TRANSITIONS.map((t) => (
           <button key={t.id} className={'chip' + (tr.preset === t.id ? ' on' : '')} disabled={first && t.id !== 'black'}
@@ -41,10 +39,10 @@ export function TransitionSection({ slide, styled, first }: { slide: Slide; styl
           onPointerUp={() => { store.sealHistory(); previewBus.replay(); }} />
         <span className="num">{tr.duration.toFixed(1)} 秒</span>
       </label>
-      <p className="muted small">
+      <p className="hint">
         {first ? '第一页从黑场淡入；从第二页起可以选其他转场。' : '从上一页进入这一页的方式。'}
         {slide.transition && <> <button className="link" onClick={() => set(undefined)}>恢复默认</button></>}
       </p>
-    </>
+    </PanelSection>
   );
 }

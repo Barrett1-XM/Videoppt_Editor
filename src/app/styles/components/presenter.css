@@ -1,0 +1,10 @@
+/* 全屏放映（永远是黑底） */
+.presenter { position: fixed; inset: 0; z-index: var(--z-presenter); background: var(--color-screen); cursor: pointer; }
+.presenter canvas { width: 100%; height: 100%; display: block; }
+.presenter-hint {
+  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); pointer-events: none;
+  padding: 6px 14px; border-radius: var(--radius-full); font-size: var(--text-xs);
+  color: rgb(255 255 255 / .7); background: rgb(255 255 255 / .08); backdrop-filter: blur(6px);
+  transition: opacity .6s;
+}
+.presenter-hint.hide { opacity: 0; }
