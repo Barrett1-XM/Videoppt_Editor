@@ -72,7 +72,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   const plan0 = planSlideFrame(doc, index, 0);
   const prepareKey = JSON.stringify([plan0.main.slide, plan0.from?.slide, doc.theme]);
   // 内容（效果、文字、图片、主题色、画面风格、字体）一变就从头播放（暂停编辑时保持当前画面）
-  const contentKey = JSON.stringify([slide.id, slide.effect, slide.props, doc.theme.accent, doc.theme.look, doc.theme.font]);
+  const contentKey = JSON.stringify([slide.id, slide.effect, slide.variant, slide.look, slide.props, doc.theme.accent, doc.theme.look, doc.theme.font]);
   const lastContent = useRef('');
   useEffect(() => {
     const engine = engineRef.current;

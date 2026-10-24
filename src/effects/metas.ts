@@ -8,8 +8,18 @@ import { meta as team } from './team/meta';
 import { meta as timeline } from './timeline/meta';
 import { meta as chart } from './chart/meta';
 import { meta as outro } from './outro/meta';
+import { meta as section } from './section/meta';
+import { meta as imagetext } from './imagetext/meta';
+import { meta as photo } from './photo/meta';
+import { meta as stats } from './stats/meta';
+import { meta as quote } from './quote/meta';
+import { meta as pricing } from './pricing/meta';
+import { meta as contact } from './contact/meta';
 
-export const BUILTIN_METAS = [title, reveal, number, bullets, team, timeline, compare, chart, outro];
+/** 顺序和 BUILTIN_EFFECTS 一致 */
+export const BUILTIN_METAS = [
+  title, section, reveal, imagetext, photo, number, stats, bullets, team, timeline, compare, chart, quote, pricing, contact, outro,
+];
 
 export function registerEffectMetas() {
   for (const m of BUILTIN_METAS) EffectCatalog.register(m);

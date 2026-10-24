@@ -6,6 +6,8 @@ import {
 } from '../src/core/commands';
 
 const fresh = () => new EditorStore(samplePresentation());
+/** 示例演示的页数（示例内容会调整，测试不写死） */
+const N = samplePresentation().slides.length;
 
 describe('页面命令', () => {
   it('添加页面插在当前页之后并选中', () => {
@@ -13,7 +15,7 @@ describe('页面命令', () => {
     const first = s.getState().doc.slides[0].id;
     s.dispatch(insertSlide('number', first));
     const { doc, selectedId } = s.getState();
-    expect(doc.slides).toHaveLength(7);
+    expect(doc.slides).toHaveLength(N + 1);
     expect(doc.slides[1].effect).toBe('number');
     expect(selectedId).toBe(doc.slides[1].id);
   });
@@ -30,11 +32,11 @@ describe('页面命令', () => {
   it('移动、复制', () => {
     const s = fresh();
     const ids = s.getState().doc.slides.map((x) => x.id);
-    s.dispatch(moveSlide(ids[0], 5));
+    s.dispatch(moveSlide(ids[0], N - 1));
     expect(s.getState().doc.slides.at(-1)!.id).toBe(ids[0]);
     s.dispatch(duplicateSlide(ids[1]));
     const doc = s.getState().doc;
-    expect(doc.slides).toHaveLength(7);
+    expect(doc.slides).toHaveLength(N + 1);
     expect(doc.slides[1].props).toEqual(doc.slides[0].props);
     expect(doc.slides[1].id).not.toBe(doc.slides[0].id);
   });
@@ -64,12 +66,12 @@ describe('撤销 / 重做', () => {
     const id = before.slides[3].id;
     s.select(id);
     s.dispatch(removeSlide(id));
-    expect(s.getState().doc.slides).toHaveLength(5);
+    expect(s.getState().doc.slides).toHaveLength(N - 1);
     s.undo();
     expect(s.getState().doc).toBe(before);
     expect(s.getState().selectedId).toBe(id);
     s.redo();
-    expect(s.getState().doc.slides).toHaveLength(5);
+    expect(s.getState().doc.slides).toHaveLength(N - 1);
   });
 
   it('连续输入同一个字段合并成一步，失焦后分开', () => {

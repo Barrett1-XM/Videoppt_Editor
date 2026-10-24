@@ -10,7 +10,8 @@ export function OutlineDialog({ accent, onApply, onClose }: { accent: string; on
   return (
     <Modal title="从大纲一键生成" onClose={onClose}>
       <p className="hint lead">
-        每行一页。第一行是开场标题；含数字的行变成数字滚动；“A 40 vs B 100 分”变成对比；以 - 开头的三行变成要点三连；
+        每行一页。第一行是开场标题；“章节：01 | 名称 | 说明”变成章节页；“金句：一句话 | 出处”变成金句；
+        含数字的行变成数字滚动；“A 40 vs B 100 分”变成对比；以 - 开头的几行（最多 5 行）变成要点；
         “结尾：品牌 | 标语”变成 Logo 收尾；其他行变成产品亮相（用 | 分隔标题和说明）。
       </p>
       <textarea id="outline-text" className="outline" rows={12} value={text} onChange={(e) => setText(e.target.value)} />

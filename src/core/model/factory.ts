@@ -1,13 +1,20 @@
 import { EffectCatalog } from '../effects/catalog';
+import { normalizeProps } from '../effects/props';
+import { normalizeLookId } from '../looks/catalog';
 import type { Presentation, Slide, SlideProps } from './types';
 import { SCHEMA_VERSION } from './types';
 import { createId } from './ids';
 
 export const DEFAULT_ACCENT = '#3d8bff';
 
-export function createSlide(effect: string, props: SlideProps = {}): Slide {
+/** 新建一页：缺的内容用效果的默认值补；variant、look 不填 = 默认版式、跟随整份风格 */
+export function createSlide(effect: string, props: SlideProps = {}, o: { variant?: string; look?: string } = {}): Slide {
   const meta = EffectCatalog.require(effect);
-  return { id: createId(), effect, duration: meta.defaultDuration, props: { ...meta.defaults, ...props } };
+  const slide: Slide = { id: createId(), effect, duration: meta.defaultDuration, props: normalizeProps(meta, props) };
+  if (o.variant && o.variant !== meta.variants[0].id && meta.variants.some((v) => v.id === o.variant)) slide.variant = o.variant;
+  const look = normalizeLookId(o.look);
+  if (look) slide.look = look;
+  return slide;
 }
 
 export function createPresentation(init: Partial<Omit<Presentation, 'schemaVersion'>> = {}): Presentation {

@@ -1,6 +1,6 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import type { CameraKey, EnterMotion, Slide } from '../../core/model/types';
-import { EffectCatalog } from '../../core/effects/catalog';
+import { slideElements } from '../../core/effects/catalog';
 import { ENTER_DELAY_MAX, ENTER_DURATION_MAX, ENTER_DURATION_MIN, resolveMotion } from '../../core/motion';
 import { findCameraPreset, resolveCamera } from '../../core/camera';
 import { setElementMotion, setSlideCamera } from '../../core/commands';
@@ -31,7 +31,6 @@ export function AdvancedTimeline({ slide, styled, pace, time, onSeek }: {
   const store = useEditorStore();
   const trackRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  const meta = EffectCatalog.require(slide.effect);
   const span = slide.duration;
   const pct = (sec: number) => `${clamp(sec / span, 0, 1) * 100}%`;
   const secPerPx = () => span / (trackRef.current?.clientWidth || 1);
@@ -94,7 +93,7 @@ export function AdvancedTimeline({ slide, styled, pace, time, onSeek }: {
         </div>
       </div>
 
-      {meta.elements.map((el) => {
+      {slideElements(slide).map((el) => {
         const raw = styled.motions?.[el.key];
         const m = raw && resolveMotion(raw, el.enterAt);
         const start = (m ? m.delay : el.enterAt) / pace;

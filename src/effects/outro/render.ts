@@ -2,12 +2,17 @@ import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
 import { seg, lerp, easeOutCubic, easeInOutCubic, disposeTree, canvasTexture, seeded } from '../../engine/kit';
 
-/** Logo 收尾：四散的光点汇聚到中心，闪光后 Logo 出现，标语淡入 */
+/**
+ * Logo 收尾：四散的光点汇聚到中心，闪光后出现。版式：
+ * - center 居中 Logo：Logo（或品牌名）是主角，标语在下方淡入
+ * - slogan 大标语：一句大字标语是主角，Logo 小小地落在下方
+ */
 export const render: EffectRenderer = {
   type: 'outro',
   create(ctx, props) {
     const root = new THREE.Group();
-    const { style } = ctx;
+    const { style, variant } = ctx;
+    const big = variant === 'slogan';
 
     // 汇聚粒子：起点散布在球壳上，终点是一个小光环
     const N = 900;
@@ -74,27 +79,32 @@ export const render: EffectRenderer = {
       c.width = img.naturalWidth; c.height = img.naturalHeight;
       c.getContext('2d')!.drawImage(img, 0, 0);
       const aspect = c.width / c.height;
-      let w = 3.2, h = w / aspect;
-      if (h > 1.8) { h = 1.8; w = h * aspect; }
+      const maxW = big ? 1.8 : 3.2, maxH = big ? 0.75 : 1.8;
+      let w = maxW, h = w / aspect;
+      if (h > maxH) { h = maxH; w = h * aspect; }
       const mat = new THREE.MeshBasicMaterial({ map: canvasTexture(c), transparent: true, depthWrite: false });
       logo = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
       setLogoOpacity = (a) => { mat.opacity = a; };
     } else {
-      const brand = style.heading(String(props.brand || ' '), 1.2, { spacing: 0.3 });
-      brand.group.scale.setScalar(Math.min(1, 8 / brand.width));
+      const brand = style.heading(String(props.brand || ' '), big ? 0.42 : 1.2, { spacing: 0.3 });
+      brand.group.scale.setScalar(Math.min(1, (big ? 4 : 8) / brand.width));
       logo = brand.group;
       setLogoOpacity = (a) => brand.setOpacity(a);
     }
     const baseScale = logo.scale.x;
-    const logoEl = ctx.element('logo', { y: 0.25 });
+    const logoEl = ctx.element('logo', { y: big ? -1.7 : 0.25 });
     logoEl.add(logo);
     root.add(logoEl);
 
-    const slogan = style.text(String(props.slogan), 0.32, { role: 'muted', spacing: 0.35 });
-    slogan.group.scale.setScalar(Math.min(1, 9 / slogan.width));
-    const sloganEl = ctx.element('slogan', { y: -1.35 });
+    // 标语：居中 Logo 版式是一行小字；大标语版式是最多两行的大标题
+    const slogan = big
+      ? style.headingBlock(String(props.slogan), 0.95, 9.6, { maxLines: 2, align: 'center' })
+      : style.textBlock(String(props.slogan), 0.32, 9, { role: 'muted', spacing: 0.35, maxLines: 1 });
+    const sloganEl = ctx.element('slogan', { y: big ? 0.45 : -1.35 });
     sloganEl.add(slogan.group);
     root.add(sloganEl);
+    // 两个元素各自什么时候出现：大标语版式先出标语，再出 Logo
+    const logoAt = big ? 2.8 : 1.6, sloganAt = big ? 1.5 : 2.6;
 
     return {
       root,
@@ -111,14 +121,21 @@ export const render: EffectRenderer = {
         halo.mat.opacity = 0.2 * easeOutCubic(seg(t, 1.6, 1.5));
         halo.mesh.scale.set(1.5, 0.6, 1);
 
-        const lk = easeOutCubic(seg(ctx.entranceTime('logo', t), 1.6, 1.2));
+        const lk = easeOutCubic(seg(ctx.entranceTime('logo', t), logoAt, 1.2));
         setLogoOpacity(lk);
         const s = lerp(0.88, 1, lk) + 0.01 * Math.sin(t * 0.7) * lk;
         logo.scale.setScalar(baseScale * s);
 
-        const sk = easeOutCubic(seg(ctx.entranceTime('slogan', t), 2.6, 1.2));
-        slogan.setOpacity(sk);
-        slogan.group.position.y = -(1 - sk) * 0.12;
+        const ts = ctx.entranceTime('slogan', t);
+        if (big) {
+          slogan.revealRise(ts, sloganAt, 0.07, 0.9, 0.3);
+          const sw = seg(ts, sloganAt + 1.3, 1.4);
+          slogan.sweep(-7 + 14 * easeInOutCubic(sw), sw > 0 && sw < 1 ? 0.9 : 0);
+        } else {
+          const sk = easeOutCubic(seg(ts, sloganAt, 1.2));
+          slogan.setOpacity(sk);
+          slogan.group.position.y = -(1 - sk) * 0.12;
+        }
       },
       dispose: () => disposeTree(root),
     };

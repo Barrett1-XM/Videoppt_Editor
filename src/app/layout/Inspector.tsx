@@ -1,15 +1,21 @@
 import { EffectCatalog } from '../../core/effects/catalog';
-import { changeSlideEffect, setSlideDuration, setSlideProp } from '../../core/commands';
+import {
+  addListItem, changeSlideEffect, moveListItem, removeListItem, setListItemProp, setSlideDuration, setSlideLook, setSlideProp, setSlideVariant,
+} from '../../core/commands';
+import { fieldsFor, isListField, listItems } from '../../core/effects/types';
+import { LOOKS } from '../../core/looks';
 import { styledSlide } from '../../core/templates';
 import { indexOfSlide } from '../../core/model/queries';
 import { useDocument, useEditorStore, useSelectedSlide } from '../state/EditorContext';
 import { FieldEditor } from '../fields/FieldEditor';
+import { ListFieldEditor } from '../fields/ListFieldEditor';
+import { VariantPicker } from './VariantPicker';
 import { ElementSection } from './ElementSection';
 import { CameraSection } from './CameraSection';
 import { TransitionSection } from './TransitionSection';
 import { PanelSection } from '../ui/PanelSection';
 
-/** 右侧属性面板：换效果、改内容、调整元素布局和入场动画、镜头、转场、时长 */
+/** 右侧属性面板：换页面类型和版式、改内容、本页风格、调整元素布局和入场动画、镜头、转场、时长 */
 export function Inspector() {
   const store = useEditorStore();
   const doc = useDocument();
@@ -26,7 +32,7 @@ export function Inspector() {
         <span className="panel-head-meta">{meta.name}</span>
       </div>
 
-      <PanelSection title="效果">
+      <PanelSection title="页面类型">
         <div className="effect-grid">
           {EffectCatalog.list().map((e) => (
             <button key={e.type} className={'effect-chip' + (e.type === slide.effect ? ' on' : '')}
@@ -38,12 +44,42 @@ export function Inspector() {
         <p className="hint">{meta.description}</p>
       </PanelSection>
 
+      {meta.variants.length > 1 && (
+        <PanelSection title="版式">
+          <VariantPicker meta={meta} value={slide.variant} onPick={(v) => store.dispatch(setSlideVariant(slide.id, v))} />
+        </PanelSection>
+      )}
+
       <PanelSection title="内容">
-        {meta.fields.map((f) => (
+        {fieldsFor(meta, slide.variant).map((f) => isListField(f) ? (
+          <ListFieldEditor key={slide.id + f.key} field={f} items={listItems(slide.props, f.key)}
+            onAdd={() => store.dispatch(addListItem(slide.id, f.key))}
+            onRemove={(i) => store.dispatch(removeListItem(slide.id, f.key, i))}
+            onMove={(from, to) => store.dispatch(moveListItem(slide.id, f.key, from, to))}
+            onChange={(i, k, v) => store.dispatch(setListItemProp(slide.id, f.key, i, k, v))}
+            onCommit={store.sealHistory} />
+        ) : (
           <FieldEditor key={slide.id + f.key} field={f} value={slide.props[f.key]}
             onChange={(v) => store.dispatch(setSlideProp(slide.id, f.key, v))}
             onCommit={store.sealHistory} />
         ))}
+      </PanelSection>
+
+      <PanelSection title="本页风格">
+        <div className="chip-grid three" role="radiogroup" aria-label="本页风格">
+          <button type="button" role="radio" aria-checked={!slide.look} className={'chip' + (!slide.look ? ' on' : '')}
+            onClick={() => store.dispatch(setSlideLook(slide.id, undefined))}>
+            跟随整份
+          </button>
+          {LOOKS.map((l) => (
+            <button key={l.id} type="button" role="radio" aria-checked={slide.look === l.id} className={'chip look-chip' + (slide.look === l.id ? ' on' : '')}
+              title={l.description} onClick={() => store.dispatch(setSlideLook(slide.id, l.id))}>
+              <span className="look-dot" style={{ background: `linear-gradient(${l.background.top}, ${l.background.bottom})` }} />
+              {l.label}
+            </button>
+          ))}
+        </div>
+        <p className="hint">某一页想换个气氛（比如章节页用深色、其余用浅色）时，单独给这一页选一个风格。</p>
       </PanelSection>
 
       <ElementSection slide={slide} styled={styled} />

@@ -1,3 +1,4 @@
+import type { EnterMotion } from '../core/model/types';
 import type { SlideStyle } from '../core/templates';
 
 /**
@@ -6,6 +7,14 @@ import type { SlideStyle } from '../core/templates';
  * 设计师调整动效时只改这里，所有用到这个套件的模板一起生效。
  */
 export type StyleKit = Record<string, SlideStyle>;
+
+/**
+ * 列表元素（card1、card2……）的入场动画：每条比上一条晚 step 秒。
+ * 按列表最多条数生成，条目多的页面后几条也是同一种动画。
+ */
+function staggered(prefix: string, count: number, motion: EnterMotion, start: number, step: number): Record<string, EnterMotion> {
+  return Object.fromEntries(Array.from({ length: count }, (_, i) => [`${prefix}${i + 1}`, { ...motion, delay: start + i * step }]));
+}
 
 /** 电影感：推拉、仰视、环绕，转场用穿越缩放和漏光。适合发布会 */
 export const CINEMATIC: StyleKit = {
@@ -17,6 +26,13 @@ export const CINEMATIC: StyleKit = {
   timeline: { camera: { preset: 'truck', intensity: 0.8, duration: 4.5 }, transition: { preset: 'blur' } },
   compare: { camera: { preset: 'orbit-left', intensity: 0.7 }, transition: { preset: 'zoom' } },
   chart: { camera: { preset: 'push-in', intensity: 0.8 }, transition: { preset: 'blur' } },
+  section: { camera: { preset: 'push-in', intensity: 0.9 }, transition: { preset: 'black', duration: 0.8 } },
+  stats: { camera: { preset: 'crane-up', intensity: 0.6 }, transition: { preset: 'zoom' } },
+  quote: { camera: { preset: 'push-in', intensity: 0.6, duration: 6 }, transition: { preset: 'leak' } },
+  imagetext: { camera: { preset: 'orbit-left', intensity: 0.5 }, transition: { preset: 'blur' } },
+  photo: { camera: { preset: 'push-in', intensity: 0.5, duration: 6 }, transition: { preset: 'leak', duration: 1.2 } },
+  pricing: { camera: { preset: 'low-reveal', intensity: 0.6 }, transition: { preset: 'zoom' } },
+  contact: { camera: { preset: 'drift', intensity: 0.6 }, transition: { preset: 'crossfade' } },
   outro: { camera: { preset: 'pull-out', intensity: 0.8, duration: 5 }, transition: { preset: 'leak', duration: 1.2 } },
 };
 
@@ -29,15 +45,20 @@ export const STEADY: StyleKit = {
     camera: { preset: 'static' }, transition: { preset: 'crossfade' },
     motions: {
       title: { preset: 'rise', easing: 'soft' },
-      card1: { preset: 'rise', easing: 'smooth', delay: 0.6 },
-      card2: { preset: 'rise', easing: 'smooth', delay: 0.85 },
-      card3: { preset: 'rise', easing: 'smooth', delay: 1.1 },
+      ...staggered('card', 5, { preset: 'rise', easing: 'smooth' }, 0.6, 0.25),
     },
   },
   team: { camera: { preset: 'drift', intensity: 0.6 }, transition: { preset: 'crossfade' } },
   timeline: { camera: { preset: 'static' }, transition: { preset: 'blur' } },
   compare: { camera: { preset: 'crane-up', intensity: 0.4 }, transition: { preset: 'crossfade' } },
   chart: { camera: { preset: 'static' }, transition: { preset: 'crossfade' } },
+  section: { camera: { preset: 'drift', intensity: 0.6 }, transition: { preset: 'black' } },
+  stats: { camera: { preset: 'static' }, transition: { preset: 'crossfade' }, motions: staggered('stat', 4, { preset: 'rise', easing: 'smooth' }, 0.6, 0.25) },
+  quote: { camera: { preset: 'drift', intensity: 0.5 }, transition: { preset: 'crossfade', duration: 1 } },
+  imagetext: { camera: { preset: 'static' }, transition: { preset: 'crossfade' } },
+  photo: { camera: { preset: 'drift', intensity: 0.4 }, transition: { preset: 'crossfade', duration: 1 } },
+  pricing: { camera: { preset: 'static' }, transition: { preset: 'crossfade' }, motions: staggered('plan', 3, { preset: 'rise', easing: 'smooth' }, 0.6, 0.3) },
+  contact: { camera: { preset: 'static' }, transition: { preset: 'crossfade', duration: 1 } },
   outro: { camera: { preset: 'drift' }, transition: { preset: 'crossfade', duration: 1.2 } },
 };
 
@@ -52,15 +73,20 @@ export const ENERGETIC: StyleKit = {
   bullets: {
     camera: { preset: 'truck', intensity: 0.7, duration: 2.5 }, transition: { preset: 'zoom' },
     motions: {
-      card1: { preset: 'pop', easing: 'bouncy', delay: 0.6 },
-      card2: { preset: 'pop', easing: 'bouncy', delay: 0.8 },
-      card3: { preset: 'pop', easing: 'bouncy', delay: 1.0 },
+      ...staggered('card', 5, { preset: 'pop', easing: 'bouncy' }, 0.6, 0.2),
     },
   },
   team: { camera: { preset: 'orbit-right', intensity: 0.8 }, transition: { preset: 'whip' } },
   timeline: { camera: { preset: 'truck', duration: 3 }, transition: { preset: 'whip' } },
   compare: { camera: { preset: 'whip', intensity: 0.7 }, transition: { preset: 'zoom' } },
   chart: { camera: { preset: 'crane-up', intensity: 0.8, duration: 2.5 }, transition: { preset: 'whip' } },
+  section: { camera: { preset: 'whip', intensity: 0.7 }, transition: { preset: 'whip' }, motions: { number: { preset: 'pop', easing: 'bouncy' } } },
+  stats: { camera: { preset: 'push-in', intensity: 1.2, duration: 2.5 }, transition: { preset: 'zoom' }, motions: staggered('stat', 4, { preset: 'pop', easing: 'bouncy' }, 0.5, 0.2) },
+  quote: { camera: { preset: 'push-in', duration: 3 }, transition: { preset: 'whip' } },
+  imagetext: { camera: { preset: 'truck', intensity: 0.7, duration: 2.5 }, transition: { preset: 'whip' } },
+  photo: { camera: { preset: 'push-in', intensity: 0.9, duration: 3 }, transition: { preset: 'zoom' } },
+  pricing: { camera: { preset: 'crane-up', intensity: 0.8, duration: 2.5 }, transition: { preset: 'whip' }, motions: staggered('plan', 3, { preset: 'pop', easing: 'bouncy' }, 0.5, 0.2) },
+  contact: { camera: { preset: 'push-in', intensity: 0.8 }, transition: { preset: 'zoom' } },
   outro: { camera: { preset: 'push-in', intensity: 1.2 }, transition: { preset: 'zoom' } },
 };
 
@@ -81,15 +107,26 @@ export const ELEGANT: StyleKit = {
   bullets: {
     camera: { preset: 'drift', intensity: 0.5 }, transition: { preset: 'crossfade', duration: 1 },
     motions: {
-      card1: { preset: 'fade', easing: 'soft', delay: 0.6, duration: 1.2 },
-      card2: { preset: 'fade', easing: 'soft', delay: 1.1, duration: 1.2 },
-      card3: { preset: 'fade', easing: 'soft', delay: 1.6, duration: 1.2 },
+      ...staggered('card', 5, { preset: 'fade', easing: 'soft', duration: 1.2 }, 0.6, 0.5),
     },
   },
   team: { camera: { preset: 'drift', intensity: 0.5 }, transition: { preset: 'blur', duration: 1 } },
   timeline: { camera: { preset: 'truck', intensity: 0.5, duration: 6 }, transition: { preset: 'crossfade', duration: 1 } },
   compare: { camera: { preset: 'static' }, transition: { preset: 'crossfade', duration: 1 } },
   chart: { camera: { preset: 'drift', intensity: 0.4 }, transition: { preset: 'crossfade', duration: 1 } },
+  section: {
+    camera: { preset: 'push-in', intensity: 0.4, duration: 6 }, transition: { preset: 'crossfade', duration: 1.2 },
+    motions: { title: { preset: 'chars-rise', easing: 'soft', delay: 0.5, duration: 1.4 } },
+  },
+  stats: { camera: { preset: 'drift', intensity: 0.5 }, transition: { preset: 'crossfade', duration: 1 }, motions: staggered('stat', 4, { preset: 'fade', easing: 'soft', duration: 1.2 }, 0.6, 0.4) },
+  quote: {
+    camera: { preset: 'push-in', intensity: 0.4, duration: 7 }, transition: { preset: 'blur', duration: 1.2 },
+    motions: { quote: { preset: 'chars-rise', easing: 'soft', delay: 0.4, duration: 2 } },
+  },
+  imagetext: { camera: { preset: 'drift', intensity: 0.5 }, transition: { preset: 'crossfade', duration: 1 } },
+  photo: { camera: { preset: 'push-in', intensity: 0.4, duration: 7 }, transition: { preset: 'crossfade', duration: 1.4 } },
+  pricing: { camera: { preset: 'drift', intensity: 0.4 }, transition: { preset: 'crossfade', duration: 1 } },
+  contact: { camera: { preset: 'drift', intensity: 0.4 }, transition: { preset: 'crossfade', duration: 1.2 } },
   outro: { camera: { preset: 'pull-out', intensity: 0.5, duration: 6 }, transition: { preset: 'crossfade', duration: 1.4 } },
 };
 
@@ -111,15 +148,26 @@ export const SNAPPY: StyleKit = {
     camera: { preset: 'static' }, transition: { preset: 'whip', duration: 0.4 },
     motions: {
       title: { preset: 'slide-left', easing: 'crisp', duration: 0.6 },
-      card1: { preset: 'slide-left', easing: 'crisp', delay: 0.4, duration: 0.6 },
-      card2: { preset: 'slide-left', easing: 'crisp', delay: 0.55, duration: 0.6 },
-      card3: { preset: 'slide-left', easing: 'crisp', delay: 0.7, duration: 0.6 },
+      ...staggered('card', 5, { preset: 'slide-left', easing: 'crisp', duration: 0.6 }, 0.4, 0.15),
     },
   },
   team: { camera: { preset: 'static' }, transition: { preset: 'whip', duration: 0.4 } },
   timeline: { camera: { preset: 'static' }, transition: { preset: 'whip', duration: 0.4 } },
   compare: { camera: { preset: 'static' }, transition: { preset: 'whip', duration: 0.4 } },
   chart: { camera: { preset: 'static' }, transition: { preset: 'whip', duration: 0.4 } },
+  section: {
+    camera: { preset: 'static' }, transition: { preset: 'black', duration: 0.3 },
+    motions: { number: { preset: 'slide-right', easing: 'crisp', duration: 0.6 }, title: { preset: 'slide-left', easing: 'crisp', delay: 0.3, duration: 0.6 } },
+  },
+  stats: { camera: { preset: 'static' }, transition: { preset: 'whip', duration: 0.4 }, motions: staggered('stat', 4, { preset: 'slide-left', easing: 'crisp', duration: 0.6 }, 0.4, 0.15) },
+  quote: { camera: { preset: 'static' }, transition: { preset: 'black', duration: 0.4 } },
+  imagetext: {
+    camera: { preset: 'static' }, transition: { preset: 'whip', duration: 0.4 },
+    motions: { image: { preset: 'slide-right', easing: 'crisp', duration: 0.7 }, title: { preset: 'slide-left', easing: 'crisp', delay: 0.4, duration: 0.6 } },
+  },
+  photo: { camera: { preset: 'static' }, transition: { preset: 'black', duration: 0.3 } },
+  pricing: { camera: { preset: 'static' }, transition: { preset: 'whip', duration: 0.4 }, motions: staggered('plan', 3, { preset: 'slide-left', easing: 'crisp', duration: 0.6 }, 0.4, 0.15) },
+  contact: { camera: { preset: 'static' }, transition: { preset: 'whip', duration: 0.4 } },
   outro: {
     camera: { preset: 'static' }, transition: { preset: 'black', duration: 0.6 },
     motions: { logo: { preset: 'zoom-out', easing: 'crisp', duration: 0.8 } },
@@ -143,22 +191,25 @@ export const PLAYFUL: StyleKit = {
   bullets: {
     camera: { preset: 'crane-down', intensity: 0.6 }, transition: { preset: 'zoom' },
     motions: {
-      card1: { preset: 'flip', easing: 'bouncy', delay: 0.5 },
-      card2: { preset: 'flip', easing: 'bouncy', delay: 0.75 },
-      card3: { preset: 'flip', easing: 'bouncy', delay: 1 },
+      ...staggered('card', 5, { preset: 'flip', easing: 'bouncy' }, 0.5, 0.25),
     },
   },
   team: {
     camera: { preset: 'crane-up', intensity: 0.6 }, transition: { preset: 'zoom' },
     motions: {
-      member1: { preset: 'pop', easing: 'elastic', delay: 0.5 },
-      member2: { preset: 'pop', easing: 'elastic', delay: 0.75 },
-      member3: { preset: 'pop', easing: 'elastic', delay: 1 },
+      ...staggered('member', 6, { preset: 'pop', easing: 'elastic' }, 0.5, 0.25),
     },
   },
   timeline: { camera: { preset: 'truck', intensity: 0.8, duration: 3 }, transition: { preset: 'whip' } },
   compare: { camera: { preset: 'orbit-left', intensity: 0.8 }, transition: { preset: 'zoom' } },
   chart: { camera: { preset: 'crane-up', intensity: 0.6 }, transition: { preset: 'zoom' } },
+  section: { camera: { preset: 'whip', intensity: 0.5 }, transition: { preset: 'zoom' }, motions: { number: { preset: 'spin', easing: 'bouncy', duration: 1.2 } } },
+  stats: { camera: { preset: 'crane-up', intensity: 0.6 }, transition: { preset: 'zoom' }, motions: staggered('stat', 4, { preset: 'pop', easing: 'elastic' }, 0.5, 0.25) },
+  quote: { camera: { preset: 'push-in', intensity: 0.8 }, transition: { preset: 'zoom' }, motions: { author: { preset: 'drop', easing: 'bouncy', delay: 2 } } },
+  imagetext: { camera: { preset: 'orbit-right', intensity: 0.6 }, transition: { preset: 'zoom' }, motions: { image: { preset: 'flip', easing: 'bouncy' } } },
+  photo: { camera: { preset: 'push-in', intensity: 0.7 }, transition: { preset: 'zoom' } },
+  pricing: { camera: { preset: 'crane-down', intensity: 0.6 }, transition: { preset: 'zoom' }, motions: staggered('plan', 3, { preset: 'flip', easing: 'bouncy' }, 0.5, 0.25) },
+  contact: { camera: { preset: 'push-in', intensity: 0.6 }, transition: { preset: 'zoom' }, motions: { qr: { preset: 'pop', easing: 'elastic', delay: 1 } } },
   outro: {
     camera: { preset: 'push-in', intensity: 0.8 }, transition: { preset: 'zoom' },
     motions: { logo: { preset: 'pop', easing: 'elastic', duration: 1.2 } },
@@ -180,14 +231,22 @@ export const TECH: StyleKit = {
     camera: { preset: 'truck', intensity: 0.6, duration: 3 }, transition: { preset: 'blur' },
     motions: {
       title: { preset: 'typewriter', easing: 'crisp' },
-      card1: { preset: 'push', easing: 'smooth', delay: 0.5 },
-      card2: { preset: 'push', easing: 'smooth', delay: 0.7 },
-      card3: { preset: 'push', easing: 'smooth', delay: 0.9 },
+      ...staggered('card', 5, { preset: 'push', easing: 'smooth' }, 0.5, 0.2),
     },
   },
   team: { camera: { preset: 'truck', intensity: 0.6 }, transition: { preset: 'blur' } },
   timeline: { camera: { preset: 'truck', duration: 4 }, transition: { preset: 'zoom' } },
   compare: { camera: { preset: 'dolly-zoom', intensity: 0.6 }, transition: { preset: 'blur' } },
   chart: { camera: { preset: 'truck', intensity: 0.6, duration: 3.5 }, transition: { preset: 'blur' } },
+  section: {
+    camera: { preset: 'dolly-zoom', intensity: 0.7 }, transition: { preset: 'blur' },
+    motions: { title: { preset: 'typewriter', easing: 'crisp', delay: 0.4 } },
+  },
+  stats: { camera: { preset: 'truck', intensity: 0.5, duration: 3 }, transition: { preset: 'blur' }, motions: staggered('stat', 4, { preset: 'push', easing: 'smooth' }, 0.5, 0.2) },
+  quote: { camera: { preset: 'dolly-zoom', intensity: 0.5 }, transition: { preset: 'blur' } },
+  imagetext: { camera: { preset: 'truck', intensity: 0.6, duration: 3.5 }, transition: { preset: 'zoom' } },
+  photo: { camera: { preset: 'push-in', intensity: 0.6, duration: 5 }, transition: { preset: 'blur' } },
+  pricing: { camera: { preset: 'dolly-zoom', intensity: 0.5 }, transition: { preset: 'blur' }, motions: staggered('plan', 3, { preset: 'push', easing: 'smooth' }, 0.5, 0.2) },
+  contact: { camera: { preset: 'truck', intensity: 0.5 }, transition: { preset: 'zoom' } },
   outro: { camera: { preset: 'dolly-zoom', intensity: 0.8 }, transition: { preset: 'zoom' } },
 };

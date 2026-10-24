@@ -1,4 +1,5 @@
-import type { EffectMeta } from './types';
+import type { Slide } from '../model/types';
+import { elementsOf, type EffectMeta, type ElementDef } from './types';
 
 /**
  * 效果目录：全局登记所有可用效果的元数据。
@@ -25,3 +26,8 @@ export const EffectCatalog = {
     return [...metas.values()];
   },
 };
+
+/** 一页实际有哪些元素（按版式筛选、列表按条数展开）。编辑器列元素、画框、时间轴都用它 */
+export function slideElements(slide: Pick<Slide, 'effect' | 'props' | 'variant'>): ElementDef[] {
+  return elementsOf(EffectCatalog.require(slide.effect), slide.props, slide.variant);
+}
