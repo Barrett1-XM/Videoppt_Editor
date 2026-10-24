@@ -16,7 +16,7 @@ import { buildObject, type BuiltObject } from './build';
  * 和效果一样，画面是时间的纯函数：入场动画在渲染前叠加上去，画完立即还原。
  */
 
-/** 自由元素画在效果内容之后（叠放顺序靠 renderOrder，数组后面的在上面） */
+/** 自由元素画在效果内容之后、之上（叠放顺序靠 renderOrder，数组后面的在上面），见 drawOnTop */
 const RENDER_ORDER_BASE = 1000;
 /** 线条很细，点选时框的上下各放宽这么多（舞台单位） */
 const PICK_SLOP = 0.08;
@@ -74,7 +74,7 @@ export class ObjectLayer {
       slot.group.rotation.set(0, 0, (-(o.rotation ?? 0) * Math.PI) / 180);
       slot.group.visible = !o.hidden && o.id !== this.suppressed;
       slot.motion = o.motion ? resolveMotion(o.motion, OBJECT_ENTER_AT) : undefined;
-      setRenderOrder(slot.group, RENDER_ORDER_BASE + i);
+      drawOnTop(slot.group, RENDER_ORDER_BASE + i);
       const key = contentKeyOf(o, styleKey);
       if (key !== slot.contentKey) jobs.push(this.rebuild(slot, o, style, key, RENDER_ORDER_BASE + i));
     });
@@ -95,7 +95,7 @@ export class ObjectLayer {
     }
     slot.content = built;
     slot.group.add(built.object);
-    setRenderOrder(slot.group, order);
+    drawOnTop(slot.group, order);
   }
 
   private drop(id: string, slot: Slot) {
@@ -145,10 +145,13 @@ export class ObjectLayer {
     return c ? { w: c.w, h: c.h } : null;
   }
 
-  /** 元素框四个角在画面上的位置：左上、右上、右下、左下（跟着元素旋转） */
+  /**
+   * 元素框四个角在画面上的位置：左上、右上、右下、左下（跟着元素旋转）。
+   * 正在直接编辑文字的元素虽然不画，位置照样给出（编辑框要盖在那里）。
+   */
   corners(id: string, camera: THREE.Camera): ScreenPoint[] | null {
     const slot = this.slots.get(id);
-    if (!slot?.content || !slot.group.visible) return null;
+    if (!slot?.content || this.hidden.has(id)) return null;
     const { w, h } = slot.content;
     camera.updateMatrixWorld();
     slot.group.updateWorldMatrix(true, false);
@@ -190,6 +193,14 @@ export class ObjectLayer {
   }
 }
 
-function setRenderOrder(root: THREE.Object3D, order: number) {
-  root.traverse((o) => { o.renderOrder = order; });
+/**
+ * 自由元素总是画在效果内容上面，叠放顺序只看 renderOrder：关掉深度测试，
+ * 否则效果里离镜头更近的东西（z > 0 的标题、卡片）会把它挡住。
+ */
+function drawOnTop(root: THREE.Object3D, order: number) {
+  root.traverse((o) => {
+    o.renderOrder = order;
+    const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (mat) for (const m of Array.isArray(mat) ? mat : [mat]) m.depthTest = false;
+  });
 }

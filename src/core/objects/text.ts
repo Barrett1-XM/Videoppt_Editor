@@ -1,5 +1,5 @@
 import type { ColorValue, TextStyle } from '../model/types';
-import { findFont } from '../fonts/catalog';
+import { findFont, nearestWeight, requireFont, type FontDef } from '../fonts/catalog';
 import type { LookDef } from '../looks/catalog';
 import { normalizeColor } from './colors';
 
@@ -99,3 +99,12 @@ export function effectiveWeight(s: ResolvedTextStyle, look: LookDef): number {
 /** 字重 600 及以上算粗体 */
 export const BOLD_WEIGHT = 700;
 export const isBoldWeight = (w: number) => w >= 600;
+
+/**
+ * 文字实际用的字体和字重：'heading' / 'body' 跟随画面风格（字重也跟随），否则是字体目录里的字体。
+ * 字重换成这个字体最接近的可用字重，避免浏览器"假粗体"。
+ */
+export function resolveFont(s: ResolvedTextStyle, look: LookDef): { def: FontDef; weight: number } {
+  const def = requireFont(s.font === 'heading' ? look.fonts.heading : s.font === 'body' ? look.fonts.body : s.font);
+  return { def, weight: nearestWeight(def, effectiveWeight(s, look)) };
+}

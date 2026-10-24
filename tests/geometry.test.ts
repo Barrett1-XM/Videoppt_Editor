@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resizeBox, rotationAt, toLocal, toWorld, type Box } from '../src/core/objects/geometry';
+import { boundsOf, boxCorners, groupScale, lineEnds, lineFromEnds, resizeBox, rotationAt, toLocal, toWorld, type Box } from '../src/core/objects/geometry';
 import { alignRects, distributeRects, unionRect } from '../src/core/objects/arrange';
 
 const box = (o: Partial<Box> = {}): Box => ({ x: 0, y: 0, w: 4, h: 2, rotation: 0, ...o });
@@ -66,5 +66,37 @@ describe('对齐和分布', () => {
     expect(list[1].x + d[1][0]).toBeCloseTo(0.35);
     expect(distributeRects(list.slice(0, 2), 'vertical')).toEqual([[0, 0], [0, 0]]);
     expect(unionRect(list)).toEqual({ x: 0, y: 0, w: 1, h: 0.1 });
+  });
+});
+
+describe('线条端点和整体缩放', () => {
+  it('端点和位置、长度、角度可以互相换算', () => {
+    const line = { x: 1, y: 2, w: 4, rotation: 30 };
+    const [a, b] = lineEnds(line);
+    const back = lineFromEnds(a, b, 1);
+    expect(back.x).toBeCloseTo(1);
+    expect(back.y).toBeCloseTo(2);
+    expect(back.w).toBeCloseTo(4);
+    expect(back.rotation).toBeCloseTo(30);
+  });
+
+  it('拖端点时靠近水平就吸附成水平，起点不动', () => {
+    const l = lineFromEnds([0, 0], [3, 0.1]);
+    expect(l.rotation).toBe(0);
+    const [a] = lineEnds(l);
+    expect(a[0]).toBeCloseTo(0);
+    expect(a[1]).toBeCloseTo(0);
+  });
+
+  it('顺时针为正：终点在右下方是正角度', () => {
+    expect(lineFromEnds([0, 0], [1, -1]).rotation).toBeCloseTo(45);
+  });
+
+  it('拖外接框的角整体缩放：对角固定', () => {
+    const bounds = boxCorners({ x: 0, y: 0, w: 4, h: 2, rotation: 0 });
+    const b = boundsOf(bounds);
+    const { origin, k } = groupScale(b, 'se', [4, -2]);
+    expect(origin).toEqual([-2, 1]);
+    expect(k).toBeCloseTo(1.5);
   });
 });

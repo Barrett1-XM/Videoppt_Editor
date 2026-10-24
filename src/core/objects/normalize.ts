@@ -42,7 +42,7 @@ export function normalizeRotation(deg: number): number {
   let r = deg % 360;
   if (r > 180) r -= 360;
   if (r <= -180) r += 360;
-  return Math.round(r * 10) / 10;
+  return Math.round(r * 10) / 10 || 0; // 不要 -0（存进文档、比较时都别扭）
 }
 
 export function normalizeStroke(raw: unknown): StrokeStyle | undefined {

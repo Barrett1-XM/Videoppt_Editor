@@ -125,3 +125,55 @@ export function scaleObject(o: SlideObject, k: number, origin: Vec2): SlideObjec
   }
   return normalizeObject(next) ?? o;
 }
+
+/** 框的四个角（舞台坐标）：左上、右上、右下、左下，跟着框旋转 */
+export function boxCorners(box: Box): Vec2[] {
+  const w = box.w / 2, h = box.h / 2;
+  return [toWorld(box, [-w, h]), toWorld(box, [w, h]), toWorld(box, [w, -h]), toWorld(box, [-w, -h])];
+}
+
+/** 线条的两个端点（舞台坐标）：起点、终点 */
+export function lineEnds(o: { x: number; y: number; w: number; rotation?: number }): [Vec2, Vec2] {
+  const box: Box = { x: o.x, y: o.y, w: o.w, h: 0, rotation: o.rotation ?? 0 };
+  return [toWorld(box, [-o.w / 2, 0]), toWorld(box, [o.w / 2, 0])];
+}
+
+/**
+ * 由两个端点得到线条的位置、长度和角度（拖线条端点时用）。step 有值时角度按步长取整（按住 Shift 时 15°），
+ * 否则靠近水平、竖直、45° 时自动吸附，和旋转手柄的手感一致。吸附后终点沿新方向放在原来的距离上。
+ */
+export function lineFromEnds(start: Vec2, end: Vec2, step?: number): { x: number; y: number; w: number; rotation: number } {
+  const dx = end[0] - start[0], dy = end[1] - start[1];
+  const w = Math.max(SIZE_MIN, Math.hypot(dx, dy));
+  let deg = (Math.atan2(-dy, dx) * 180) / Math.PI;
+  if (step) deg = Math.round(deg / step) * step;
+  else {
+    const near = Math.round(deg / 45) * 45;
+    if (Math.abs(deg - near) <= ROTATE_MAGNET) deg = near;
+  }
+  const a = rad(deg);
+  const e: Vec2 = [start[0] + Math.cos(a) * w, start[1] - Math.sin(a) * w];
+  return { x: (start[0] + e[0]) / 2, y: (start[1] + e[1]) / 2, w, rotation: normalizeRotation(deg) };
+}
+
+/** 几个点的外接框（舞台坐标，不旋转） */
+export function boundsOf(points: readonly Vec2[]): Box {
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, rotation: 0 };
+}
+
+/**
+ * 拖一组元素外接框的角整体缩放：对角固定，倍数取鼠标在"对角 → 这个角"方向上的投影比例，
+ * 所以斜着拖、横着拖都很顺。返回缩放的中心和倍数，交给 scaleObject 逐个缩放。
+ */
+export function groupScale(bounds: Box, handle: Handle, pointer: Vec2, minK = 0.05): { origin: Vec2; k: number } {
+  const [sx, sy] = handleSign(handle);
+  const origin: Vec2 = [bounds.x - sx * bounds.w / 2, bounds.y - sy * bounds.h / 2];
+  const corner: Vec2 = [bounds.x + sx * bounds.w / 2, bounds.y + sy * bounds.h / 2];
+  const v: Vec2 = [corner[0] - origin[0], corner[1] - origin[1]];
+  const len2 = v[0] * v[0] + v[1] * v[1];
+  if (len2 < 1e-9) return { origin, k: 1 };
+  const k = ((pointer[0] - origin[0]) * v[0] + (pointer[1] - origin[1]) * v[1]) / len2;
+  return { origin, k: Math.max(minK, k) };
+}

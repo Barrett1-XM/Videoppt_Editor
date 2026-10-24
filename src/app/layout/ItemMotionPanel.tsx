@@ -1,6 +1,6 @@
-import type { ElementDef } from '../../core/effects/types';
 import type { BezierCurve, EnterMotion, Slide } from '../../core/model/types';
-import { setElementMotion } from '../../core/commands';
+import { setItemMotion } from '../../core/commands';
+import type { SlideItem } from '../../core/objects';
 import {
   EASINGS, ENTER_PRESETS, ENTER_DELAY_MAX, ENTER_DURATION_MAX, ENTER_DURATION_MIN, findEnterPreset, resolveMotion,
 } from '../../core/motion';
@@ -13,21 +13,22 @@ import { BezierEditor } from '../ui/BezierEditor';
 const CURVE_START: BezierCurve = [0.22, 1, 0.36, 1];
 
 /**
- * 选中元素的"入场动画"：原版（效果自带）或 15 种预设之一，再选曲线、延迟和时长。
- * 高级：自定义贝塞尔曲线。每次换预设或曲线，画布都会从头播一遍，马上看到效果。
+ * 选中的东西的"入场动画"：默认或 15 种预设之一，再选曲线、延迟和时长；高级：自定义贝塞尔曲线。
+ * 每次换预设或曲线，画布都会从头播一遍，马上看到效果。
+ * 默认：效果元素用效果自带的入场，自由元素跟着页面一起出现。
  *
  * slide 是页面自己的设置，styled 是套用模板后的实际风格：模板给的入场动画也会显示出来，
- * 在它的基础上修改时，整条写进页面自己的设置。
+ * 在它的基础上修改时，整条写进页面自己的设置。自由元素不受模板影响。
  */
-export function ElementMotionPanel({ slide, styled, element }: { slide: Slide; styled: Slide; element: ElementDef }) {
+export function ItemMotionPanel({ slide, styled, item }: { slide: Slide; styled: Slide; item: SlideItem }) {
   const store = useEditorStore();
-  const own = slide.motions?.[element.key];
-  const effective = styled.motions?.[element.key];
-  const motion = effective ? resolveMotion(effective, element.enterAt) : undefined;
+  const own = item.kind === 'object' ? item.object.motion : slide.motions?.[item.ref];
+  const effective = item.kind === 'object' ? item.object.motion : styled.motions?.[item.ref];
+  const motion = effective ? resolveMotion(effective, item.enterAt) : undefined;
   const custom = Array.isArray(motion?.easing);
 
   const set = (patch: Partial<EnterMotion> | null, replay = true) => {
-    store.dispatch(setElementMotion(slide.id, element.key, patch && { ...effective, ...patch }));
+    store.dispatch(setItemMotion(slide.id, item.ref, patch && { ...effective, ...patch }));
     if (replay) {
       store.sealHistory();
       previewBus.replay();
@@ -47,7 +48,7 @@ export function ElementMotionPanel({ slide, styled, element }: { slide: Slide; s
       </div>
       <div className="chip-grid">
         <button className={'chip' + (!own ? ' on' : '')} onClick={() => set(null)}
-          title={effective ? '使用模板设定的入场动画' : '使用这个效果自带的入场动画'}>默认</button>
+          title={item.kind === 'object' ? '跟着页面一起出现' : effective ? '使用模板设定的入场动画' : '使用这个效果自带的入场动画'}>默认</button>
         {ENTER_PRESETS.map((p) => (
           <button key={p.id} className={'chip' + (own?.preset === p.id ? ' on' : '')} onClick={() => pickPreset(p.id)}>
             {p.label}

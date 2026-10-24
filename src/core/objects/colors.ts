@@ -1,4 +1,5 @@
 import type { ColorValue } from '../model/types';
+import type { LookDef } from '../looks/catalog';
 
 /**
  * 自由元素可以用的"风格颜色"：不写死色值，而是跟随当前画面风格（换风格、换主题色时一起变）。
@@ -38,3 +39,19 @@ export const PRESET_COLORS: readonly string[] = [
   '#ff4d4f', '#ff8a3d', '#ffc53d', '#52c41a', '#13c2c2', '#1677ff',
   '#2f54eb', '#722ed1', '#eb2f96', '#a0522d', '#c8a96a', '#0f766e',
 ];
+
+/**
+ * 颜色在某个画面风格下的实际值（CSS）。标题色取标题渐变的上端；accent 是主题色。
+ * 渲染端（LookStyle.color）和界面（颜色面板、文字编辑框）都用它，保证看到的颜色一致。
+ */
+export function resolveColor(value: ColorValue, look: LookDef, accent: string): string {
+  switch (value) {
+    case 'accent': return accent;
+    case 'heading': return look.text.heading[0];
+    case 'body': return look.text.body;
+    case 'muted': return look.text.muted;
+    case 'surface': return look.surface.fill;
+    case 'background': return look.background.top;
+    default: return value;
+  }
+}

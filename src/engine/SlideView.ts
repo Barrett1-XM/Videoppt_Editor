@@ -16,6 +16,7 @@ import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect } from '
 import { objectIdOf, objectRef } from '../core/objects/items';
 import { cameraPose } from './camera/presets';
 import { LookStyle } from './look';
+import { slideTheme } from '../core/looks/catalog';
 import { ensureFonts } from './fonts';
 
 /** 元素超出画面多少（占画面的比例）才算"出画"，切掉一点点边缘不提示 */
@@ -37,6 +38,8 @@ export class SlideView {
   private slots?: ElementSlots;
   /** 自由元素层（叠在效果之上）；换页时整层换新，同一页内的编辑在原层上增量更新 */
   private objects?: ObjectLayer;
+  /** 正在画面上直接编辑文字的自由元素（换页、重建场景后照样不画它） */
+  private suppressed: string | null = null;
   /** 当前内容用的画面风格，自由元素按它画 */
   private style?: LookStyle;
   private styleKey = '';
@@ -81,7 +84,7 @@ export class SlideView {
     const props = { ...meta.defaults, ...slide.props };
     const variant = resolveVariant(meta, slide.variant);
     const images = await loadImages(meta, props);
-    const style = new LookStyle(slide.look ? { ...theme, look: slide.look } : theme);
+    const style = new LookStyle(slideTheme(theme, slide));
     await ensureFonts([{ def: style.headingFont, weight: style.headingWeight }, { def: style.bodyFont, weight: style.bodyWeight }], allText(props));
     if (document.fonts?.ready) await document.fonts.ready;
     if (token !== this.loading) return; // 期间又有新的加载请求，放弃这次
@@ -92,6 +95,7 @@ export class SlideView {
     if (token !== this.loading) { objects.clear(); return; }
     this.clear();
     this.objects = objects;
+    objects.suppress(this.suppressed);
     this.style = style;
     this.styleKey = styleKey;
     this.scene.add(objects.root);
@@ -233,6 +237,7 @@ export class SlideView {
 
   /** 暂时不画某个自由元素（画面上直接编辑文字时，编辑框盖在它的位置上） */
   suppressObject(id: string | null) {
+    this.suppressed = id;
     this.objects?.suppress(id);
   }
 

@@ -16,7 +16,7 @@
 │ core/       核心层（纯 TypeScript）：文档模型、命令、撤销、     │
 │             状态仓库、文件读写、大纲导入、布局与吸附、          │
 │             入场动画 / 镜头 / 转场 / 音乐 / 画面风格 / 字体 /   │
-│             模板的目录和数据、                                 │
+│             模板的目录和数据、自由元素和图标库、                 │
 │             画面计划（timeline）                               │
 └────────────────────────────────────────────────────────────┘
 ```
@@ -54,13 +54,14 @@
 2. **文档是不可变的。** 命令返回新对象；没变化就返回原对象（这时不会进历史）。
 3. **连续输入合并成一步撤销。** 命令带 `mergeKey`，1 秒内相同键的修改合并；输入框失焦时调用 `sealHistory()` 结束合并。
 4. **选择状态**（选中哪一页）放在 store 里，但不算文档内容；撤销时会一并恢复。
-   选中的元素（`selectedElement`）也在 store 里，但不进历史；切页、元素不存在时自动清空。
+   选中的东西（`selection`，一组引用，见第五节"自由元素"）也在 store 里，但不进历史；
+   切页时清空，不存在了的自动去掉，选中组合里的一个等于选中整组。命令可以用 `selectItems` 指定执行后选中什么（插入、粘贴后选中新元素）。
 
 ## 三、文档模型（`core/model`）
 
 ```ts
 Presentation  { schemaVersion, id, title, theme: { accent, pace?, look?, font? }, slides: Slide[], templateId?, music? }
-Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition? }
+Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition?, objects? }
 SlideProps    Record<string, string | number | PropItem[]>      // 列表字段的值是 PropItem[]
 PropItem      Record<string, string | number>                   // 列表里的一条
 ElementLayout { dx?, dy?, scale?, hidden? }                    // elements 的值，键是元素名
@@ -68,6 +69,7 @@ EnterMotion   { preset, easing?, delay?, duration? }           // motions 的值
 CameraSpec    { preset, intensity?, duration?, keys? }         // keys：高级模式的镜头关键帧
 TransitionSpec{ preset, duration? }                            // 进入这一页时的转场
 MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
+SlideObject   文字 | 形状 | 线条 | 图片 | 图标（v6 起，见"自由元素"一节）
 ```
 
 - `variant`：版式（v5 起），效果元数据 `variants` 里的 id。**默认版式（第一个）不写进文件**，不认识的 id 校验时去掉。
@@ -82,7 +84,7 @@ MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
   推荐曲线）在 `core/motion/catalog.ts`，实现在 `engine/motion/presets.ts`，单元测试保证两边一一对应。
 - `theme.pace`：整体节奏，所有动画的速度倍数（0.6～1.6，缺省 1）。只影响动画快慢，不影响页面时长和淡入淡出。
   入场动画的 delay/duration 和镜头关键帧的时间都是"动画时间"，界面上显示时除以节奏换成真实时间。
-- `theme.look`：画面风格（v4 起），见下面"画面风格"一节。缺省 = 暗夜辉光（v1.1 之前的样子）。
+- `theme.look`：画面风格（v4 起），见第六节"画面风格"。缺省 = 暗夜辉光（v1.1 之前的样子）。
 - `theme.font`：用户换的标题字体，目录在 `core/fonts/catalog.ts`。缺省 = 跟随画面风格。
 - `camera`：用户换的镜头。12 种预设的目录在 `core/camera/catalog.ts`，实现在 `engine/camera/presets.ts`
   （纯数学：时间 → 机位）。除"呼吸漂移"外所有预设最后都停在标准机位，所以编辑时的定格画面和布局一致。
@@ -91,7 +93,8 @@ MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
   里的着色器分支。没有 = 黑场（和 v1 完全一样，两页不重叠）；其他转场在这一页开头和上一页交叠。
 - `music`：背景音乐。内置配乐由 `services/audio` 实时合成（无版权问题）；用户上传的存在本机素材库
   （IndexedDB，`services/storage/assetStore.ts`），文档里只记 `asset:<id>`，保存工程文件时打包进文件的 `assets` 字段。
-- `templateId`：使用的模板。模板只提供**默认风格**，见第五节"模板"。
+- `objects`：用户自己插入的自由元素（v6 起），数组顺序就是叠放顺序（后面的在上面）。没有 = 空。
+- `templateId`：使用的模板。模板只提供**默认风格**，见第七节"模板"。
 
 - `schemaVersion`：结构版本。**改结构必须** +1，并在 `migrate.ts` 里加一步 `n → n+1`。旧步骤永远不改。
 - 所有外部来的数据（工程文件、本地草稿、以后的云端）一律走 `parseProject / loadProject`：
@@ -162,7 +165,38 @@ root.add(titleEl);
 新增效果：建文件夹 → 写 meta 和 render → 加进 `effects/index.ts` 的 `BUILTIN_EFFECTS` 和 `effects/metas.ts`。
 编辑器的效果列表、属性面板、添加页对话框、导出都会自动支持。常用积木在 `engine/kit/`。
 
-## 五、画面风格与字体（`core/looks`、`core/fonts`）
+## 五、自由元素（`core/objects`、`core/icons`）
+
+v1.4 起，每一页在效果画面上面多了一层**自由元素**：用户自己插入的文字、形状（20 种）、线条和箭头、图片、图标（215 个）。
+效果画的是"智能页面"（标题、卡片会自动排版、自带动画），自由元素是"想放哪就放哪"，两者叠在一起。
+
+```ts
+ObjectBase  { id, x, y, w, rotation?, opacity?, locked?, hidden?, name?, group?, motion? }
+TextObject  { kind: 'text', text, style: TextStyle }                 // 没有 h：高度由文字决定
+ShapeObject { kind: 'shape', shape, h, fill?, stroke?, radius?, shadow?, text?, textStyle? }
+LineObject  { kind: 'line', stroke, start?, end? }                    // w 是长度，端点：无 / 箭头 / 圆点
+ImageObject { kind: 'image', src, h, fit?, radius?, stroke?, shadow? }
+IconObject  { kind: 'icon', icon, h, color?, weight? }
+```
+
+- **坐标**：舞台单位（画面宽 11.2、高 6.3，原点在中心，y 向上），`(x, y)` 是框的中心，`rotation` 是度、顺时针为正。
+  界面上显示的像素按 1080p 成片换算（`core/layout/stage.ts` 的 `unitsToPx`）。
+- **颜色**：`#rrggbb` 或风格颜色名（`accent`、`heading`、`body`、`muted`、`surface`、`background`）。
+  风格颜色跟着画面风格和主题色变，`resolveColor` 是唯一的解释，渲染端和界面都用它。
+- **数据规则只在一处**：`core/objects/normalize.ts`。文件、草稿、粘贴、命令的结果都经过 `normalizeObject`：
+  非法的丢掉、数值夹紧、缺省值不存、不属于这种元素的字段去掉。所以命令可以放心地把同一个修改发给不同种类的元素。
+- **引用（ref）**：画布、属性面板、快捷键、时间轴指代"页面里的一个东西"时用引用：效果元素就是元素名（`title`、`card1`），
+  自由元素是 `obj:<id>`（`core/objects/items.ts`）。`slideItems`、`itemPosition`、`setItemPositions`、`setItemMotion`
+  对两类一视同仁，所以拖动、方向键微调、对齐分布、入场动画不用区分两类。
+- **几何**（`geometry.ts`、`arrange.ts`，纯函数、有单元测试）：拖手柄改大小（对边固定）、旋转（靠近 45° 吸附）、
+  线条端点、整体缩放（字号、线宽、圆角、投影一起缩放）、对齐和等距分布。界面只负责把鼠标位置换算成舞台坐标。
+- **命令**（`core/commands/objects.ts`）：插入、修改（`updateObjects`，拖动和连续输入带 `mergeKey`）、整体替换、删除、
+  再制、叠放顺序、组合和取消组合。组合用 `group` 字段标记，成员在数组里保持相邻；只剩一个成员的组合自动解散。
+- **图标库**（`core/icons/`）：Lucide 图标（ISC 许可）转成的路径数据。增删图标改 `scripts/icons/icons.json`，
+  再运行 `npm run icons` 重新生成 `data.generated.ts`（不要手改）。
+- **空白页**是一种效果（`effects/blank/`，分类 `free`）：只有风格背景，全部内容用自由元素摆。
+
+## 六、画面风格与字体（`core/looks`、`core/fonts`）
 
 模板长得像不像，主要由画面风格决定。一个风格（`LookDef`，纯数据）包括：深色/浅色、背景渐变和柔光、背景装饰
 （粒子、光斑、透视网格、细线圆环、点阵、流线、无）、标题/正文/次要文字的颜色、卡片质感（玻璃、实色、描边，
@@ -177,7 +211,7 @@ root.add(titleEl);
 - 书法字体只有一个字重；数字、日期这类"展示文字"在标题是书法字体时改用正文字体（`LookStyle` 的 `display`）。
 - 新增风格：在 `LOOKS` 里加一项；新增字体：在 `FONTS` 里加一项。编辑器的"风格"面板自动列出。
 
-## 六、模板（`templates/`）
+## 七、模板（`templates/`）
 
 模板是**纯数据**（`core/templates/types.ts` 的 `TemplateDef`）：主题（颜色、节奏、画面风格、字体）、配乐、每种页面的默认镜头/转场/入场动画、
 示例内容（每页可带版式和本页风格，用 `templates/helpers.ts` 的 `page()` 写）。内置 42 套在 `src/templates/`：
@@ -191,7 +225,7 @@ root.add(titleEl);
 - 新增模板：在对应分类文件里加一项。单元测试会检查数据是否合法（效果、字段、预设都存在，数值已经是规范化后的样子）。
 - 以后的模板商店、"另存为模板"：同样走 `TemplateCatalog.register`。
 
-## 七、渲染引擎（`engine/`）
+## 八、渲染引擎（`engine/`）
 
 **画面计划。** 某一时刻屏幕上画什么（哪一页、页内第几秒、亮度、是否正在和上一页转场）由
 `core/timeline/plan.ts` 的纯函数算出（`planSlideFrame`、`planDeckFrame`、放映翻页用的 `planManualTransition`）。
@@ -200,7 +234,7 @@ root.add(titleEl);
 | 文件 | 职责 |
 |---|---|
 | `Engine.ts` | 一个 canvas 一个实例；内有两个 `SlideView`（当前页、转场时的上一页）。`prepare` 准备计划里的页面，`renderPlan` 画一帧 |
-| `SlideView.ts` | 一页的场景：效果实例、元素槽位、镜头、后期管线。`pose(t)` 依次叠加效果动画 → 用户镜头 → 用户入场动画，画完还原；元素查询、出画检查、取机位 |
+| `SlideView.ts` | 一页的场景：效果实例、元素槽位、自由元素层、镜头、后期管线。`pose(t)` 依次叠加效果动画 → 用户镜头 → 用户入场动画，画完还原；按引用查询选择框（`itemCorners`）、点选（`pickItem`）、拖动换算，出画检查、取机位 |
 | `transitions/compositor.ts` | 转场合成：两页各画到离屏贴图，再用着色器按转场方式混合 |
 | `camera/presets.ts` | 镜头预设和关键帧的实现（时间 → 机位） |
 | `look.ts` | 画面风格在渲染端的样子（`LookStyle`，效果通过 `ctx.style` 使用）：颜色、字体、光晕、背景装饰、卡片、对齐 |
@@ -208,12 +242,14 @@ root.add(titleEl);
 | `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出；可画到屏幕或离屏贴图 |
 | `timeline.ts` | 帧数、定格时刻等时间纯函数（淡入淡出在 core/timeline） |
 | `elements.ts` | 元素槽位：应用用户布局和入场动画；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
+| `objects/` | 自由元素层（`ObjectLayer`）：每个元素一个槽位，位置、旋转、显示隐藏、入场动画设在槽位上，只有内容变了才重画（`build.ts` 按种类画进贴图，`text.ts` 排文字，`paint.ts` 描边投影）。总是画在效果内容上面（关掉深度测试，叠放只看 `renderOrder`）。换页时新层在场景外画好再换上 |
+| `stageGeometry.ts` | 舞台和画面之间的换算（投影、画面点打到平面上、拖动位移），效果元素和自由元素共用 |
 | `motion/` | 入场动画：15 种预设、6 种曲线和自定义贝塞尔曲线的实现，以及叠加/还原 |
 | `assets.ts` | 图片加载与缓存 |
 | `registry.ts` | 效果类型 → 渲染器 |
 | `kit/` | 写效果用的积木：缓动、随机数、逐字文字和中文折行、构图（安全区、排行、分列）、数字格式、粒子、光晕、背景装饰、画布工具 |
 
-## 八、服务（`services/`）
+## 九、服务（`services/`）
 
 | 目录 | 职责 | 扩展方式 |
 |---|---|---|
@@ -222,23 +258,35 @@ root.add(titleEl);
 | `storage/` | 草稿自动保存与恢复；本机素材库（上传的音乐）及其打包/还原 | 云端/桌面存储实现一个 `StorageAdapter` / 同接口的素材库 |
 | `platform/` | 文件保存、图片读取 | 桌面端替换成原生文件对话框 |
 
-## 九、界面（`app/`）
+## 十、界面（`app/`）
 
 ```
 app/
   main.tsx  bootstrap.ts   启动：登记效果和模板 → 恢复草稿 → 建 store → 自动保存
   App.tsx                  外壳：布局 + 对话框开关
-  state/                   EditorStore 接入 React；previewBus（请求重播）；stageStatus（画布 ↔ 属性面板：出画检查、当前时间、取机位）
-  layout/                  工具栏、页面列表、属性面板（元素、入场动画、镜头、关键帧、转场）、状态栏、文件菜单
-  stage/                   中间画布 + 元素编辑层（点选、拖动、吸附、缩放）+ 高级模式时间轴
+  state/                   EditorStore 接入 React；previewBus（请求重播）；stageStatus（画布 ↔ 属性面板：出画检查、当前时间、取机位、量位置）；
+                           textEditing（正在画面上打字的元素）；clipboard（复制的元素）；recentColors；useSlideLook（这一页的风格颜色和字体）
+  actions/                 界面操作，规则只写一处：objects.ts（插入、删除、复制粘贴、对齐分布、组合、锁定、层级）、textFormat.ts（加粗、对齐、字号档位）
+  layout/                  工具栏、页面列表、属性面板（效果元素、图层、入场动画、镜头、关键帧、转场）、状态栏、文件菜单
+    objects/               格式面板（选中自由元素时）：文字、外观、位置和大小、排列
+  insert/                  "插入"菜单、图标库、形状和图标的小预览
+  stage/                   中间画布 + 编辑层 + 高级模式时间轴：
+                             SelectionOverlay（选择框、手柄、框选、右键菜单）、gestures.ts（移动吸附、改大小、旋转、端点、整体缩放、框选的规则）、
+                             frame.ts（选择框的像素几何）、TextEditor（画面上直接打字）、stageMenu.ts（右键菜单内容）
   dialogs/                 模板库、添加页、大纲生成、背景音乐、导出
   fields/                  按字段类型渲染输入控件
   presenter/               全屏放映
-  shortcuts/               快捷键表（集中定义，方便以后做设置和帮助面板）
-  ui/                      通用小组件：Icon（线条图标）、Popover（下拉面板）、PanelSection（属性面板分组）、Modal、NumberInput、BezierEditor
+  shortcuts/               快捷键表（集中定义，方便以后做设置和帮助面板）；useClipboard（复制剪切粘贴走浏览器剪贴板事件）
+  ui/                      通用小组件：Icon（线条图标）、Popover（下拉面板）、ContextMenu、ColorPicker、SliderField、PanelSection（属性面板分组）、
+                           Modal、NumberInput、BezierEditor；useDismiss（点外面关闭）、useElementSize
   styles/                  样式（见下）
-  thumbnails/  actions/
+  thumbnails/
 ```
+
+**画布编辑层的分工。** `SelectionOverlay` 只做两件事：把鼠标事件交给一个手势（`gestures.ts`），把选择画出来。
+手势在按下时记住起始状态，每次移动都从起始状态重新算（不累加误差），一次拖动用同一个 `mergeKey`，松手 `sealHistory`，只算一步撤销。
+屏幕坐标和舞台坐标的换算全部交给 `SlideView`（镜头有透视、倾斜时元素也紧跟鼠标）。属性面板、工具栏需要量画面时
+（对齐分布、插入到画面中心、文本框的实际高度）通过 `stageStatus.api()` 问画布。
 
 ### 界面样式（`app/styles/`）
 
@@ -250,7 +298,7 @@ base.css        重置、排版、通用工具类（.hint .muted .row …）
 controls.css    按钮、图标按钮、输入框、滑块、选项块、分类标签、色块、提示条
 overlays.css    对话框、下拉面板、菜单
 layout.css      应用骨架（三栏网格）和响应式断点
-components/     每个区域一个文件：topbar、slides、stage、inspector、timeline、element-overlay、statusbar、dialogs、presenter
+components/     每个区域一个文件：topbar、slides、stage、selection-overlay、insert、inspector、timeline、statusbar、dialogs、presenter
 ```
 
 规则：
@@ -262,15 +310,19 @@ components/     每个区域一个文件：topbar、slides、stage、inspector�
 3. 画布、缩略图、放映的外框底色是黑的（`--color-screen`）；画面本身的背景由画面风格决定。
 4. 图标统一用 `ui/Icon.tsx`，不要再用 ↶ ▶ ✕ 这类字符当图标；新图标在 `ICONS` 里加一项。
 
-快捷键：Ctrl/⌘+Z 撤销，Ctrl/⌘+Shift+Z 或 Ctrl+Y 重做，Ctrl/⌘+D 复制页，Delete 删除页，
-↑/↓ 切换页，Alt+↑/↓ 移动页，Ctrl/⌘+S 保存工程文件，F5 或 Ctrl/⌘+Enter 放映。
-选中元素时：方向键微调（Shift 大步），Delete 隐藏元素，Esc 取消选择。
+快捷键（按 PowerPoint / WPS 的习惯）：Ctrl/⌘+Z 撤销，Ctrl/⌘+Shift+Z 或 Ctrl+Y 重做，Ctrl/⌘+D 复制页，Delete 删除页，
+↑/↓ 切换页，Alt+↑/↓ 移动页，Ctrl/⌘+S 保存工程文件，F5 或 Ctrl/⌘+Enter 放映，Ctrl/⌘+A 全选。
+选中东西时：方向键微调（Shift 大步），Delete 删除（效果元素是隐藏），Esc 取消选择，Enter / F2 编辑文字，
+Ctrl+C / X / V 复制剪切粘贴（走系统剪贴板，能跨标签页，也能粘贴截图和文字），Ctrl+D 创建副本，
+Ctrl+G / Ctrl+Shift+G 组合和取消组合，Ctrl+] / Ctrl+[ 上移下移一层（加 Shift 到顶层、底层），
+Ctrl+B / I / U 加粗斜体下划线，Ctrl+L / E / R 对齐，Ctrl+Shift+> / < 字号放大缩小一档。
 同一个键可以有多条快捷键，靠 `when` 条件区分（见 `shortcuts/keymap.ts`）。
 
-## 十、质量关卡
+## 十一、质量关卡
 
 `npm run check` = 类型检查 + 分层检查 + 单元测试（`tests/`，Vitest）。`npm run build` 会先跑它，不通过不出包。
-单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、版式和列表内容、中文折行、大纲导入、时间函数、元素布局与吸附、入场动画、
+单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、版式和列表内容、中文折行、大纲导入、时间函数、元素布局与吸附、
+自由元素（数据规则、命令、组合、几何、对齐分布、选择）、入场动画、
 镜头和关键帧、转场与画面计划、背景音乐与素材打包、模板数据与换模板、画面风格和字体目录、图表数据；
 以及引擎的元素槽位和入场动画叠加（Three.js 的数学部分在 Node 里也能跑）。
 "目录 ↔ 实现"成对的地方（入场动画、镜头、转场、配乐）都有测试保证两边一一对应。
@@ -278,11 +330,13 @@ components/     每个区域一个文件：topbar、slides、stage、inspector�
 渲染改动的验收方法：在无头 Chromium 里按固定时间点渲染所有效果，和改动前的截图逐字节比较。
 默认设置（黑场、效果自带镜头和入场）下，v1.1 和 v1.0 的画面逐像素一致。
 
-## 十一、这套架构为后续功能留好的位置
+## 十二、这套架构为后续功能留好的位置
 
 | 以后要做的 | 落在哪里 |
 |---|---|
 | AI 导演（自动挑效果、写文案） | 产出 `Presentation`，用 `replaceDocument` 命令放进编辑器；可在服务端跑 core 层 |
+| 智能页面拆成自由元素（v1.5） | 效果元素已经有统一的引用和屏幕位置；拆开 = 按当前画面生成对应的 `SlideObject`，再隐藏原元素 |
+| 平滑切换（v1.6，类似 PowerPoint 的"平滑"） | 自由元素有稳定的 id 和名字，前后两页同名元素之间插值位置、大小、颜色即可 |
 | 用户自定义风格 | 自定义风格就是一份用户存下来的 `LookDef`；每页单独换风格（`Slide.look`）v1.3 已经有了 |
 | AI 自动挑版式 | 版式是纯数据（`variants` + 示意图 + 字段的版式归属），AI 只要输出 `variant` id |
 | 另存为模板 / 模板商店 | 从当前文档抽出 `TemplateDef`，`TemplateCatalog.register` |

@@ -4,13 +4,14 @@ import { Sketch } from '../layout/VariantPicker';
 import { Modal } from '../ui/Modal';
 
 const GROUPS: { id: EffectCategory; label: string }[] = [
+  { id: 'free', label: '自由排版' },
   { id: 'opening', label: '开场和分隔' },
   { id: 'content', label: '内容' },
   { id: 'data', label: '数据' },
   { id: 'closing', label: '结尾' },
 ];
 
-/** 添加一页：按用途分组，每种页面配一张默认版式的示意图 */
+/** 添加一页：按用途分组，每种页面配一张默认版式的示意图（空白页放在最前，自己插入文字、形状、图片） */
 export function AddSlideDialog({ onPick, onClose }: { onPick: (effect: string) => void; onClose: () => void }) {
   const all = EffectCatalog.list();
   return (

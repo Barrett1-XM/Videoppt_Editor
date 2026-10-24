@@ -1,7 +1,7 @@
 import type { CameraSpec, Slide } from '../../core/model/types';
 import { setSlideCamera } from '../../core/commands';
 import { CAMERA_MOVE_MIN, CAMERA_PRESETS, INTENSITY_MAX, findCameraPreset, resolveCamera } from '../../core/camera';
-import { slideElements } from '../../core/effects/catalog';
+import { slideItems } from '../../core/objects';
 import { useEditorStore } from '../state/EditorContext';
 import { previewBus } from '../state/previewBus';
 import { useOutOfFrame } from '../state/stageStatus';
@@ -23,7 +23,7 @@ export function CameraSection({ slide, styled }: { slide: Slide; styled: Slide }
   const spec = styled.camera;
   const cam = spec ? resolveCamera(spec) : undefined;
   const fromTemplate = !slide.camera && !!spec;
-  const labels = Object.fromEntries(slideElements(slide).map((e) => [e.key, e.label]));
+  const labels = Object.fromEntries(slideItems(slide).map((i) => [i.ref, i.label]));
 
   const set = (next: CameraSpec | undefined, replay = true) => {
     store.dispatch(setSlideCamera(slide.id, next));

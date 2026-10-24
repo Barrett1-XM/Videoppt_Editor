@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Engine, holdTime } from '../../engine';
 import type { Presentation } from '../../core/model/types';
 import { planSlideFrame } from '../../core/timeline';
-import { ElementOverlay, type StageControls } from './ElementOverlay';
+import { SelectionOverlay } from './SelectionOverlay';
+import type { StageControls } from './controls';
 import { previewBus } from '../state/previewBus';
 import { stageStatus } from '../state/stageStatus';
 import { styledSlide } from '../../core/templates';
 import { resolvePace } from '../../core/motion';
 import { AdvancedTimeline } from './AdvancedTimeline';
 import { Icon } from '../ui/Icon';
+import { useEditorStore } from '../state/EditorContext';
+import { insertImageFile } from '../actions/objects';
 
 /** 时间轴展开状态记在本机（只是个人习惯，不属于文档） */
 const TIMELINE_KEY = 'vppt.timeline';
@@ -17,10 +20,11 @@ const writeTimelineOpen = (open: boolean) => { try { localStorage.setItem(TIMELI
 
 /**
  * 编辑区中间的画布：循环播放当前这一页（含从上一页进来的转场），可拖动时间轴；
- * 上面叠一层 ElementOverlay，可以直接点选、拖动、缩放页面里的元素。
+ * 上面叠一层 SelectionOverlay，可以直接点选、拖动、缩放、旋转页面里的东西，双击直接打字；图片可以直接拖进来。
  * 画面一律按 core/timeline 的画面计划来画，和导出视频完全一致。
  */
 export function Stage({ doc, index }: { doc: Presentation; index: number }) {
+  const store = useEditorStore();
   const slide = doc.slides[index];
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -93,16 +97,6 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
 
   const seek = (t: number) => { state.current.t = t; setTime(t); };
 
-  // 给属性面板用的操作：当前时间、跳转、取机位（添加镜头关键帧）
-  useEffect(() => {
-    stageStatus.setApi({
-      time: () => state.current.t,
-      seek: (t) => { state.current.playing = false; setPlaying(false); state.current.t = t; setTime(t); },
-      cameraAt: (t) => { const e = engineRef.current; return e?.view.ready ? e.view.cameraAt(t) : null; },
-    });
-    return () => stageStatus.setApi(null);
-  }, []);
-
   // 进入编辑：停在定格帧，并立刻画出来，保证接下来的点选用的就是这一帧的画面
   const freezeForEditing = useCallback(() => {
     const s = state.current;
@@ -116,6 +110,38 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     if (engine?.ready) engine.renderPlan(planSlideFrame(doc, index, s.t));
   }, []);
 
+  // 给属性面板、工具栏用的操作：当前时间、跳转、取机位、量位置（对齐、插入到画面中心）
+  useEffect(() => {
+    const view = () => { const e = engineRef.current; return e?.view.ready ? e.view : undefined; };
+    stageStatus.setApi({
+      time: () => state.current.t,
+      seek: (t) => { state.current.playing = false; setPlaying(false); state.current.t = t; setTime(t); },
+      cameraAt: (t) => view()?.cameraAt(t) ?? null,
+      freeze: freezeForEditing,
+      itemRect: (ref) => view()?.itemRect(ref) ?? null,
+      itemDragDelta: (ref, from, to) => view()?.itemDragDelta(ref, from, to) ?? [0, 0],
+      stagePoint: (p) => view()?.stagePoint(p) ?? null,
+      objectSize: (id) => view()?.objectSize(id) ?? null,
+    });
+    return () => stageStatus.setApi(null);
+  }, [freezeForEditing]);
+
+  // 从电脑里把图片拖到画布上：放在松手的位置
+  const onDragOver = (e: DragEvent) => {
+    if ([...e.dataTransfer.items].some((i) => i.kind === 'file' && i.type.startsWith('image/'))) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    }
+  };
+  const onDrop = (e: DragEvent) => {
+    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
+    e.preventDefault();
+    const b = wrapRef.current!.getBoundingClientRect();
+    const at: [number, number] = [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height];
+    files.forEach((f) => void insertImageFile(store, f, at));
+  };
+
   const onFrame = useCallback((fn: () => void) => {
     frameListeners.current.add(fn);
     return () => { frameListeners.current.delete(fn); };
@@ -128,9 +154,9 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
 
   return (
     <div className="preview">
-      <div className="stage" ref={wrapRef}>
+      <div className="stage" ref={wrapRef} onDragOver={onDragOver} onDrop={onDrop}>
         <canvas ref={canvasRef} />
-        <ElementOverlay slide={slide} controls={controls} paused={!playing} />
+        <SelectionOverlay slide={slide} controls={controls} paused={!playing} />
       </div>
       <div className="transport">
         <button className="play-btn" onClick={() => setPlaying(!playing)} aria-label={playing ? '暂停' : '播放'} title={playing ? '暂停' : '播放'}>
@@ -153,7 +179,9 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
           onSeek={(t) => { setPlaying(false); seek(t); }} />
       )}
       <p className="hint center-tip">
-        {playing ? '点击画面里的文字或图片，就能直接拖动、缩放。' : '拖动元素移动，拖四角缩放；按住 Alt 不吸附，方向键微调，Esc 取消选择。'}
+        {playing
+          ? '点击画面里的东西就能直接编辑；从"插入"菜单添加文字、形状、图片。'
+          : '拖动移动、拖手柄缩放旋转，双击直接打字；Shift 加选或框选，按住 Alt 不吸附，方向键微调。'}
       </p>
     </div>
   );

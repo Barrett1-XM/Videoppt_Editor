@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { fontStack, nearestWeight } from '../../core/fonts/catalog';
-import type { ResolvedTextStyle } from '../../core/objects/text';
+import { fontStack } from '../../core/fonts/catalog';
+import { resolveFont, type ResolvedTextStyle } from '../../core/objects/text';
 import type { LookStyle } from '../look';
 import { TextLine, measureLine, wrapBy, type TextOptions } from '../kit/text';
 import { ensureFonts } from '../fonts';
@@ -20,10 +20,10 @@ export interface TextBlockResult {
 
 /** 把样式翻译成 TextLine 的参数 */
 export function lineOptions(s: ResolvedTextStyle, style: LookStyle): TextOptions {
-  const f = style.fontChoice(s.font);
+  const f = resolveFont(s, style.def);
   return {
     size: s.size,
-    weight: nearestWeight(f.def, s.weight ?? f.weight),
+    weight: f.weight,
     family: fontStack(f.def),
     spacing: s.spacing,
     italic: s.italic,
@@ -35,8 +35,7 @@ export function lineOptions(s: ResolvedTextStyle, style: LookStyle): TextOptions
 
 /** 画字之前确保字体里这些字已经下载好（文字只在建贴图时画一次） */
 export function loadTextFonts(text: string, s: ResolvedTextStyle, style: LookStyle) {
-  const f = style.fontChoice(s.font);
-  return ensureFonts([{ def: f.def, weight: nearestWeight(f.def, s.weight ?? f.weight) }], text);
+  return ensureFonts([resolveFont(s, style.def)], text);
 }
 
 /**

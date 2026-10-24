@@ -42,8 +42,8 @@ export type LinePreset = 'line' | 'arrow' | 'double-arrow' | 'dashed';
 
 export const LINE_PRESETS: readonly { id: LinePreset; label: string }[] = [
   { id: 'line', label: '直线' },
-  { id: 'arrow', label: '箭头' },
-  { id: 'double-arrow', label: '双向箭头' },
+  { id: 'arrow', label: '单箭头' },
+  { id: 'double-arrow', label: '双箭头' },
   { id: 'dashed', label: '虚线' },
 ];
 
