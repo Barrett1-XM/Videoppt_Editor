@@ -9,8 +9,12 @@ export interface EffectContext {
   accent: THREE.Color;
   /** 画面风格：颜色、字体、光晕、背景装饰、对齐都从这里取，不要在效果里写死 */
   style: LookStyle;
-  /** 已加载好的图片（键是 props 里 image 类型字段的名字） */
+  /**
+   * 已加载好的图片。键是 image 类型字段的名字；列表里的图片用 imageKey(列表名, 序号, 字段名)
+   */
   images: Record<string, HTMLImageElement | undefined>;
+  /** 这一页的版式（效果元数据 variants 里的 id，已经解析过，不会是未知值） */
+  variant: string;
   /**
    * 创建一个用户可以调整（拖动、缩放、隐藏）的元素，key 必须在效果元数据的 elements 里声明过，
    * 而且每个声明过的元素都必须创建。返回的 Group 已经放在 anchor 处：

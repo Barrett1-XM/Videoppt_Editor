@@ -11,20 +11,23 @@ export const OUTLINE_EXAMPLE = `NOVA X1 发布会
 副标题：2026 秋季发布会
 产品：全新 NOVA X1 | 一体成型航空铝机身
 续航 48 小时 | 一次充电用两天
+章节：01 | 为什么是 X1 | 这一代，我们只做了三件事
 亮点：三大突破
 - 一英寸大底：进光量提升 2.3 倍
 - 自研芯片：每秒 40 万亿次运算
 - 双日续航：两天一充
 对比：影像性能 上一代 40 vs NOVA X1 100 分
+金句：好的产品，是让人忘记它的存在。 | 林一舟
 结尾：NOVA | 未来，此刻开始`;
 
-const stripTag = (s: string) => s.replace(/^(产品|亮点|要点|对比|结尾|数字|标题)\s*[:：]\s*/, '').trim();
+const stripTag = (s: string) => s.replace(/^(产品|亮点|要点|对比|结尾|数字|标题|章节|金句)\s*[:：]\s*/, '').trim();
 const splitBar = (s: string) => s.split(/\s*[|｜]\s*/);
 
 /**
  * 从一段纯文字大纲生成整套演示（规则匹配，不依赖 AI）：
- * 第一行 → 黑场大字；含 vs 的行 → 对比；以 - 开头的行 → 要点三连；
- * 含数字的行 → 数字滚动；"结尾：" → Logo 收尾；其他 → 产品亮相。
+ * 第一行 → 标题页；"章节：编号 | 名称 | 说明" → 章节页；"金句：一句话 | 出处" → 金句；
+ * 含 vs 的行 → 对比；以 - 开头的行 → 要点（最多 5 条）；含数字的行 → 数字滚动；
+ * "结尾：" → Logo 收尾；其他 → 产品亮相。
  */
 export function presentationFromOutline(text: string, accent: string): Presentation {
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -45,19 +48,31 @@ export function presentationFromOutline(text: string, accent: string): Presentat
     if (isBullet(lines[i + 1]) || isBullet(line)) {
       let title = '';
       if (!isBullet(line)) { title = stripTag(line); i++; }
-      const items: string[] = [];
-      while (i < lines.length && isBullet(lines[i]) && items.length < 3) items.push(lines[i++].replace(/^[-•·*]\s*/, ''));
-      const props: Record<string, string> = { title, h1: '', d1: '', h2: '', d2: '', h3: '', d3: '' };
-      items.forEach((it, k) => {
+      const lines5: string[] = [];
+      while (i < lines.length && isBullet(lines[i]) && lines5.length < 5) lines5.push(lines[i++].replace(/^[-•·*]\s*/, ''));
+      // 多出的条目跳过（要点最多 5 条）
+      while (i < lines.length && isBullet(lines[i])) i++;
+      const items = lines5.map((it) => {
         const [h, ...d] = it.split(/[:：]/);
-        props['h' + (k + 1)] = h.trim();
-        props['d' + (k + 1)] = d.join('：').trim();
+        return { head: h.trim(), desc: d.join('：').trim() };
       });
-      scenes.push(createSlide('bullets', props));
+      scenes.push(createSlide('bullets', { title, items }));
       continue;
     }
     i++;
     const body = stripTag(line);
+    if (/^章节\s*[:：]/.test(line)) {
+      const parts = splitBar(body);
+      // "章节：01 | 名称 | 说明"，编号可以省略："章节：名称 | 说明"
+      const [number, title, subtitle = ''] = parts.length >= 3 || /^[\dIVX一二三四五六七八九十]+$/.test(parts[0]) ? parts : ['', ...parts];
+      scenes.push(createSlide('section', { number: number || String(scenes.filter((s) => s.effect === 'section').length + 1).padStart(2, '0'), title: title ?? '', subtitle }));
+      continue;
+    }
+    if (/^金句\s*[:：]/.test(line)) {
+      const [quote, author = ''] = splitBar(body);
+      scenes.push(createSlide('quote', { quote, author, role: '' }));
+      continue;
+    }
     const vs = body.match(/^(.*?)\s*([\d.]+)\s*(?:vs|VS|对比|→)\s*(.*?)\s*([\d.]+)\s*(\S*)$/);
     if (vs) {
       const [, left, lv, right, rv, unit] = vs;

@@ -6,21 +6,43 @@ import { normalizeCamera } from '../src/core/camera';
 import { normalizeTransition } from '../src/core/transitions';
 import { normalizeMotions } from '../src/core/motion';
 import { normalizeMusic } from '../src/core/music/catalog';
-import { elementKeys } from '../src/core/effects/types';
+import { allElementKeys, isListField } from '../src/core/effects/types';
 import { switchTemplate, setSlideCamera, setMusic } from '../src/core/commands';
 import { EditorStore } from '../src/core/store/EditorStore';
 import { samplePresentation } from '../src/core/io/samples';
-import { parseSeries, ringShares } from '../src/effects/chart/series';
+import { seriesOf, ringShares } from '../src/effects/chart/series';
 import { createSlide } from '../src/core/model/factory';
 import { LOOKS, findLook } from '../src/core/looks';
 
 describe('内置模板', () => {
   const all = TemplateCatalog.list();
 
-  it('24 套模板，三个场景各 8 套，id 不重复', () => {
-    expect(all).toHaveLength(24);
-    for (const c of TEMPLATE_CATEGORIES) expect(all.filter((t) => t.category === c.id)).toHaveLength(8);
+  it('42 套模板：发布会、路演、汇报各 8 套，活动、品牌、分享各 6 套，id 不重复', () => {
+    expect(all).toHaveLength(42);
+    const expected: Record<string, number> = { launch: 8, pitch: 8, review: 8, event: 6, brand: 6, course: 6 };
+    for (const c of TEMPLATE_CATEGORIES) expect(all.filter((t) => t.category === c.id), c.id).toHaveLength(expected[c.id]);
     expect(new Set(all.map((t) => t.id)).size).toBe(all.length);
+  });
+
+  it('模板的版式、本页风格、列表条数都合法，并且同一套模板里用到了多种版式', () => {
+    for (const t of all) {
+      for (const s of t.slides) {
+        const meta = EffectCatalog.require(s.effect);
+        if (s.variant) expect(meta.variants.map((v) => v.id), `${t.id}/${s.effect}`).toContain(s.variant);
+        if (s.look) expect(findLook(s.look), `${t.id}/${s.effect}`).toBeDefined();
+        for (const f of meta.fields.filter(isListField)) {
+          const items = s.props?.[f.key];
+          if (items === undefined) continue;
+          expect(Array.isArray(items), `${t.id}/${s.effect}.${f.key}`).toBe(true);
+          const list = items as Record<string, unknown>[];
+          expect(list.length, `${t.id}/${s.effect}.${f.key}`).toBeGreaterThanOrEqual(f.min);
+          expect(list.length, `${t.id}/${s.effect}.${f.key}`).toBeLessThanOrEqual(f.max);
+          for (const it of list) for (const k of Object.keys(it)) expect(f.fields.map((x) => x.key), `${t.id}/${s.effect}.${f.key}.${k}`).toContain(k);
+        }
+      }
+      // 不是每页都用默认版式，模板之间才拉得开差距
+      expect(t.slides.some((s) => s.variant), t.id).toBe(true);
+    }
   });
 
   it('同一个场景里每套模板的画面风格都不一样，所有风格都有模板在用', () => {
@@ -43,7 +65,7 @@ describe('内置模板', () => {
         const meta = EffectCatalog.require(effect);
         if (style.camera) expect(normalizeCamera(style.camera), `${t.id}/${effect}`).toEqual(style.camera);
         if (style.transition) expect(normalizeTransition(style.transition), `${t.id}/${effect}`).toEqual(style.transition);
-        if (style.motions) expect(Object.keys(normalizeMotions(style.motions, elementKeys(meta)) ?? {})).toEqual(Object.keys(style.motions));
+        if (style.motions) expect(Object.keys(normalizeMotions(style.motions, allElementKeys(meta)) ?? {})).toEqual(Object.keys(style.motions));
       }
     }
   });
@@ -81,7 +103,7 @@ describe('模板风格与页面设置', () => {
     expect(doc.slides[1].camera).toEqual({ preset: 'truck' });
     expect(doc.slides[0].props.title).toBe('重新定义影像');
     // 未改过的页面跟着新模板走
-    expect(styledSlide(doc, doc.slides[2]).camera?.preset).toBe('truck'); // ENERGETIC.bullets
+    expect(styledSlide(doc, doc.slides[2]).camera?.preset).toBe('truck'); // ENERGETIC.imagetext
 
     store.dispatch(setMusic({ src: 'asset:mysong' }));
     store.dispatch(switchTemplate('launch-minimal'));
@@ -98,12 +120,11 @@ describe('模板风格与页面设置', () => {
 });
 
 describe('图表数据', () => {
-  it('支持中英文逗号、顿号、空格分隔，最多 6 个，非数字按 0', () => {
-    expect(parseSeries('一月，二月、三月', '10, 20.5 abc')).toEqual([
-      { label: '一月', value: 10 }, { label: '二月', value: 20.5 }, { label: '三月', value: 0 },
+  it('列表数据转成数据点：非数字和负数按 0', () => {
+    expect(seriesOf([{ label: '一月', value: 10 }, { label: '二月', value: 20.5 }, { label: '三月', value: 'abc' }, { label: '四月', value: -3 }])).toEqual([
+      { label: '一月', value: 10 }, { label: '二月', value: 20.5 }, { label: '三月', value: 0 }, { label: '四月', value: 0 },
     ]);
-    expect(parseSeries('', '1,2,3,4,5,6,7,8')).toHaveLength(6);
-    expect(parseSeries('a', '')).toEqual([]);
+    expect(seriesOf([])).toEqual([]);
   });
   it('环形图占比之和为 1，全为 0 时平分', () => {
     const r = ringShares([{ label: '', value: 1 }, { label: '', value: 3 }]);

@@ -60,7 +60,9 @@
 
 ```ts
 Presentation  { schemaVersion, id, title, theme: { accent, pace?, look?, font? }, slides: Slide[], templateId?, music? }
-Slide         { id, effect, duration, props, elements?, motions?, camera?, transition? }
+Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition? }
+SlideProps    Record<string, string | number | PropItem[]>      // 列表字段的值是 PropItem[]
+PropItem      Record<string, string | number>                   // 列表里的一条
 ElementLayout { dx?, dy?, scale?, hidden? }                    // elements 的值，键是元素名
 EnterMotion   { preset, easing?, delay?, duration? }           // motions 的值；easing 是预设名或贝塞尔 [x1,y1,x2,y2]
 CameraSpec    { preset, intensity?, duration?, keys? }         // keys：高级模式的镜头关键帧
@@ -68,6 +70,11 @@ TransitionSpec{ preset, duration? }                            // 进入这一�
 MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
 ```
 
+- `variant`：版式（v5 起），效果元数据 `variants` 里的 id。**默认版式（第一个）不写进文件**，不认识的 id 校验时去掉。
+- `look`：这一页单独用的画面风格（v5 起）。没有 = 跟随 `theme.look`。渲染时 `SlideView` 用它覆盖主题里的风格。
+- 列表字段（v5 起）：要点、数据、成员、时间节点、图表数据、价格方案是 `PropItem[]`，条数夹在字段的 `min～max`。
+  规范化（补足条数、截掉多余、去掉未声明的子字段、数字夹紧、默认值不存）全部在 `core/effects/props.ts`。
+  v4 之前的编号字段（`h1/d1/h2…`、`labels/values` 文本）由 `migrate.ts` 的 4 → 5 一步转成列表。
 - `elements`：用户对页面元素的布局调整（v3 起）。存的是**相对效果默认布局的偏移**，不是绝对坐标，
   因为默认位置会随内容变（产品图的宽高比决定标题放多高）。只存改过的元素和字段，
   规范化规则（范围、默认值、小数位）全部在 `core/layout/layout.ts`。
@@ -134,6 +141,24 @@ root.add(titleEl);
 `style.alignX(宽度)` 按风格对齐（居中或靠左），`style.blending` 是叠加发光（深色）还是普通混合（浅色）。
 写死 `#ffffff`、`AdditiveBlending` 的东西在浅色风格上会看不见。
 
+**版式。** `meta.variants` 至少一个，第一个是默认版式。每个版式有名字和一张示意图（`sketch`，按 0～1 比例画的几个方块，
+编辑器的版式选择和添加页对话框都用它）。渲染器从 `ctx.variant`（已经解析过，不会是未知值）决定构图。
+只在某些版式里有的字段和元素，用 `variants: [...]` 标出来，编辑器和引擎会按当前版式筛掉（`fieldsFor`、`elementsOf`）。
+换版式时（`setSlideVariant`）元素的位置微调清空（换了构图，旧偏移没有意义），换过的入场动画保留。
+
+**列表元素。** 元素声明里写 `list: { field, stagger }`，就会按列表条数展开成 `card1`、`card2`……，第 i 条晚 `i × stagger` 秒出场。
+引擎、编辑器、校验都用 `core/effects/types.ts` 里同一套函数（`elementsOf` 实际的元素、`allElementKeys` 所有可能的元素名），
+保证三处一致。增删、移动条目的命令（`core/commands/lists.ts`）会把元素的微调和入场动画跟着条目一起挪。
+换页面类型（`changeSlideEffect`）时，同名的普通字段带过去；列表只有子字段对得上时才带，然后按新效果规范化。
+
+**构图积木。** `engine/kit/compose.ts` 定义舞台尺寸（`STAGE`）、安全区（`SAFE`，x ±4.9、y ±2.75，所有内容不能出这个框）、
+标题高度（`TITLE_Y`）、内容区顶部（`CONTENT_TOP`），以及排一行（`fitRow`）、分列（`gridColumns`）、出血大图尺寸（`bleedSize`）、
+压图渐变（`shadeOverlay`）等工具。新版式尽量用这些，别自己写数字，这样所有页面的边距和标题位置一致。
+中文折行在 `engine/kit/text.ts`：`breakLines` 尽量等宽，优先在标点后断，标点不放行首，英文单词和数字不拆开。
+
+**验收。** 每个版式都要在 7 种以上的画面风格（深色和浅色都要有）、最少和最多条数下截图检查：不重叠、不出安全区、没有孤字、
+浅色风格上看得见。深色风格用叠加发光，辉光阈值 0.72，接近白色的大块颜色会糊成一片，色块上的字按主题色亮度选深色或白色。
+
 新增效果：建文件夹 → 写 meta 和 render → 加进 `effects/index.ts` 的 `BUILTIN_EFFECTS` 和 `effects/metas.ts`。
 编辑器的效果列表、属性面板、添加页对话框、导出都会自动支持。常用积木在 `engine/kit/`。
 
@@ -155,7 +180,8 @@ root.add(titleEl);
 ## 六、模板（`templates/`）
 
 模板是**纯数据**（`core/templates/types.ts` 的 `TemplateDef`）：主题（颜色、节奏、画面风格、字体）、配乐、每种页面的默认镜头/转场/入场动画、
-示例内容。内置的 24 套在 `src/templates/`，每个场景 8 套。模板 = 画面风格（怎么看）+ 动效套件（`styles.ts`：电影感、沉稳、动感、
+示例内容（每页可带版式和本页风格，用 `templates/helpers.ts` 的 `page()` 写）。内置 42 套在 `src/templates/`：
+产品发布会、融资路演、年终汇报各 8 套，活动年会、品牌宣传、分享培训各 6 套。模板 = 画面风格（怎么看）+ 动效套件（`styles.ts`：电影感、沉稳、动感、
 优雅、利落、活泼、科技，怎么动）+ 颜色、音乐和内容。单元测试保证同一场景里每套模板的画面风格都不同。
 
 - **页面自己的设置永远优先。** 渲染、放映、导出前都先过 `styledSlide(doc, slide)`：模板默认值垫在下面，
@@ -185,7 +211,7 @@ root.add(titleEl);
 | `motion/` | 入场动画：15 种预设、6 种曲线和自定义贝塞尔曲线的实现，以及叠加/还原 |
 | `assets.ts` | 图片加载与缓存 |
 | `registry.ts` | 效果类型 → 渲染器 |
-| `kit/` | 写效果用的积木：缓动、随机数、逐字文字、粒子、光晕、背景装饰、画布工具 |
+| `kit/` | 写效果用的积木：缓动、随机数、逐字文字和中文折行、构图（安全区、排行、分列）、数字格式、粒子、光晕、背景装饰、画布工具 |
 
 ## 八、服务（`services/`）
 
@@ -244,7 +270,7 @@ components/     每个区域一个文件：topbar、slides、stage、inspector�
 ## 十、质量关卡
 
 `npm run check` = 类型检查 + 分层检查 + 单元测试（`tests/`，Vitest）。`npm run build` 会先跑它，不通过不出包。
-单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、大纲导入、时间函数、元素布局与吸附、入场动画、
+单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、版式和列表内容、中文折行、大纲导入、时间函数、元素布局与吸附、入场动画、
 镜头和关键帧、转场与画面计划、背景音乐与素材打包、模板数据与换模板、画面风格和字体目录、图表数据；
 以及引擎的元素槽位和入场动画叠加（Three.js 的数学部分在 Node 里也能跑）。
 "目录 ↔ 实现"成对的地方（入场动画、镜头、转场、配乐）都有测试保证两边一一对应。
@@ -257,7 +283,8 @@ components/     每个区域一个文件：topbar、slides、stage、inspector�
 | 以后要做的 | 落在哪里 |
 |---|---|
 | AI 导演（自动挑效果、写文案） | 产出 `Presentation`，用 `replaceDocument` 命令放进编辑器；可在服务端跑 core 层 |
-| 每页单独换风格 / 用户自定义风格 | `Slide` 加可选的 look 覆盖；自定义风格就是一份用户存下来的 `LookDef` |
+| 用户自定义风格 | 自定义风格就是一份用户存下来的 `LookDef`；每页单独换风格（`Slide.look`）v1.3 已经有了 |
+| AI 自动挑版式 | 版式是纯数据（`variants` + 示意图 + 字段的版式归属），AI 只要输出 `variant` id |
 | 另存为模板 / 模板商店 | 从当前文档抽出 `TemplateDef`，`TemplateCatalog.register` |
 | 云端保存、分享链接 | 新的 `StorageAdapter` + 账号；文档格式已经版本化 |
 | 多人协同 | 命令已经是可序列化的操作单元，可以转成 OT/CRDT 操作 |

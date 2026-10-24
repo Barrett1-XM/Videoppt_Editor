@@ -6,7 +6,7 @@ import type { TemplateDef } from './types';
 /** 用模板新建一份演示：模板的主题、节奏、音乐和示例页面 */
 export function presentationFromTemplate(t: TemplateDef): Presentation {
   const slides = t.slides.map((s) => {
-    const slide = createSlide(s.effect, s.props);
+    const slide = createSlide(s.effect, s.props, { variant: s.variant, look: s.look });
     return s.duration ? { ...slide, duration: s.duration } : slide;
   });
   const first = t.slides[0]?.props?.title;

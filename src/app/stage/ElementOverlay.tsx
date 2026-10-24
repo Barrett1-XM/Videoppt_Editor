@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Engine, ScreenPoint, ScreenRect } from '../../engine';
 import type { Slide } from '../../core/model/types';
-import { EffectCatalog } from '../../core/effects/catalog';
+import { slideElements } from '../../core/effects/catalog';
 import { setElementLayout } from '../../core/commands';
 import { collectTargets, resolveLayout, snapRect, type ResolvedLayout, type SnapTargets } from '../../core/layout';
 import { useEditor, useEditorStore } from '../state/EditorContext';
@@ -50,7 +50,7 @@ export function ElementOverlay({ slide, controls, paused }: { slide: Slide; cont
   const [hover, setHover] = useState<string | null>(null);
   const [rects, setRects] = useState<Record<string, ScreenRect>>({});
   const [guides, setGuides] = useState<SnapTargets | null>(null);
-  const labels = Object.fromEntries(EffectCatalog.require(slide.effect).elements.map((e) => [e.key, e.label]));
+  const labels = Object.fromEntries(slideElements(slide).map((e) => [e.key, e.label]));
 
   // 选中、悬停的元素随画面（动画、拖动）实时更新位置
   useEffect(() => controls.onFrame(() => {

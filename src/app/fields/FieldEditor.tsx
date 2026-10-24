@@ -1,19 +1,21 @@
-import type { FieldDef } from '../../core/effects/types';
+import type { ValueFieldDef } from '../../core/effects/types';
 import type { PropValue } from '../../core/model/types';
 import { readImageFile } from '../../services/platform/readImageFile';
 
 /**
  * 按字段类型渲染对应的输入控件。新增字段类型（如下拉框、字体选择）时只改这里。
  * onCommit 在失去焦点时调用，用来结束一次连续输入的撤销合并。
+ * 列表字段由 ListFieldEditor 负责，它对每一条的每个字段再调用这里；idPrefix 让同名字段的 id 不重复。
  */
-export function FieldEditor({ field, value, onChange, onCommit }: {
-  field: FieldDef;
+export function FieldEditor({ field, value, onChange, onCommit, idPrefix }: {
+  field: ValueFieldDef;
   value: PropValue | undefined;
   onChange: (v: PropValue) => void;
   onCommit: () => void;
+  idPrefix?: string;
 }) {
   const v = value ?? '';
-  const id = `field-${field.key}`;
+  const id = `field-${idPrefix ? idPrefix + '-' : ''}${field.key}`;
   return (
     <label className="field" htmlFor={id}>
       <span>{field.label}</span>

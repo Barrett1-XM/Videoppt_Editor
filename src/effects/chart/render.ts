@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
 import type { LookStyle } from '../../engine/look';
-import { seg, lerp, easeOutCubic, easeOutBack, easeInOutCubic, disposeTree, excludeFromBounds } from '../../engine/kit';
-import { formatNumber } from '../number/format';
-import { parseSeries, ringShares, type DataPoint } from './series';
+import { listItems } from '../../core/effects/types';
+import {
+  seg, lerp, easeOutCubic, easeOutBack, easeInOutCubic, disposeTree, excludeFromBounds, formatNumber, SAFE, SAFE_W, TITLE_Y,
+} from '../../engine/kit';
+import { seriesOf, ringShares, type DataPoint } from './series';
 
-/** 图表区域（相对元素锚点）：宽、高、底边 */
-const W = 8.4;
-const H = 3.0;
-const BASE = -1.45;
 /** 数据开始生长的时间 */
 const GROW_AT = 0.8;
 
@@ -17,8 +15,12 @@ interface ChartParts {
   update(t: number): void;
 }
 
+/** 图表区域（相对元素锚点）：宽、高、底边高度 */
+interface Frame { W: number; H: number; BASE: number }
+
 interface ChartInput {
   group: THREE.Group;
+  frame: Frame;
   points: DataPoint[];
   accent: THREE.Color;
   style: LookStyle;
@@ -41,7 +43,7 @@ const valueLabel = (style: LookStyle, s: string, color: string, maxW: number) =>
   return l;
 };
 
-function barChart({ group, points, accent, style, valueText }: ChartInput): ChartParts {
+function barChart({ group, frame: { W, H, BASE }, points, accent, style, valueText }: ChartInput): ChartParts {
   const n = points.length;
   const slot = W / n;
   const bw = Math.min(1.1, slot * 0.55);
@@ -77,7 +79,7 @@ function barChart({ group, points, accent, style, valueText }: ChartInput): Char
   };
 }
 
-function lineChart({ group, points, accent, style, valueText }: ChartInput): ChartParts {
+function lineChart({ group, frame: { W, H, BASE }, points, accent, style, valueText }: ChartInput): ChartParts {
   const n = points.length;
   const max = Math.max(...points.map((p) => p.value), 1e-6);
   const xs = points.map((_, i) => (n === 1 ? 0 : -W / 2 + 0.5 + ((W - 1) * i) / (n - 1)));
@@ -126,11 +128,13 @@ function lineChart({ group, points, accent, style, valueText }: ChartInput): Cha
   };
 }
 
-function ringChart({ group, points, accent, style, valueText }: ChartInput): ChartParts {
+function ringChart({ group, frame: { W }, points, accent, style, valueText }: ChartInput): ChartParts {
   const n = points.length;
   const shares = ringShares(points);
   const SEGS = 160;
-  const cx = -2.3, cy = 0.05;
+  // 圆环在左，图例在右；整体宽度跟随图表区域
+  const cx = -W / 2 + 1.8, cy = 0.05;
+  const legendX = cx + 2.2, legendW = W / 2 - legendX - 0.1;
   const total = points.reduce((s, p) => s + p.value, 0);
   const arcs = shares.map(({ start, share }, i) => {
     const segs = Math.max(2, Math.round(SEGS * share));
@@ -158,14 +162,14 @@ function ringChart({ group, points, accent, style, valueText }: ChartInput): Cha
   const legend = points.map((p, i) => {
     const y = cy + ((n - 1) / 2 - i) * rowH;
     const sw = new THREE.Mesh(new THREE.CircleGeometry(0.1, 20), new THREE.MeshBasicMaterial({ color: shade(accent, i, n), transparent: true }));
-    sw.position.set(0.4, y, 0);
+    sw.position.set(legendX, y, 0);
     group.add(sw);
     const pct = total > 0 ? Math.round((p.value / total) * 100) : Math.round(100 / n);
     // 数值本身就是百分比时不再重复显示占比
     const value = valueText(p.value);
     const text = style.text(value.endsWith('%') ? `${p.label}   ${value}` : `${p.label}   ${value} · ${pct}%`, 0.32, { weight: 600 });
-    text.group.scale.setScalar(Math.min(1, 4.2 / text.width));
-    text.group.position.set(0.7 + (text.width * text.group.scale.x) / 2, y, 0);
+    text.group.scale.setScalar(Math.min(1, legendW / text.width));
+    text.group.position.set(legendX + 0.3 + (text.width * text.group.scale.x) / 2, y, 0);
     group.add(text.group);
     return { sw, text, at: GROW_AT + 0.4 + i * 0.15 };
   });
@@ -192,12 +196,17 @@ function ringChart({ group, points, accent, style, valueText }: ChartInput): Cha
 
 const CHARTS: Record<string, (i: ChartInput) => ChartParts> = { bar: barChart, line: lineChart, ring: ringChart };
 
-/** 图表：柱状、折线或环形，最多 6 个数据，带生长动画和数值 */
+/**
+ * 图表：柱状、折线或环形，2～6 个数据，带生长动画和数值。版式：
+ * - full 满屏：标题在上，图表占满下方
+ * - side 左图右结论：图表在左，右侧一句大字结论
+ */
 export const render: EffectRenderer = {
   type: 'chart',
   create(ctx, props) {
     const root = new THREE.Group();
-    const { style } = ctx;
+    const { style, variant } = ctx;
+    const side = variant === 'side';
     const bg = style.backdrop(19, 0.35);
     root.add(bg.object);
     root.add(new THREE.AmbientLight(0xffffff, 0.35));
@@ -205,33 +214,52 @@ export const render: EffectRenderer = {
     key.position.set(-4, 6, 5);
     root.add(key);
 
-    const title = style.heading(String(props.title), 0.5);
-    const titleFit = Math.min(1, 9 / title.width);
-    title.group.scale.setScalar(titleFit);
-    const titleEl = ctx.element('title', { x: style.alignX(title.width * titleFit), y: 2.3 });
+    const title = style.headingBlock(String(props.title), 0.5, side ? 6.2 : SAFE_W, { maxLines: 1, align: side ? 'left' : undefined });
+    const titleEl = ctx.element('title', { x: side ? SAFE.left + title.width / 2 : style.alignX(title.width), y: TITLE_Y });
     titleEl.add(title.group);
     root.add(titleEl);
 
-    const series = parseSeries(String(props.labels ?? ''), String(props.values ?? ''));
+    const series = seriesOf(listItems(props, 'data'));
     const points = series.length ? series : [{ label: '', value: 1 }];
     const unit = String(props.unit ?? '');
     const decimals = points.every((p) => Number.isInteger(p.value)) ? 0 : 1;
-    const chartEl = ctx.element('chart', { y: -0.25 });
+    const frame: Frame = side ? { W: 5.8, H: 2.9, BASE: -1.45 } : { W: 8.4, H: 3.0, BASE: -1.45 };
+    const chartEl = ctx.element('chart', { x: side ? SAFE.left + frame.W / 2 : 0, y: -0.25 });
     root.add(chartEl);
     const build = CHARTS[String(props.chartType)] ?? barChart;
-    const chart = build({ group: chartEl, points, accent: ctx.accent, style, valueText: (v) => formatNumber(v, decimals) + unit });
+    const chart = build({ group: chartEl, frame, points, accent: ctx.accent, style, valueText: (v) => formatNumber(v, decimals) + unit });
+
+    // 左图右结论：右侧的结论文字，上面一道主题色短线
+    let note: ReturnType<LookStyle['headingBlock']> | null = null;
+    let bar: ReturnType<LookStyle['accentPlane']> | null = null;
+    if (side) {
+      const x0 = SAFE.left + frame.W + 0.7;
+      note = style.headingBlock(String(props.note ?? ''), 0.4, SAFE.right - x0, { maxLines: 4, align: 'left' });
+      const noteEl = ctx.element('note', { x: x0 + note.width / 2, y: -0.1 });
+      noteEl.add(note.group);
+      bar = style.accentPlane(0.7, 0.05);
+      bar.mesh.geometry.translate(0.35, 0, 0);
+      bar.mesh.position.set(-note.width / 2, note.height / 2 + 0.35, 0);
+      noteEl.add(bar.mesh);
+      root.add(noteEl);
+    }
 
     return {
       root,
       update(t) {
         const o = easeInOutCubic(seg(t, 0, 4.5));
         const cam = ctx.camera;
-        cam.position.set(lerp(2.2, 0, o), lerp(-1.2, 0.1, o), lerp(12, 10.6, o));
+        cam.position.set(lerp(2.2, 0, o), lerp(-1.2, 0.1, o), lerp(12, side ? 10.2 : 10.6, o));
         cam.lookAt(0, -0.1, 0);
         bg.update(t, 0.4 * easeOutCubic(seg(t, 0, 1)));
         title.revealRise(ctx.entranceTime('title', t), 0.2, 0.05, 0.8, 0.25);
         // 数据生长是图表的内容，始终播放；换入场动画只换整体出场方式
         chart.update(t);
+        if (note && bar) {
+          const tn = ctx.entranceTime('note', t);
+          bar.mesh.scale.x = Math.max(0.001, easeInOutCubic(seg(tn, 2.2, 0.8)));
+          note.revealRise(tn, 2.4, 0.03, 0.7, 0.18);
+        }
       },
       dispose: () => disposeTree(root),
     };

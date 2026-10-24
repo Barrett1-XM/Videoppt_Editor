@@ -1,9 +1,13 @@
 /* 各个对话框自己的内容 */
 
 /* 添加一页 */
-.add-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+.add-group + .add-group { margin-top: var(--space-5); }
+.add-group-title { margin: 0 0 var(--space-2); font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-text-secondary); }
+.add-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+.add-option svg { width: 100%; height: auto; display: block; margin-bottom: var(--space-1); }
+.add-variants { font-size: var(--text-2xs); color: var(--color-text-tertiary); }
 .add-option {
-  display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); text-align: left;
+  display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); text-align: left;
   background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); cursor: pointer;
   transition: border-color var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
 }
