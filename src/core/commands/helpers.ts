@@ -1,4 +1,4 @@
-import type { Presentation, Slide } from '../model/types';
+import type { Presentation, Slide, SlideObject } from '../model/types';
 
 /** 命令共用的小工具。都保持"没变化就返回原对象"，这样空操作不会进撤销历史。 */
 
@@ -23,5 +23,15 @@ export function withSlideMap<K extends SlideStyleField>(s: Slide, field: K, valu
   const next = { ...s };
   if (value) next[field] = value;
   else delete next[field];
+  return next;
+}
+
+/** 换掉一页的自由元素；空数组 = 去掉字段。和原来完全一样时返回原页面 */
+export function withObjects(s: Slide, objects: SlideObject[]): Slide {
+  const before = s.objects ?? [];
+  if (objects.length === before.length && objects.every((o, i) => o === before[i])) return s;
+  const next = { ...s };
+  if (objects.length) next.objects = objects;
+  else delete next.objects;
   return next;
 }

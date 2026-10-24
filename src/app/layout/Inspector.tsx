@@ -6,24 +6,33 @@ import { fieldsFor, isListField, listItems } from '../../core/effects/types';
 import { LOOKS } from '../../core/looks';
 import { styledSlide } from '../../core/templates';
 import { indexOfSlide } from '../../core/model/queries';
-import { useDocument, useEditorStore, useSelectedSlide } from '../state/EditorContext';
+import { useDocument, useEditor, useEditorStore, useSelectedSlide } from '../state/EditorContext';
+import { selectedObjects } from '../../core/objects';
 import { FieldEditor } from '../fields/FieldEditor';
 import { ListFieldEditor } from '../fields/ListFieldEditor';
 import { VariantPicker } from './VariantPicker';
 import { ElementSection } from './ElementSection';
+import { LayerSection } from './LayerSection';
+import { ObjectInspector } from './objects/ObjectInspector';
 import { CameraSection } from './CameraSection';
 import { TransitionSection } from './TransitionSection';
 import { PanelSection } from '../ui/PanelSection';
 
-/** 右侧属性面板：换页面类型和版式、改内容、本页风格、调整元素布局和入场动画、镜头、转场、时长 */
+/**
+ * 右侧属性面板。选中了自由元素时是格式面板（ObjectInspector）；否则是页面设置：
+ * 换页面类型和版式、改内容、本页风格、选中的效果元素、图层、镜头、转场、时长。
+ */
 export function Inspector() {
   const store = useEditorStore();
   const doc = useDocument();
   const slide = useSelectedSlide();
   const styled = styledSlide(doc, slide);
   const meta = EffectCatalog.require(slide.effect);
+  const hasObjects = useEditor((s) => selectedObjects(slide, s.selection).length > 0);
 
   const index = indexOfSlide(doc, slide.id);
+
+  if (hasObjects) return <ObjectInspector slide={slide} styled={styled} />;
 
   return (
     <div className="inspector">
@@ -31,6 +40,8 @@ export function Inspector() {
         <span className="panel-head-title">第 {index + 1} 页</span>
         <span className="panel-head-meta">{meta.name}</span>
       </div>
+
+      <ElementSection slide={slide} styled={styled} />
 
       <PanelSection title="页面类型">
         <div className="effect-grid">
@@ -82,7 +93,7 @@ export function Inspector() {
         <p className="hint">某一页想换个气氛（比如章节页用深色、其余用浅色）时，单独给这一页选一个风格。</p>
       </PanelSection>
 
-      <ElementSection slide={slide} styled={styled} />
+      <LayerSection slide={slide} />
       <CameraSection slide={slide} styled={styled} />
       <TransitionSection slide={slide} styled={styled} first={index === 0} />
 

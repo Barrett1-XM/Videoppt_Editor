@@ -1,7 +1,7 @@
 {
   "name": "video-ppt-editor",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint:layers": "node scripts/check-layers.mjs",
-    "check": "npm run typecheck && npm run lint:layers && npm run test"
+    "check": "npm run typecheck && npm run lint:layers && npm run test",
+    "icons": "node scripts/icons/build-icons.mjs"
   },
   "dependencies": {
     "mp4-muxer": "^5.2.2",
@@ -25,6 +26,7 @@
     "@types/react-dom": "^18.3.1",
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "lucide-static": "1.55.0",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "vite-plugin-singlefile": "^2.0.3",

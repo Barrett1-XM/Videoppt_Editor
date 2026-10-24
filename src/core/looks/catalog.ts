@@ -162,6 +162,11 @@ export function resolveLook(theme: Pick<Theme, 'look' | 'font'>): LookDef {
   return { ...base, fonts: { ...base.fonts, heading: theme.font } };
 }
 
+/** 某一页实际使用的风格：页面自己选了风格时用它，否则跟随整份（字体设置照样叠上） */
+export function slideTheme<T extends Pick<Theme, 'look' | 'font'>>(theme: T, slide: { look?: string }): T {
+  return slide.look ? { ...theme, look: slide.look } : theme;
+}
+
 /** 主题里的 look / font 字段：认识的留下，不认识的去掉（显示为默认） */
 export function normalizeLookId(raw: unknown): string | undefined {
   return findLook(raw) ? (raw as string) : undefined;

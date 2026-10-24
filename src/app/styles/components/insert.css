@@ -1,0 +1,44 @@
+/* "插入"菜单和图标库 */
+.insert-menu .hint { margin-top: var(--space-2); }
+.insert-texts { display: flex; flex-direction: column; gap: 4px; }
+.insert-text {
+  display: block; width: 100%; padding: 6px 10px; text-align: left; cursor: pointer;
+  background: var(--color-surface-muted); color: var(--color-text); border: 1px solid transparent; border-radius: var(--radius-md);
+  transition: background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+.insert-text:hover { background: var(--color-surface-hover); border-color: var(--color-border); }
+.insert-text.title { font-size: var(--text-xl); font-weight: var(--weight-semibold); }
+.insert-text.subtitle { font-size: var(--text-lg); font-weight: var(--weight-medium); color: var(--color-text-secondary); }
+.insert-text.body { font-size: var(--text-sm); }
+.insert-text.caption { font-size: var(--text-2xs); color: var(--color-text-tertiary); }
+
+.insert-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.insert-lines { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.insert-cell {
+  display: grid; place-items: center; height: 44px; padding: 0; cursor: pointer;
+  background: transparent; color: var(--color-text-secondary); border: 1px solid transparent; border-radius: var(--radius-md);
+  transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+.insert-cell:hover { background: var(--color-surface-hover); color: var(--color-accent); }
+.insert-actions { display: flex; gap: var(--space-2); }
+
+/* 图标库 */
+.icon-library { display: flex; flex-direction: column; gap: var(--space-3); }
+.search-box {
+  display: flex; align-items: center; gap: var(--space-2); height: var(--control-h); padding: 0 10px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text-tertiary);
+}
+.search-box:focus-within { border-color: var(--color-accent); box-shadow: var(--focus-ring); }
+.search-box input { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: var(--text-sm); color: var(--color-text); }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-row .chip { padding: 4px 12px; }
+.icon-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px;
+  max-height: min(56vh, 520px); overflow: auto; padding: 2px;
+}
+.icon-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 8px; cursor: pointer;
+  background: transparent; color: var(--color-text); border: 1px solid transparent; border-radius: var(--radius-md);
+}
+.icon-cell span { font-size: var(--text-2xs); color: var(--color-text-tertiary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-cell:hover { background: var(--color-accent-soft); border-color: var(--color-accent-border); color: var(--color-accent-text); }

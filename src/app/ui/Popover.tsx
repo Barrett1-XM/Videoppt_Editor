@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { useDismiss } from './useDismiss';
 
 /**
- * 下拉面板：点按钮打开，点外面或按 Esc 关闭。工具栏的"文件"菜单和"风格"面板都用它。
+ * 下拉面板：点按钮打开，点外面或按 Esc 关闭。工具栏的"插入""文件"菜单和"风格"面板都用它。
  * 默认自己管理开关；传 open / onOpenChange 时由外部控制（例如出错后重新打开显示错误）。
  */
 export function Popover({ trigger, label, open: controlled, onOpenChange, children }: {
@@ -17,17 +18,7 @@ export function Popover({ trigger, label, open: controlled, onOpenChange, childr
   const open = controlled ?? own;
   const rootRef = useRef<HTMLDivElement>(null);
   const setOpen = (v: boolean) => { setOwn(v); onOpenChange?.(v); };
-  const setOpenRef = useRef(setOpen);
-  setOpenRef.current = setOpen;
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => { if (!rootRef.current?.contains(e.target as Node)) setOpenRef.current(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenRef.current(false); };
-    document.addEventListener('pointerdown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey); };
-  }, [open]);
+  useDismiss(rootRef, open, () => setOpen(false));
 
   return (
     <div className="popover-wrap" ref={rootRef}>

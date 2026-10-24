@@ -64,20 +64,27 @@ describe('元素布局命令', () => {
 describe('元素选择', () => {
   it('切换页面时清空元素选择', () => {
     const s = fresh();
-    s.selectElement('title');
-    expect(s.getState().selectedElement).toBe('title');
+    s.setSelection(['title']);
+    expect(s.getState().selection).toEqual(['title']);
     s.select(s.getState().doc.slides[1].id);
-    expect(s.getState().selectedElement).toBeNull();
+    expect(s.getState().selection).toEqual([]);
   });
 
   it('元素不存在了（换成没有这个元素的效果）就自动取消选择', () => {
     const s = fresh();
     const id = first(s).id;
-    s.selectElement('divider');
-    s.dispatch(changeSlideEffect(id, 'number'));
-    expect(s.getState().selectedElement).toBeNull();
-    s.selectElement('不存在的元素');
-    expect(s.getState().selectedElement).toBeNull();
+    s.setSelection(['divider', 'title']);
+    s.dispatch(changeSlideEffect(id, 'section')); // 章节页也有标题，但没有装饰线
+    expect(s.getState().selection).toEqual(['title']);
+    s.setSelection(['不存在的元素']);
+    expect(s.getState().selection).toEqual([]);
+  });
+
+  it('列表展开的元素（card1、card2……）也能选中', () => {
+    const s = fresh();
+    s.dispatch(changeSlideEffect(first(s).id, 'bullets'));
+    s.setSelection(['card2']);
+    expect(s.getState().selection).toEqual(['card2']);
   });
 });
 

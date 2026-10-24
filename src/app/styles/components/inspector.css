@@ -100,3 +100,33 @@ details.advanced > summary:hover, details.advanced[open] > summary { color: var(
 /* 本页风格 */
 .look-chip { display: inline-flex; align-items: center; gap: 6px; }
 .look-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--color-border-strong); flex: none; }
+
+/* 格式面板（选中自由元素时） */
+.panel-head-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.inspector-hint { padding: 0 var(--space-4); }
+.tool-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+.tool-row.wrap { flex-wrap: wrap; justify-content: flex-start; }
+.size-input { display: flex; align-items: center; gap: 2px; }
+.size-input input {
+  width: 56px; height: var(--control-h-sm); padding: 0 6px; text-align: center;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: var(--text-sm);
+}
+.size-input input:focus { outline: none; border-color: var(--color-accent); box-shadow: var(--focus-ring); }
+.slider-field { margin-bottom: var(--space-2); }
+.slider-field .label, .color-field .label { min-width: 44px; }
+.color-field { margin-bottom: var(--space-2); }
+.sub-group { padding-left: var(--space-3); margin-bottom: var(--space-2); border-left: 2px solid var(--color-border-subtle); }
+.file-chip { position: relative; display: grid; place-items: center; overflow: hidden; }
+.file-chip input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.panel-section > .motion-panel { border-top: 0; margin-top: 0; padding-top: 0; }
+
+/* 图层列表 */
+.layer-list { max-height: 320px; overflow: auto; }
+.layer-list .element-name { min-width: 0; }
+.layer-list .element-name .ico { color: var(--color-text-tertiary); flex: none; }
+.layer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-list li.grouped .element-name { padding-left: 22px; }
+.layer-rename {
+  flex: 1; min-width: 0; height: 30px; margin: 1px 0; padding: 0 8px;
+  border: 1px solid var(--color-accent); border-radius: var(--radius-sm); font-size: var(--text-sm); box-shadow: var(--focus-ring);
+}

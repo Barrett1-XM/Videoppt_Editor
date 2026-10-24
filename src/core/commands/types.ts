@@ -17,4 +17,6 @@ export interface Command {
   run(doc: Presentation): Presentation;
   /** 执行后应选中哪一页（不填则保持当前选择） */
   select?(after: Presentation, before: Presentation): string | null | undefined;
+  /** 执行后应选中页面里的哪些东西（引用见 core/objects/items.ts；不填则保持当前选择） */
+  selectItems?(after: Presentation): string[] | undefined;
 }

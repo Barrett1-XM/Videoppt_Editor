@@ -17,11 +17,12 @@ import { statsEffect } from './stats';
 import { quoteEffect } from './quote';
 import { pricingEffect } from './pricing';
 import { contactEffect } from './contact';
+import { blankEffect } from './blank';
 
 /** 内置效果，顺序就是编辑器里的显示顺序 */
 export const BUILTIN_EFFECTS: EffectPlugin[] = [
   titleEffect, sectionEffect, revealEffect, imagetextEffect, photoEffect, numberEffect, statsEffect, bulletsEffect,
-  teamEffect, timelineEffect, compareEffect, chartEffect, quoteEffect, pricingEffect, contactEffect, outroEffect,
+  teamEffect, timelineEffect, compareEffect, chartEffect, quoteEffect, pricingEffect, contactEffect, outroEffect, blankEffect,
 ];
 
 /** 把效果登记到文档层（元数据）和引擎（渲染器）。启动时调用一次。 */

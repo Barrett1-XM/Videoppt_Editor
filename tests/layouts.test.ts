@@ -27,10 +27,10 @@ describe('版式', () => {
     }
   });
 
-  it('16 种页面、44 个版式', () => {
+  it('17 种页面（含空白页）、45 个版式', () => {
     const metas = EffectCatalog.list();
-    expect(metas).toHaveLength(16);
-    expect(metas.reduce((n, m) => n + m.variants.length, 0)).toBe(44);
+    expect(metas).toHaveLength(17);
+    expect(metas.reduce((n, m) => n + m.variants.length, 0)).toBe(45);
   });
 
   it('不认识的版式按第一个处理；默认版式不写进文件', () => {

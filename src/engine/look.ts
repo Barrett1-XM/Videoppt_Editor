@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { Theme } from '../core/model/types';
+import type { ColorValue, Theme } from '../core/model/types';
+import { resolveColor } from '../core/objects/colors';
 import { resolveLook, type LookColor, type LookDef } from '../core/looks/catalog';
 import { fontStack, nearestWeight, requireFont, type FontDef } from '../core/fonts/catalog';
 import { TextBlock, TextLine, makeTextMaterial, wrapText, type TextOptions } from './kit/text';
@@ -50,6 +51,19 @@ export class LookStyle {
   /** 解析风格里的颜色（'accent' = 主题色），返回 CSS 颜色 */
   css(c: LookColor): string {
     return c === 'accent' ? '#' + this.accent.getHexString() : c;
+  }
+
+  /**
+   * 自由元素的颜色（CSS）：#rrggbb 原样返回，风格颜色名（见 core/objects/colors.ts）按这个风格解释。
+   * 标题色在这里取渐变的上端，文字要用整条渐变时用 textPaint。
+   */
+  color(value: ColorValue): string {
+    return resolveColor(value, this.def, this.css('accent'));
+  }
+
+  /** 文字的颜色：标题色用风格的标题渐变（和效果里的标题一模一样），其余是纯色 */
+  textPaint(value: ColorValue): { color?: string; gradient?: [string, string] } {
+    return value === 'heading' ? { gradient: this.def.text.heading } : { color: this.color(value) };
   }
 
   /** 文字颜色（CSS） */

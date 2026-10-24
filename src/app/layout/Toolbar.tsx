@@ -3,8 +3,9 @@ import { useEditor, useEditorStore } from '../state/EditorContext';
 import { Icon } from '../ui/Icon';
 import { FileMenu } from './FileMenu';
 import { StyleMenu } from './StyleMenu';
+import { InsertMenu } from '../insert/InsertMenu';
 
-/** 顶部工具栏：品牌和标题、撤销重做、模板与内容工具、导出和放映 */
+/** 顶部工具栏：品牌和标题、撤销重做、插入、模板与内容工具、导出和放映 */
 export function Toolbar({ onTemplates, onOutline, onMusic, onExport, onPresent }: {
   onTemplates: () => void; onOutline: () => void; onMusic: () => void; onExport: () => void; onPresent: () => void;
 }) {
@@ -39,6 +40,7 @@ export function Toolbar({ onTemplates, onOutline, onMusic, onExport, onPresent }
       </div>
 
       <nav className="topbar-tools" aria-label="工具">
+        <InsertMenu />
         <button className="btn ghost" onClick={onTemplates}><Icon name="templates" />模板</button>
         <button className="btn ghost" onClick={onOutline}><Icon name="sparkles" />一键生成</button>
         <button className={'btn ghost' + (hasMusic ? ' active' : '')} onClick={onMusic} title="背景音乐">

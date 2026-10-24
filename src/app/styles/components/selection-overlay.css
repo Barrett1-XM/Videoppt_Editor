@@ -1,0 +1,49 @@
+/* 画布上的编辑层：选择框、手柄、参考线、框选、直接打字（叠在演示画面上，深浅背景都要看得清） */
+.selection-overlay { position: absolute; inset: 0; cursor: pointer; touch-action: none; user-select: none; }
+.selection-overlay.editing { cursor: default; }
+.selection-overlay.editing.over-item { cursor: move; }
+
+.sel-lines { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.sel-outline { fill: none; stroke: var(--color-accent); stroke-width: 1.5; filter: drop-shadow(0 0 1px var(--color-screen-shade)); }
+.sel-outline.hover { stroke: var(--color-screen-hint); stroke-width: 1; stroke-dasharray: 4 3; }
+.sel-outline.member { stroke-width: 1; stroke-opacity: .7; }
+.sel-outline.group { stroke-dasharray: 5 4; }
+.sel-outline.locked { stroke: var(--color-text-tertiary); stroke-dasharray: 3 3; }
+.sel-stem { stroke: var(--color-accent); stroke-width: 1.5; }
+
+.sel-label {
+  position: absolute; pointer-events: none; white-space: nowrap;
+  background: var(--color-accent); color: var(--color-text-on-accent); font-size: var(--text-2xs); font-weight: var(--weight-medium);
+  line-height: 1; padding: 4px 6px; border-radius: var(--radius-xs);
+}
+
+.sel-handle {
+  position: absolute; width: 10px; height: 10px; pointer-events: auto;
+  background: var(--color-surface); border: 1.5px solid var(--color-accent); border-radius: 2px;
+  box-shadow: var(--shadow-sm);
+}
+.sel-handle.corner { border-radius: 50%; }
+.sel-handle.edge.h { width: 18px; height: 6px; border-radius: var(--radius-full); }
+.sel-handle.edge.v { width: 6px; height: 18px; border-radius: var(--radius-full); }
+.sel-handle.end { width: 12px; height: 12px; border-radius: 50%; }
+.sel-handle.rotate { width: 14px; height: 14px; border-radius: 50%; background: var(--color-accent); border-color: var(--color-surface); }
+.sel-handle.rotate:active { cursor: grabbing !important; }
+/* 手柄的可点范围比看起来大一圈，细线上也好抓 */
+.sel-handle::after { content: ""; position: absolute; inset: -6px; }
+
+.sel-guide { position: absolute; pointer-events: none; background: var(--color-guide); }
+.sel-guide.v { top: 0; bottom: 0; width: 1px; }
+.sel-guide.h { left: 0; right: 0; height: 1px; }
+.sel-marquee {
+  position: absolute; pointer-events: none;
+  border: 1px solid var(--color-accent); background: var(--color-selection-wash); border-radius: 2px;
+}
+
+.text-editor {
+  position: absolute; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden;
+  background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: text;
+  outline: 1.5px dashed var(--color-accent); outline-offset: 4px; caret-color: var(--color-accent);
+  transform-origin: center;
+}
+
+.context-menu { position: fixed; right: auto; top: 0; }

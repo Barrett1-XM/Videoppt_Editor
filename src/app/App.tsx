@@ -3,6 +3,7 @@ import { insertSlide, replaceDocument } from '../core/commands';
 import { indexOfSlide } from '../core/model/queries';
 import { useDocument, useEditorStore, useSelectedSlide } from './state/EditorContext';
 import { useShortcuts } from './shortcuts/useShortcuts';
+import { useClipboard } from './shortcuts/useClipboard';
 import { saveProjectFile } from './actions/project';
 import { Toolbar } from './layout/Toolbar';
 import { SlidePanel } from './layout/SlidePanel';
@@ -28,6 +29,7 @@ export function App() {
 
   const present = useCallback(() => setPresentFrom(Math.max(0, indexOfSlide(store.getState().doc, store.getState().selectedId))), [store]);
   useShortcuts({ present, saveProject: () => { saveProjectFile(store.getState().doc).catch(() => {}); } }, dialog === null && presentFrom === null);
+  useClipboard(dialog === null && presentFrom === null);
 
   return (
     <div className="app">

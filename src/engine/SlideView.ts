@@ -10,9 +10,13 @@ import type { EffectInstance } from './types';
 import { RendererRegistry } from './registry';
 import { createPipeline } from './postprocessing';
 import { loadImage } from './assets';
-import { ElementSlots, type ScreenPoint, type ScreenRect } from './elements';
+import { ElementSlots } from './elements';
+import { ObjectLayer } from './objects/ObjectLayer';
+import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect } from './stageGeometry';
+import { objectIdOf, objectRef } from '../core/objects/items';
 import { cameraPose } from './camera/presets';
 import { LookStyle } from './look';
+import { slideTheme } from '../core/looks/catalog';
 import { ensureFonts } from './fonts';
 
 /** 元素超出画面多少（占画面的比例）才算"出画"，切掉一点点边缘不提示 */
@@ -32,6 +36,13 @@ export class SlideView {
   slideId: string | null = null;
   private instance?: EffectInstance;
   private slots?: ElementSlots;
+  /** 自由元素层（叠在效果之上）；换页时整层换新，同一页内的编辑在原层上增量更新 */
+  private objects?: ObjectLayer;
+  /** 正在画面上直接编辑文字的自由元素（换页、重建场景后照样不画它） */
+  private suppressed: string | null = null;
+  /** 当前内容用的画面风格，自由元素按它画 */
+  private style?: LookStyle;
+  private styleKey = '';
   private cameraSpec?: ResolvedCamera;
   private pace = 1;
   private key = '';
@@ -52,17 +63,19 @@ export class SlideView {
   }
 
   /**
-   * 加载一页。内容（效果、文字、图片、主题色）没变时只更新布局、入场动画、镜头和节奏，
-   * 不重建场景，所以拖动、试动画都很轻。
+   * 加载一页。效果的内容（效果、文字、图片、主题色）没变时只更新布局、入场动画、镜头和节奏，
+   * 自由元素也只重画改过的那几个，不重建场景，所以拖动、试动画、改格式都很轻。
+   * 返回时这一页（包括自由元素的文字、图片）已经全部画好。
    */
   async load(slide: Slide, theme: Theme) {
     this.setPace(theme.pace);
     const key = JSON.stringify([slide.effect, slide.variant, slide.props, slide.look, theme.accent, theme.look, theme.font]);
-    if (key === this.key) {
+    if (key === this.key && this.objects && this.style) {
       // 内容相同（同一页，或复制出来的页）：直接复用场景
       this.loading++; // 作废还没完成的其他加载
       this.slideId = slide.id;
       this.applyStyle(slide);
+      await this.objects.sync(slide.objects, this.style, this.styleKey);
       return;
     }
     const token = ++this.loading;
@@ -71,11 +84,21 @@ export class SlideView {
     const props = { ...meta.defaults, ...slide.props };
     const variant = resolveVariant(meta, slide.variant);
     const images = await loadImages(meta, props);
-    const style = new LookStyle(slide.look ? { ...theme, look: slide.look } : theme);
+    const style = new LookStyle(slideTheme(theme, slide));
     await ensureFonts([{ def: style.headingFont, weight: style.headingWeight }, { def: style.bodyFont, weight: style.bodyWeight }], allText(props));
     if (document.fonts?.ready) await document.fonts.ready;
     if (token !== this.loading) return; // 期间又有新的加载请求，放弃这次
+    // 自由元素先在场景外画好，再和效果一起换上，不会出现"新页面配旧元素"的一帧
+    const styleKey = JSON.stringify([slide.look, theme.accent, theme.look, theme.font]);
+    const objects = new ObjectLayer();
+    await objects.sync(slide.objects, style, styleKey);
+    if (token !== this.loading) { objects.clear(); return; }
     this.clear();
+    this.objects = objects;
+    objects.suppress(this.suppressed);
+    this.style = style;
+    this.styleKey = styleKey;
+    this.scene.add(objects.root);
     this.background = style.backgroundTexture();
     this.scene.background = this.background;
     this.pipeline.setLook({ bloom: style.def.bloom, vignette: style.def.vignette, fadeColor: style.fadeColor() });
@@ -139,7 +162,9 @@ export class SlideView {
       cam.lookAt(...p.target);
     }
     cam.updateProjectionMatrix();
-    return this.slots?.applyMotions(at) ?? (() => {});
+    const undoElements = this.slots?.applyMotions(at);
+    const undoObjects = this.objects?.applyMotions(at);
+    return () => { undoObjects?.(); undoElements?.(); };
   }
 
   /** 画出时间 t 的一帧。toTexture 为 true 时画到离屏贴图并返回（转场用） */
@@ -155,22 +180,65 @@ export class SlideView {
     }
   }
 
-  // ---- 元素查询：基于最近一次 draw/pose 时的镜头 ----
+  // ---- 页面里的东西（效果元素 + 自由元素，引用见 core/objects/items.ts）：基于最近一次 draw/pose 时的镜头 ----
 
-  elementKeys(): string[] {
-    return this.slots?.keys() ?? [];
+  /** 所有可以选中的东西：自由元素（上层在前）、效果元素 */
+  itemRefs(): string[] {
+    return [...(this.objects?.idsTopFirst().map(objectRef) ?? []), ...(this.slots?.keys() ?? [])];
   }
 
-  elementRect(key: string): ScreenRect | null {
-    return this.slots?.screenRect(key, this.camera) ?? null;
+  /** 在画面上的外接矩形；隐藏、还没画好、在镜头后面时返回 null */
+  itemRect(ref: string): ScreenRect | null {
+    const id = objectIdOf(ref);
+    if (id) return this.objects?.rect(id, this.camera) ?? null;
+    return this.slots?.screenRect(ref, this.camera) ?? null;
   }
 
-  pickElement(p: ScreenPoint): string | null {
+  /**
+   * 选择框的四个角（左上、右上、右下、左下）：自由元素跟着自身旋转，效果元素就是外接矩形的四个角。
+   */
+  itemCorners(ref: string): ScreenPoint[] | null {
+    const id = objectIdOf(ref);
+    if (id) return this.objects?.corners(id, this.camera) ?? null;
+    const r = this.slots?.screenRect(ref, this.camera);
+    return r ? [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]] : null;
+  }
+
+  /** 画面上这一点处的东西：自由元素在上层，优先；其次是效果元素（重叠时取面积最小的） */
+  pickItem(p: ScreenPoint): string | null {
+    const id = this.objects?.pick(p, this.camera);
+    if (id) return objectRef(id);
     return this.slots?.pick(p, this.camera) ?? null;
   }
 
-  elementDragDelta(key: string, from: ScreenPoint, to: ScreenPoint): [number, number] {
-    return this.slots?.dragDelta(key, from, to, this.camera) ?? [0, 0];
+  /** 画面上从 from 到 to 的拖动，换算成这个东西位置（见 itemPosition）的变化，舞台单位 */
+  itemDragDelta(ref: string, from: ScreenPoint, to: ScreenPoint): [number, number] {
+    const id = objectIdOf(ref);
+    if (id) return this.objects?.dragDelta(id, from, to, this.camera) ?? [0, 0];
+    return this.slots?.dragDelta(ref, from, to, this.camera) ?? [0, 0];
+  }
+
+  /** 自由元素框的实际大小（文本框的高度由内容决定） */
+  objectSize(id: string): { w: number; h: number } | null {
+    return this.objects?.size(id) ?? null;
+  }
+
+  /** 画面上的点在舞台平面（z = 0，自由元素所在的平面）上的位置 */
+  stagePoint(p: ScreenPoint): [number, number] | null {
+    const hit = screenToPlane(p, 0, this.camera);
+    return hit ? [hit.x, hit.y] : null;
+  }
+
+  /** 一组东西的外接矩形 */
+  itemsRect(refs: readonly string[]): ScreenRect | null {
+    const pts = refs.flatMap((r) => this.itemCorners(r) ?? []);
+    return rectOfPoints(pts);
+  }
+
+  /** 暂时不画某个自由元素（画面上直接编辑文字时，编辑框盖在它的位置上） */
+  suppressObject(id: string | null) {
+    this.suppressed = id;
+    this.objects?.suppress(id);
   }
 
   /**
@@ -203,9 +271,11 @@ export class SlideView {
     for (let t = 0; t <= duration; t += OUT_OF_FRAME_STEP) {
       const restore = this.pose(t);
       try {
-        for (const k of this.elementKeys()) {
-          if (out.has(k) || t * this.pace < this.slots.settledAt(k)) continue;
-          const r = this.elementRect(k);
+        for (const k of this.itemRefs()) {
+          const id = objectIdOf(k);
+          const settled = id ? this.objects?.settledAt(id) ?? 0 : this.slots.settledAt(k);
+          if (out.has(k) || t * this.pace < settled) continue;
+          const r = this.itemRect(k);
           const tol = FRAME_TOLERANCE;
           if (r && (r.x < -tol || r.y < -tol || r.x + r.w > 1 + tol || r.y + r.h > 1 + tol)) out.add(k);
         }
@@ -223,6 +293,12 @@ export class SlideView {
       this.instance = undefined;
     }
     this.slots = undefined;
+    if (this.objects) {
+      this.scene.remove(this.objects.root);
+      this.objects.clear();
+      this.objects = undefined;
+    }
+    this.style = undefined;
     this.slideId = null;
     this.key = '';
     this.background?.dispose();

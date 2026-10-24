@@ -1,0 +1,73 @@
+{
+  "categories": [
+    { "id": "business", "label": "商务" },
+    { "id": "tech", "label": "科技" },
+    { "id": "data", "label": "数据" },
+    { "id": "people", "label": "人物沟通" },
+    { "id": "arrows", "label": "箭头" },
+    { "id": "symbols", "label": "标志" },
+    { "id": "life", "label": "生活" }
+  ],
+  "icons": [
+    ["business", "briefcase", "公文包"], ["business", "building", "大楼"], ["business", "landmark", "机构"], ["business", "store", "门店"],
+    ["business", "handshake", "合作"], ["business", "target", "目标"], ["business", "trophy", "奖杯"], ["business", "award", "奖章"],
+    ["business", "medal", "勋章"], ["business", "crown", "皇冠"], ["business", "gem", "钻石"], ["business", "rocket", "火箭"],
+    ["business", "flag", "旗帜"], ["business", "lightbulb", "灵感"], ["business", "puzzle", "拼图"], ["business", "key", "钥匙"],
+    ["business", "wallet", "钱包"], ["business", "credit-card", "银行卡"], ["business", "banknote", "钞票"], ["business", "coins", "硬币"],
+    ["business", "piggy-bank", "存钱罐"], ["business", "receipt", "账单"], ["business", "shopping-cart", "购物车"], ["business", "shopping-bag", "购物袋"],
+    ["business", "package", "包裹"], ["business", "truck", "物流"], ["business", "factory", "工厂"], ["business", "calendar", "日历"],
+    ["business", "clock", "时钟"], ["business", "timer", "计时"], ["business", "hourglass", "沙漏"], ["business", "clipboard-list", "清单"],
+    ["business", "file-text", "文档"], ["business", "folder", "文件夹"], ["business", "presentation", "演示"], ["business", "pen-tool", "设计"],
+    ["business", "scale", "天平"], ["business", "shield-check", "安全"], ["business", "badge-check", "认证"], ["business", "stamp", "盖章"],
+
+    ["tech", "cpu", "芯片"], ["tech", "smartphone", "手机"], ["tech", "laptop", "笔记本"], ["tech", "monitor", "显示器"],
+    ["tech", "tablet", "平板"], ["tech", "watch", "手表"], ["tech", "headphones", "耳机"], ["tech", "camera", "相机"],
+    ["tech", "video", "视频"], ["tech", "mic", "麦克风"], ["tech", "speaker", "音箱"], ["tech", "tv", "电视"],
+    ["tech", "gamepad-2", "游戏"], ["tech", "wifi", "无线"], ["tech", "bluetooth", "蓝牙"], ["tech", "signal", "信号"],
+    ["tech", "battery-full", "电池"], ["tech", "zap", "闪电"], ["tech", "plug", "插头"], ["tech", "cloud", "云"],
+    ["tech", "server", "服务器"], ["tech", "database", "数据库"], ["tech", "hard-drive", "硬盘"], ["tech", "code", "代码"],
+    ["tech", "terminal", "终端"], ["tech", "bot", "机器人"], ["tech", "brain", "大脑"], ["tech", "sparkles", "闪耀"],
+    ["tech", "scan-face", "人脸识别"], ["tech", "fingerprint-pattern", "指纹"], ["tech", "lock", "锁"], ["tech", "qr-code", "二维码"],
+    ["tech", "globe", "全球"], ["tech", "satellite", "卫星"], ["tech", "radar", "雷达"], ["tech", "atom", "原子"],
+    ["tech", "microscope", "显微镜"], ["tech", "flask-conical", "实验"], ["tech", "settings", "设置"], ["tech", "wrench", "工具"],
+
+    ["data", "chart-column", "柱状图"], ["data", "chart-bar", "条形图"], ["data", "chart-line", "折线图"], ["data", "chart-pie", "饼图"],
+    ["data", "chart-area", "面积图"], ["data", "chart-scatter", "散点图"], ["data", "trending-up", "上升"], ["data", "trending-down", "下降"],
+    ["data", "activity", "波动"], ["data", "gauge", "仪表盘"], ["data", "percent", "百分比"], ["data", "sigma", "合计"],
+    ["data", "calculator", "计算器"], ["data", "table", "表格"], ["data", "layout-dashboard", "看板"], ["data", "list-checks", "核对"],
+    ["data", "funnel", "筛选"], ["data", "search", "搜索"], ["data", "layers", "图层"], ["data", "network", "网络"],
+    ["data", "git-branch", "分支"], ["data", "workflow", "流程"], ["data", "milestone", "里程碑"], ["data", "map", "地图"],
+
+    ["people", "user", "用户"], ["people", "users", "团队"], ["people", "user-plus", "新增用户"], ["people", "user-check", "已认证"],
+    ["people", "contact", "名片"], ["people", "face-slightly-smiling", "笑脸"], ["people", "heart-handshake", "关怀"], ["people", "baby", "儿童"],
+    ["people", "graduation-cap", "教育"], ["people", "book-open", "书本"], ["people", "school", "学校"], ["people", "message-circle", "消息"],
+    ["people", "messages-square", "对话"], ["people", "mail", "邮件"], ["people", "phone", "电话"], ["people", "send", "发送"],
+    ["people", "share-2", "分享"], ["people", "megaphone", "宣传"], ["people", "bell", "通知"], ["people", "thumbs-up", "点赞"],
+    ["people", "star", "星标"], ["people", "heart", "喜欢"], ["people", "eye", "浏览"], ["people", "at-sign", "提及"],
+
+    ["arrows", "arrow-right", "向右"], ["arrows", "arrow-left", "向左"], ["arrows", "arrow-up", "向上"], ["arrows", "arrow-down", "向下"],
+    ["arrows", "arrow-up-right", "右上"], ["arrows", "arrow-down-right", "右下"], ["arrows", "move-right", "长箭头"], ["arrows", "chevrons-right", "快进"],
+    ["arrows", "chevron-right", "下一步"], ["arrows", "circle-arrow-right", "圆形箭头"], ["arrows", "refresh-cw", "循环"], ["arrows", "rotate-cw", "旋转"],
+    ["arrows", "repeat", "重复"], ["arrows", "shuffle", "交叉"], ["arrows", "arrow-left-right", "双向"], ["arrows", "arrow-up-down", "上下"],
+    ["arrows", "expand", "展开"], ["arrows", "shrink", "收缩"], ["arrows", "move", "移动"], ["arrows", "corner-down-right", "转折"],
+    ["arrows", "undo-2", "返回"], ["arrows", "redo-2", "前进"], ["arrows", "split", "分流"],
+
+    ["symbols", "check", "对勾"], ["symbols", "circle-check", "完成"], ["symbols", "x", "叉"], ["symbols", "circle-x", "错误"],
+    ["symbols", "plus", "加号"], ["symbols", "minus", "减号"], ["symbols", "circle-plus", "添加"], ["symbols", "info", "信息"],
+    ["symbols", "circle-question-mark", "问号"], ["symbols", "circle-alert", "注意"], ["symbols", "triangle-alert", "警告"], ["symbols", "ban", "禁止"],
+    ["symbols", "quote", "引号"], ["symbols", "hash", "井号"], ["symbols", "infinity", "无限"], ["symbols", "circle", "圆"],
+    ["symbols", "square", "方块"], ["symbols", "triangle", "三角"], ["symbols", "hexagon", "六边形"], ["symbols", "diamond", "菱形"],
+    ["symbols", "shield", "盾牌"], ["symbols", "flame", "火焰"], ["symbols", "sparkle", "星光"], ["symbols", "badge-percent", "折扣"],
+    ["symbols", "copyright", "版权"], ["symbols", "map-pin", "定位"], ["symbols", "link", "链接"], ["symbols", "paperclip", "附件"],
+
+    ["life", "house", "家"], ["life", "car", "汽车"], ["life", "plane", "飞机"], ["life", "train-front", "列车"],
+    ["life", "bike", "自行车"], ["life", "ship", "轮船"], ["life", "coffee", "咖啡"], ["life", "utensils", "餐饮"],
+    ["life", "pizza", "披萨"], ["life", "wine", "红酒"], ["life", "gift", "礼物"], ["life", "party-popper", "庆祝"],
+    ["life", "cake", "蛋糕"], ["life", "music", "音乐"], ["life", "film", "电影"], ["life", "palette", "调色板"],
+    ["life", "brush", "画笔"], ["life", "image", "图片"], ["life", "sun", "太阳"], ["life", "moon", "月亮"],
+    ["life", "cloud-sun", "天气"], ["life", "snowflake", "雪花"], ["life", "leaf", "叶子"], ["life", "tree-pine", "松树"],
+    ["life", "flower-2", "花"], ["life", "mountain", "山"], ["life", "waves-horizontal", "海浪"], ["life", "droplet", "水滴"],
+    ["life", "dumbbell", "健身"], ["life", "heart-pulse", "健康"], ["life", "stethoscope", "医疗"], ["life", "pill", "药品"],
+    ["life", "paw-print", "宠物"], ["life", "footprints", "足迹"], ["life", "tent", "露营"], ["life", "compass", "指南针"]
+  ]
+}

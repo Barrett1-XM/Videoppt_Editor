@@ -6,6 +6,7 @@ import { normalizeMotions, normalizePace } from '../motion/motion';
 import { normalizeCamera } from '../camera/camera';
 import { normalizeTransition } from '../transitions/catalog';
 import { normalizeMusic } from '../music/catalog';
+import { normalizeObjects } from '../objects/normalize';
 import { TemplateCatalog } from '../templates/catalog';
 import { normalizeFontId, normalizeLookId } from '../looks/catalog';
 import type { Presentation, Slide, Theme } from './types';
@@ -60,6 +61,8 @@ export function normalizePresentation(p: Presentation): Presentation {
     if (camera) slide.camera = camera;
     const transition = normalizeTransition(s.transition);
     if (transition) slide.transition = transition;
+    const objects = normalizeObjects(s.objects);
+    if (objects) slide.objects = objects;
     return slide;
   });
   const doc: Presentation = {

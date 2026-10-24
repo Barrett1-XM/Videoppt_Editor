@@ -62,6 +62,10 @@
   --color-danger-border: var(--red-200);
   --color-success: var(--green-600);
   --color-guide: var(--pink-500);
+  /* 画布上的选择：框选的底色、悬停虚线（叠在任意演示画面上） */
+  --color-selection-wash: rgb(79 99 255 / 0.12);
+  --color-screen-hint: rgb(255 255 255 / 0.75);
+  --color-screen-shade: rgb(0 0 0 / 0.45);
 
   /* 画布、放映、缩略图这些"放映画面"的底色永远是黑的 */
   --color-screen: #000000;
