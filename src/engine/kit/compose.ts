@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { easeInOutCubic, lerp, seg } from './easing';
+import { STAGE } from '../../core/layout/stage';
 
 /**
  * 构图工具：画面尺寸、安全区、网格排布、整体淡入。版式（同一种页面的不同摆法）都用这里的尺寸，
  * 保证所有页面的边距一致，换版式、换风格时东西不会贴边或出画。
  */
 
-/** 镜头在标准机位（z = 10，竖直视角 35°）时，z = 0 平面上画面的宽高（舞台单位） */
-export const STAGE = { w: 11.2, h: 6.3 } as const;
+/** 镜头在标准机位时 z = 0 平面上画面的宽高（舞台单位），定义在核心层，这里转出给效果用 */
+export { STAGE };
 
 /**
  * 安全区：文字和图片都放在这个范围内（左右各留约 6%，上下各留约 7%），

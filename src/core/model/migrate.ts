@@ -24,6 +24,8 @@ const STEPS: Record<number, (d: Raw) => Raw> = {
   // v4 → v5（2026-10 版式）：页面多了可选的 variant、look；要点、团队、时间线、图表的条目从编号字段
   // （h1、d1……）改成数组，条数可变
   4: (d) => ({ ...d, schemaVersion: 5, slides: ((d.slides as Raw[]) ?? []).map(listsFromNumberedFields) }),
+  // v5 → v6（2026-10 自由画布）：页面多了可选的 objects（自由元素），缺省即没有，旧数据不需要转换
+  5: (d) => ({ ...d, schemaVersion: 6 }),
 };
 
 /** 编号字段 → 数组。末尾整条为空的条目去掉（旧的大纲导入会留下空的第 3 条），由校验补足最少条数 */

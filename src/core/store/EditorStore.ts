@@ -2,7 +2,7 @@ import type { Presentation } from '../model/types';
 import type { Command } from '../commands/types';
 import { History } from '../history/History';
 import { findSlide } from '../model/queries';
-import { EffectCatalog } from '../effects/catalog';
+import { expandGroups, hasItem } from '../objects/items';
 
 /**
  * 编辑器状态仓库：文档 + 选择 + 历史。
@@ -13,10 +13,10 @@ export interface EditorState {
   doc: Presentation;
   selectedId: string | null;
   /**
-   * 当前页里选中的元素（画布上的选择框）。只是界面状态，不进撤销历史；
-   * 切换页面或元素不存在了（换效果、撤销）时自动清空。
+   * 当前页里选中的东西（效果元素和自由元素的引用，见 core/objects/items.ts）。只是界面状态，不进撤销历史；
+   * 切换页面时清空，不存在了的（换效果、删除、撤销）自动去掉。选中组合里的一个等于选中整组。
    */
-  selectedElement: string | null;
+  selection: readonly string[];
   canUndo: boolean;
   canRedo: boolean;
   undoLabel?: string;
@@ -26,6 +26,9 @@ export interface EditorState {
 }
 
 type Snapshot = { doc: Presentation; selectedId: string | null };
+
+const NONE: readonly string[] = Object.freeze([]);
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 type Listener = () => void;
 
 export class EditorStore {
@@ -34,7 +37,7 @@ export class EditorStore {
   private listeners = new Set<Listener>();
 
   constructor(doc: Presentation) {
-    this.state = this.compose(doc, doc.slides[0]?.id ?? null, null, 0);
+    this.state = this.compose(doc, doc.slides[0]?.id ?? null, NONE, 0);
   }
 
   getState = (): EditorState => this.state;
@@ -50,20 +53,21 @@ export class EditorStore {
     if (after === before) return;
     this.history.record({ doc: before, selectedId: this.state.selectedId }, cmd.label, cmd.mergeKey);
     const sel = cmd.select?.(after, before);
-    this.set(after, sel === undefined ? this.state.selectedId : sel, this.state.revision + 1);
+    const items = cmd.selectItems?.(after);
+    this.set(after, sel === undefined ? this.state.selectedId : sel, this.state.revision + 1, items ?? this.state.selection);
   };
 
   select = (id: string | null) => {
     if (id === this.state.selectedId) return;
     this.history.seal();
-    this.set(this.state.doc, id, this.state.revision, null);
+    this.set(this.state.doc, id, this.state.revision, NONE);
   };
 
-  /** 选中当前页里的一个元素（null 取消选择） */
-  selectElement = (key: string | null) => {
-    if (key === this.state.selectedElement) return;
+  /** 选中当前页里的这些东西（空数组 = 取消选择） */
+  setSelection = (refs: readonly string[]) => {
+    if (sameList(refs, this.state.selection)) return;
     this.history.seal();
-    this.set(this.state.doc, this.state.selectedId, this.state.revision, key);
+    this.set(this.state.doc, this.state.selectedId, this.state.revision, refs);
   };
 
   undo = () => this.restore(this.history.undo(this.snapshot()));
@@ -84,20 +88,23 @@ export class EditorStore {
     this.set(s.doc, s.selectedId, this.state.revision + 1);
   }
 
-  private set(doc: Presentation, selectedId: string | null, revision: number, element = this.state.selectedElement) {
-    this.state = this.compose(doc, selectedId, element, revision);
+  private set(doc: Presentation, selectedId: string | null, revision: number, items = this.state.selection) {
+    const prev = this.state;
+    const next = this.compose(doc, selectedId, items, revision);
+    // 选择没变时沿用原数组，订阅选择的界面不会白白重画
+    this.state = sameList(prev.selection, next.selection) ? { ...next, selection: prev.selection } : next;
     this.listeners.forEach((l) => l());
   }
 
-  private compose(doc: Presentation, selectedId: string | null, element: string | null, revision: number): EditorState {
+  private compose(doc: Presentation, selectedId: string | null, items: readonly string[], revision: number): EditorState {
     // 选择的页面不存在时（被删、撤销后）自动落到第一页
     const slide = findSlide(doc, selectedId) ?? doc.slides[0];
     const sel = slide?.id ?? null;
-    // 选中的元素必须是这一页的效果声明过的元素
-    const hasElement = !!element && sel === selectedId && !!EffectCatalog.get(slide.effect)?.elements.some((e) => e.key === element);
+    // 选中的东西必须在这一页里；页面变了就清空
+    const selection = slide && sel === selectedId && items.length ? expandGroups(slide, items.filter((r) => hasItem(slide, r))) : NONE;
     const h = this.history;
     return {
-      doc, selectedId: sel, selectedElement: hasElement ? element : null, revision,
+      doc, selectedId: sel, selection, revision,
       canUndo: h?.canUndo ?? false, canRedo: h?.canRedo ?? false,
       undoLabel: h?.undoLabel, redoLabel: h?.redoLabel,
     };

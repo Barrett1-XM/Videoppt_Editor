@@ -4,7 +4,7 @@
  */
 
 /** 文档结构的版本号。改动结构时 +1，并在 migrate.ts 里补一步迁移。 */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** 列表里的一条（一条要点、一位成员、一个节点……），字段由效果元数据的 list 字段定义 */
 export type PropItem = Record<string, string | number>;
@@ -36,6 +36,11 @@ export interface Slide {
   camera?: CameraSpec;
   /** 进入这一页时的转场。没有 = 黑场过渡（或模板给的默认） */
   transition?: TransitionSpec;
+  /**
+   * 自由元素（v6 起）：用户自己插入的文字、形状、线条、图片、图标，叠在效果画面之上。
+   * 数组顺序就是叠放顺序，后面的在上层。没有 = 这一页只有效果自己的内容。
+   */
+  objects?: SlideObject[];
 }
 
 /** 三维向量 [x, y, z]（舞台单位） */
@@ -111,6 +116,139 @@ export interface ElementLayout {
   /** 隐藏这个元素 */
   hidden?: boolean;
 }
+
+// ---------- 自由元素（v6 起） ----------
+
+/**
+ * 自由元素的颜色：#rrggbb，或者跟随画面风格的颜色名（accent、heading、body……，见 core/objects/colors.ts）。
+ * 用风格颜色时，换画面风格、换主题色，元素会跟着变。
+ */
+export type ColorValue = string;
+
+/** 文字样式。字号等长度都是舞台单位（画面宽约 11.2） */
+export interface TextStyle {
+  /** 字体：'heading' / 'body' 跟随画面风格的标题、正文字体，或字体目录里的 id。缺省 = 'body' */
+  font?: string;
+  /** 字高 */
+  size: number;
+  /** 字重。缺省 = 字体在画面风格里的默认字重 */
+  weight?: number;
+  italic?: boolean;
+  underline?: boolean;
+  /** 缺省：文本框是风格的正文色，形状里的字是白色 */
+  color?: ColorValue;
+  /** 缺省：文本框靠左，形状里居中 */
+  align?: 'left' | 'center' | 'right';
+  /** 行距，以字号为单位。缺省 1.4 */
+  lineHeight?: number;
+  /** 字间距，以字号为单位。缺省 0 */
+  spacing?: number;
+}
+
+/** 描边（形状、图片）或线条本身 */
+export interface StrokeStyle {
+  color: ColorValue;
+  /** 线宽 */
+  width: number;
+  /** 缺省实线 */
+  dash?: 'dash' | 'dot';
+}
+
+/** 投影 */
+export interface ShadowStyle {
+  color: ColorValue;
+  /** 0～1 */
+  opacity: number;
+  /** 模糊半径 */
+  blur: number;
+  /** 偏移，向右、向下为正 */
+  dx: number;
+  dy: number;
+}
+
+/** 所有自由元素共有的字段 */
+export interface ObjectBase {
+  id: string;
+  /** 中心位置。和效果一样用舞台坐标：原点在画面中心，向右、向上为正 */
+  x: number;
+  y: number;
+  /** 宽度（线条是长度） */
+  w: number;
+  /** 旋转角度（度），顺时针为正，和界面上看到的一致 */
+  rotation?: number;
+  /** 0～1，缺省 1 */
+  opacity?: number;
+  /** 锁定后不能在画面上拖动、缩放 */
+  locked?: boolean;
+  hidden?: boolean;
+  /** 用户起的名字（图层列表里显示）。没有 = 按内容自动起名 */
+  name?: string;
+  /** 组合：同一个组的元素一起选中、一起移动 */
+  group?: string;
+  /** 入场动画。没有 = 跟着页面一起出现 */
+  motion?: EnterMotion;
+}
+
+/** 文本框：宽度固定、高度随内容自动变化 */
+export interface TextObject extends ObjectBase {
+  kind: 'text';
+  text: string;
+  style: TextStyle;
+}
+
+/** 形状，可以在里面打字 */
+export interface ShapeObject extends ObjectBase {
+  kind: 'shape';
+  /** 形状种类，见 core/objects/shapes.ts */
+  shape: string;
+  h: number;
+  /** 填充色，'none' = 不填充。缺省 = 主题色 */
+  fill?: ColorValue;
+  stroke?: StrokeStyle;
+  /** 圆角半径（只对圆角矩形有效） */
+  radius?: number;
+  shadow?: ShadowStyle;
+  text?: string;
+  textStyle?: TextStyle;
+}
+
+/** 线条端点的样式 */
+export type LineCap = 'none' | 'arrow' | 'dot';
+
+/** 线条：从左端到右端水平画 w 长，再按 rotation 旋转 */
+export interface LineObject extends ObjectBase {
+  kind: 'line';
+  stroke: StrokeStyle;
+  /** 两端的样式，缺省 'none' */
+  start?: LineCap;
+  end?: LineCap;
+}
+
+export interface ImageObject extends ObjectBase {
+  kind: 'image';
+  /** 图片数据（data URL，和效果里的图片字段一样） */
+  src: string;
+  h: number;
+  /** cover 裁满框（缺省），contain 完整放下 */
+  fit?: 'cover' | 'contain';
+  radius?: number;
+  stroke?: StrokeStyle;
+  shadow?: ShadowStyle;
+}
+
+/** 图标（线条图标库，见 core/icons） */
+export interface IconObject extends ObjectBase {
+  kind: 'icon';
+  icon: string;
+  h: number;
+  /** 缺省 = 主题色 */
+  color?: ColorValue;
+  /** 线条粗细倍数，缺省 1 */
+  weight?: number;
+}
+
+export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject;
+export type ObjectKind = SlideObject['kind'];
 
 export interface Theme {
   /** 强调色（#rrggbb），所有效果共用 */

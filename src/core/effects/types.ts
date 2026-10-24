@@ -73,7 +73,8 @@ export interface VariantDef {
   sketch: readonly SketchBox[];
 }
 
-export type EffectCategory = 'opening' | 'content' | 'data' | 'closing';
+/** 页面用途：开场和分隔、内容、数据、结尾，以及自由排版（空白页） */
+export type EffectCategory = 'opening' | 'content' | 'data' | 'closing' | 'free';
 
 export interface EffectMeta {
   type: string;

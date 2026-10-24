@@ -61,7 +61,13 @@ export interface TextOptions {
   family?: string;
   /** 扫光强度倍数（画面风格决定，浅色风格为 0） */
   sweepGain?: number;
+  italic?: boolean;
+  /** 下划线（跟着每个字切开，逐字动画时下划线也一段一段出现） */
+  underline?: boolean;
 }
+
+/** canvas 用的字体串 */
+const fontString = (o: TextOptions, px: number) => `${o.italic ? 'italic ' : ''}${o.weight ?? 700} ${px}px ${o.family ?? FONT_STACK}`;
 
 /**
  * 一行文字。整行画进一张贴图，但每个字是一个独立的面片（UV 切片），
@@ -77,7 +83,7 @@ export class TextLine {
   constructor(text: string, o: TextOptions) {
     const px = 160;
     const spacing = (o.spacing ?? 0) * px;
-    const font = `${o.weight ?? 700} ${px}px ${o.family ?? FONT_STACK}`;
+    const font = fontString(o, px);
     this.sweepGain = o.sweepGain ?? 1;
     const c = document.createElement('canvas');
     const ctx = c.getContext('2d')!;
@@ -85,8 +91,11 @@ export class TextLine {
     const glyphs = Array.from(text || ' ');
     const widths = glyphs.map((g) => ctx.measureText(g).width + spacing);
     const total = Math.max(1, widths.reduce((a, b) => a + b, 0));
+    // 斜体的最后一个字会向右探出去，贴图右边多留一点，算在最后一个字的面片里
+    const tail = o.italic ? px * 0.25 : 0;
+    const span = total + tail;
     const h = Math.round(px * 1.35);
-    c.width = Math.ceil(total);
+    c.width = Math.ceil(span);
     c.height = h;
     ctx.font = font;
     ctx.textBaseline = 'middle';
@@ -101,6 +110,7 @@ export class TextLine {
       ctx.fillText(g, x + spacing / 2, h / 2);
       x += widths[i];
     });
+    if (o.underline) ctx.fillRect(0, h / 2 + px * 0.42, total, Math.max(2, px * 0.06));
     this.tex = canvasTexture(c);
 
     const scale = o.size / px;
@@ -108,9 +118,10 @@ export class TextLine {
     let cx = -this.width / 2;
     let u = 0;
     glyphs.forEach((_, i) => {
-      const w = widths[i] * scale;
+      const own = widths[i] + (i === glyphs.length - 1 ? tail : 0);
+      const w = own * scale;
       const geo = new THREE.PlaneGeometry(w, h * scale);
-      const u0 = u / total, u1 = (u + widths[i]) / total;
+      const u0 = u / span, u1 = (u + own) / span;
       const uv = geo.attributes.uv as THREE.BufferAttribute;
       for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) === 0 ? u0 : u1);
       const mat = makeTextMaterial(this.tex);
@@ -119,7 +130,7 @@ export class TextLine {
       mesh.position.x = baseX;
       this.group.add(mesh);
       this.chars.push({ mesh, mat, baseX });
-      cx += w;
+      cx += widths[i] * scale;
       u += widths[i];
     });
     // 让入场动画的"逐字"预设能找到每个字
@@ -156,11 +167,16 @@ export class TextLine {
  * 英文单词和数字不从中间拆开（单词比一整行还长时才拆）。
  */
 export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  return wrapBy(text, maxW, (s) => ctx.measureText(s).width);
+}
+
+/** 同 wrapText，宽度由 measure 给出（例如带字间距的 TextLine 排法，见 measureLine） */
+export function wrapBy(text: string, maxW: number, measure: (s: string) => number): string[] {
   const lines: string[] = [];
   let line = '';
   for (const ch of Array.from(text)) {
     if (ch === '\n') { lines.push(line); line = ''; continue; }
-    if (ctx.measureText(line + ch).width <= maxW || !line) { line += ch; continue; }
+    if (measure(line + ch) <= maxW || !line) { line += ch; continue; }
     if (NO_LINE_START.test(ch)) { line += ch; continue; }
     const chars = Array.from(line);
     let start = chars.length;
@@ -185,7 +201,7 @@ let measureCtx: CanvasRenderingContext2D | null = null;
 export function measureLine(text: string, o: TextOptions): number {
   const px = 160;
   measureCtx ??= document.createElement('canvas').getContext('2d')!;
-  measureCtx.font = `${o.weight ?? 700} ${px}px ${o.family ?? FONT_STACK}`;
+  measureCtx.font = fontString(o, px);
   const spacing = (o.spacing ?? 0) * px;
   let w = 0;
   for (const g of Array.from(text || ' ')) w += measureCtx.measureText(g).width + spacing;

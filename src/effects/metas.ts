@@ -15,10 +15,11 @@ import { meta as stats } from './stats/meta';
 import { meta as quote } from './quote/meta';
 import { meta as pricing } from './pricing/meta';
 import { meta as contact } from './contact/meta';
+import { meta as blank } from './blank/meta';
 
 /** 顺序和 BUILTIN_EFFECTS 一致 */
 export const BUILTIN_METAS = [
-  title, section, reveal, imagetext, photo, number, stats, bullets, team, timeline, compare, chart, quote, pricing, contact, outro,
+  title, section, reveal, imagetext, photo, number, stats, bullets, team, timeline, compare, chart, quote, pricing, contact, outro, blank,
 ];
 
 export function registerEffectMetas() {

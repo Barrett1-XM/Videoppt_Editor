@@ -1,0 +1,195 @@
+import * as THREE from 'three';
+import type { SlideObject } from '../../core/model/types';
+import { OBJECT_ENTER_AT } from '../../core/objects/items';
+import { resolveMotion, type ResolvedMotion } from '../../core/motion/motion';
+import { disposeTree } from '../kit/dispose';
+import type { LookStyle } from '../look';
+import { applyEnterMotion } from '../motion/apply';
+import { dragDeltaOf, projectToScreen, screenToPlane, type ScreenPoint, type ScreenRect, rectOfPoints } from '../stageGeometry';
+import { buildObject, type BuiltObject } from './build';
+
+/**
+ * 一页的自由元素层：叠在效果画面之上，每个元素一个"槽位"。
+ *
+ * 槽位（Group）的位置、旋转、显示隐藏、入场动画由这里按文档设置；槽位里的内容由 build.ts 画出来。
+ * 只有内容（文字、样式、大小……）变了才重画这个元素，拖动、旋转只改槽位的变换，所以编辑时很轻。
+ * 和效果一样，画面是时间的纯函数：入场动画在渲染前叠加上去，画完立即还原。
+ */
+
+/** 自由元素画在效果内容之后（叠放顺序靠 renderOrder，数组后面的在上面） */
+const RENDER_ORDER_BASE = 1000;
+/** 线条很细，点选时框的上下各放宽这么多（舞台单位） */
+const PICK_SLOP = 0.08;
+
+interface Slot {
+  group: THREE.Group;
+  content?: BuiltObject;
+  /** 当前内容是按什么画的（不含位置、旋转这些槽位上的属性） */
+  contentKey: string;
+  /** 正在画的内容的序号：更新的请求到了，旧的结果就作废 */
+  token: number;
+  motion?: ResolvedMotion;
+}
+
+/** 内容相关的字段：这些变了才需要重画 */
+function contentKeyOf(o: SlideObject, styleKey: string): string {
+  const { id: _id, x: _x, y: _y, rotation: _r, hidden: _h, locked: _l, name: _n, group: _g, motion: _m, ...content } = o;
+  return styleKey + JSON.stringify(content);
+}
+
+export class ObjectLayer {
+  readonly root = new THREE.Group();
+  private slots = new Map<string, Slot>();
+  /** 从下到上的顺序 */
+  private order: string[] = [];
+  private hidden = new Set<string>();
+  /** 正在画面上直接编辑文字的元素：编辑框盖在上面，画面里先不画它 */
+  private suppressed: string | null = null;
+
+  constructor() {
+    this.root.name = 'objects';
+  }
+
+  /**
+   * 按文档同步元素。位置、旋转、显示隐藏、入场动画立即生效；内容变了的元素重画，
+   * 返回的 Promise 在重画完成后兑现（导出、缩略图要等它，编辑时不必等）。
+   * styleKey 标识画面风格（风格、主题色、字体），风格变了所有元素都要重画。
+   */
+  sync(objects: readonly SlideObject[] | undefined, style: LookStyle, styleKey: string): Promise<void> {
+    const list = objects ?? [];
+    const alive = new Set(list.map((o) => o.id));
+    for (const [id, slot] of this.slots) if (!alive.has(id)) this.drop(id, slot);
+    this.order = list.map((o) => o.id);
+    this.hidden = new Set(list.filter((o) => o.hidden).map((o) => o.id));
+    const jobs: Promise<void>[] = [];
+    list.forEach((o, i) => {
+      let slot = this.slots.get(o.id);
+      if (!slot) {
+        slot = { group: new THREE.Group(), contentKey: '', token: 0 };
+        slot.group.name = `object:${o.id}`;
+        this.slots.set(o.id, slot);
+        this.root.add(slot.group);
+      }
+      slot.group.position.set(o.x, o.y, 0);
+      slot.group.rotation.set(0, 0, (-(o.rotation ?? 0) * Math.PI) / 180);
+      slot.group.visible = !o.hidden && o.id !== this.suppressed;
+      slot.motion = o.motion ? resolveMotion(o.motion, OBJECT_ENTER_AT) : undefined;
+      setRenderOrder(slot.group, RENDER_ORDER_BASE + i);
+      const key = contentKeyOf(o, styleKey);
+      if (key !== slot.contentKey) jobs.push(this.rebuild(slot, o, style, key, RENDER_ORDER_BASE + i));
+    });
+    return Promise.all(jobs).then(() => {});
+  }
+
+  private async rebuild(slot: Slot, o: SlideObject, style: LookStyle, key: string, order: number) {
+    const token = ++slot.token;
+    slot.contentKey = key;
+    const built = await buildObject(o, style);
+    if (token !== slot.token || this.slots.get(o.id) !== slot) {
+      disposeTree(built.object);
+      return;
+    }
+    if (slot.content) {
+      slot.group.remove(slot.content.object);
+      disposeTree(slot.content.object);
+    }
+    slot.content = built;
+    slot.group.add(built.object);
+    setRenderOrder(slot.group, order);
+  }
+
+  private drop(id: string, slot: Slot) {
+    slot.token++;
+    this.root.remove(slot.group);
+    if (slot.content) disposeTree(slot.content.object);
+    this.slots.delete(id);
+  }
+
+  clear() {
+    for (const [id, slot] of this.slots) this.drop(id, slot);
+    this.order = [];
+  }
+
+  /** 暂时不画某个元素（null = 恢复），用于画面上直接编辑文字 */
+  suppress(id: string | null) {
+    if (this.suppressed === id) return;
+    const prev = this.suppressed;
+    this.suppressed = id;
+    for (const k of [prev, id]) {
+      const slot = k ? this.slots.get(k) : undefined;
+      if (slot) slot.group.visible = !this.hidden.has(k!) && k !== id;
+    }
+  }
+
+  /** 在时间 t 把入场动画叠加上去；画完这一帧后调用返回的函数还原 */
+  applyMotions(t: number): () => void {
+    const undo: (() => void)[] = [];
+    for (const slot of this.slots.values()) if (slot.motion && slot.group.visible) undo.push(applyEnterMotion(slot.group, slot.motion, t));
+    return () => undo.forEach((u) => u());
+  }
+
+  /** 元素什么时候（动画时间）入场完毕（出画检查用） */
+  settledAt(id: string): number {
+    const m = this.slots.get(id)?.motion;
+    return m ? m.delay + m.duration : 0;
+  }
+
+  /** 从上到下的 id（点选时上面的优先） */
+  idsTopFirst(): string[] {
+    return [...this.order].reverse();
+  }
+
+  /** 元素框的实际大小（文本框的高度由内容决定）；还没画好时返回 null */
+  size(id: string): { w: number; h: number } | null {
+    const c = this.slots.get(id)?.content;
+    return c ? { w: c.w, h: c.h } : null;
+  }
+
+  /** 元素框四个角在画面上的位置：左上、右上、右下、左下（跟着元素旋转） */
+  corners(id: string, camera: THREE.Camera): ScreenPoint[] | null {
+    const slot = this.slots.get(id);
+    if (!slot?.content || !slot.group.visible) return null;
+    const { w, h } = slot.content;
+    camera.updateMatrixWorld();
+    slot.group.updateWorldMatrix(true, false);
+    const pts: ScreenPoint[] = [];
+    for (const [x, y] of [[-w / 2, h / 2], [w / 2, h / 2], [w / 2, -h / 2], [-w / 2, -h / 2]]) {
+      const p = projectToScreen(new THREE.Vector3(x, y, 0).applyMatrix4(slot.group.matrixWorld), camera);
+      if (!p) return null;
+      pts.push(p);
+    }
+    return pts;
+  }
+
+  /** 元素在画面上的外接矩形 */
+  rect(id: string, camera: THREE.Camera): ScreenRect | null {
+    const c = this.corners(id, camera);
+    return c ? rectOfPoints(c) : null;
+  }
+
+  /** 画面上这一点落在哪个元素上（按元素自己的框精确判断，旋转过的也准；上层优先） */
+  pick(p: ScreenPoint, camera: THREE.Camera): string | null {
+    for (const id of this.idsTopFirst()) {
+      const slot = this.slots.get(id)!;
+      if (!slot.content || !slot.group.visible) continue;
+      slot.group.updateWorldMatrix(true, false);
+      const hit = screenToPlane(p, slot.group.getWorldPosition(new THREE.Vector3()).z, camera);
+      if (!hit) continue;
+      slot.group.worldToLocal(hit);
+      const { w, h } = slot.content;
+      const slopY = h < PICK_SLOP * 2 ? PICK_SLOP : 0;
+      if (Math.abs(hit.x) <= w / 2 && Math.abs(hit.y) <= h / 2 + slopY) return id;
+    }
+    return null;
+  }
+
+  /** 画面上的一次拖动换算成元素位置（舞台坐标）的变化 */
+  dragDelta(id: string, from: ScreenPoint, to: ScreenPoint, camera: THREE.Camera): [number, number] {
+    const slot = this.slots.get(id);
+    return slot ? dragDeltaOf(slot.group, from, to, camera) : [0, 0];
+  }
+}
+
+function setRenderOrder(root: THREE.Object3D, order: number) {
+  root.traverse((o) => { o.renderOrder = order; });
+}
