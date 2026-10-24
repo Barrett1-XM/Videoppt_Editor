@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
+import type { LookStyle } from '../../engine/look';
 import {
-  TextLine, makeGlow, seg, lerp, easeOutCubic, easeInOutCubic, easeOutBack, disposeTree,
-  canvasTexture, makeTextMaterial, cssColor, FONT_STACK, excludeFromBounds,
+  seg, lerp, easeOutCubic, easeInOutCubic, easeOutBack, disposeTree, canvasTexture, makeTextMaterial, cssColor, excludeFromBounds,
 } from '../../engine/kit';
 import { formatNumber } from '../number/format';
 
 /** 一块每帧可重画的小文字贴图（用于柱子上方滚动的数值） */
-function liveLabel(color: string, size: number, sample: string) {
+function liveLabel(style: LookStyle, color: string, size: number, sample: string) {
   const px = 140;
   const c = document.createElement('canvas');
   const g = c.getContext('2d')!;
-  const font = `800 ${px}px ${FONT_STACK}`;
+  const font = style.font('display', px, 800);
   g.font = font;
   c.width = Math.ceil(g.measureText(sample).width * 1.3 + 20);
   c.height = Math.round(px * 1.3);
@@ -35,6 +35,7 @@ export const render: EffectRenderer = {
   type: 'compare',
   create(ctx, props) {
     const root = new THREE.Group();
+    const { style } = ctx;
     const lv = Math.max(0, Number(props.leftValue) || 0);
     const rv = Math.max(0, Number(props.rightValue) || 0);
     const unit = String(props.unit ?? '');
@@ -57,11 +58,11 @@ export const render: EffectRenderer = {
     const chartEl = ctx.element('chart', { y: chartY });
     root.add(chartEl);
 
-    const glow = makeGlow(ctx.accent, 7);
+    const glow = style.glow(ctx.accent, 7);
     glow.mesh.position.set(gap, -chartY, -1.5);
     chartEl.add(excludeFromBounds(glow.mesh));
 
-    const floor = makeGlow(ctx.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.6), 9);
+    const floor = style.glow(ctx.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.6), 9);
     floor.mat.opacity = 0.12;
     floor.mesh.rotation.x = -Math.PI / 2;
     floor.mesh.position.y = base;
@@ -75,36 +76,35 @@ export const render: EffectRenderer = {
       chartEl.add(m);
       return m;
     };
-    const leftMat = new THREE.MeshStandardMaterial({ color: 0x8a8f9a, roughness: 0.55, metalness: 0.2, transparent: true });
-    const rightMat = new THREE.MeshStandardMaterial({
-      color: ctx.accent, emissive: ctx.accent, emissiveIntensity: 0.3, roughness: 0.35, metalness: 0.2, transparent: true,
-    });
+    const leftMat = style.solidMaterial(new THREE.Color(style.additive ? 0x8a8f9a : 0xb9bcc4), 0);
+    const rightMat = style.solidMaterial(ctx.accent, 0.3);
     const left = mkBar(-gap, leftMat);
     const right = mkBar(gap, rightMat);
 
     const lh = (lv / maxV) * maxH, rh = (rv / maxV) * maxH;
-    const lLab = liveLabel('#c3c7d1', 0.42, formatNumber(maxV, dec) + unit);
-    const rLab = liveLabel('#ffffff', 0.42, formatNumber(maxV, dec) + unit);
+    const lLab = liveLabel(style, style.textColor('muted'), 0.42, formatNumber(maxV, dec) + unit);
+    const rLab = liveLabel(style, style.textColor('ink'), 0.42, formatNumber(maxV, dec) + unit);
     chartEl.add(lLab.mesh, rLab.mesh);
 
     const mkName = (s: string, x: number, color: string) => {
-      const l = new TextLine(s, { size: 0.26, weight: 500, color, spacing: 0.08 });
+      const l = style.text(s, 0.26, { weight: 500, spacing: 0.08, color });
       l.group.scale.setScalar(Math.min(1, 2.6 / l.width));
       l.group.position.set(x, base - 0.35, 0.4);
       chartEl.add(l.group);
       return l;
     };
-    const lName = mkName(String(props.leftLabel), -gap, '#a7abb5');
-    const rName = mkName(String(props.rightLabel), gap, cssColor(ctx.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.4)));
+    const lName = mkName(String(props.leftLabel), -gap, style.textColor('muted'));
+    const rName = mkName(String(props.rightLabel), gap, style.textColor('accent'));
 
-    const title = new TextLine(String(props.title), { size: 0.5, weight: 700, gradient: ['#ffffff', '#c9ccd6'], spacing: 0.06 });
-    title.group.scale.setScalar(Math.min(1, 9 / title.width));
-    const titleEl = ctx.element('title', { y: 2.25 });
+    const title = style.heading(String(props.title), 0.5);
+    const titleFit = Math.min(1, 9 / title.width);
+    title.group.scale.setScalar(titleFit);
+    const titleEl = ctx.element('title', { x: style.alignX(title.width * titleFit), y: 2.25 });
     titleEl.add(title.group);
     root.add(titleEl);
 
     const ratioText = lv > 0 && rv > lv ? `${formatNumber(rv / lv, rv / lv >= 10 ? 0 : 1)}×` : '';
-    const ratio = ratioText ? new TextLine(ratioText, { size: 0.9, weight: 800, color: cssColor(ctx.accent) }) : null;
+    const ratio = ratioText ? style.text(ratioText, 0.9, { display: true, weight: 800, color: cssColor(ctx.accent) }) : null;
     if (ratio) {
       ratio.group.position.set(gap + bw / 2 + 0.35 + ratio.width / 2, base + rh * 0.6, 0.3);
       chartEl.add(ratio.group);
@@ -126,7 +126,7 @@ export const render: EffectRenderer = {
         right.scale.y = Math.max(0.001, rh * rk);
         leftMat.opacity = Math.min(1, lk * 3);
         rightMat.opacity = Math.min(1, rk * 3);
-        rightMat.emissiveIntensity = 0.2 + 0.2 * easeOutCubic(seg(t, 3, 1)) + 0.05 * Math.sin(t * 2);
+        if (style.additive) rightMat.emissiveIntensity = 0.2 + 0.2 * easeOutCubic(seg(t, 3, 1)) + 0.05 * Math.sin(t * 2);
 
         lLab.draw(formatNumber(lv * lk, dec) + unit);
         rLab.draw(formatNumber(rv * rk, dec) + unit);

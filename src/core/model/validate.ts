@@ -6,6 +6,7 @@ import { normalizeCamera } from '../camera/camera';
 import { normalizeTransition } from '../transitions/catalog';
 import { normalizeMusic } from '../music/catalog';
 import { TemplateCatalog } from '../templates/catalog';
+import { normalizeFontId, normalizeLookId } from '../looks/catalog';
 import type { Presentation, Slide, Theme } from './types';
 import { SCHEMA_VERSION } from './types';
 import { createId } from './ids';
@@ -26,6 +27,10 @@ function normalizeTheme(raw: Partial<Theme> | undefined): Theme {
   const theme: Theme = { accent: HEX.test(raw?.accent ?? '') ? raw!.accent! : '#3d8bff' };
   const pace = normalizePace(raw?.pace);
   if (pace !== undefined) theme.pace = pace;
+  const look = normalizeLookId(raw?.look);
+  if (look) theme.look = look;
+  const font = normalizeFontId(raw?.font);
+  if (font) theme.font = font;
   return theme;
 }
 

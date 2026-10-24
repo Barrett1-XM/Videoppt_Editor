@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
-import {
-  TextLine, makeGlow, seg, lerp, easeOutCubic, easeInOutCubic, disposeTree, canvasTexture, seeded,
-} from '../../engine/kit';
+import { seg, lerp, easeOutCubic, easeInOutCubic, disposeTree, canvasTexture, seeded } from '../../engine/kit';
 
 /** Logo 收尾：四散的光点汇聚到中心，闪光后 Logo 出现，标语淡入 */
 export const render: EffectRenderer = {
   type: 'outro',
   create(ctx, props) {
     const root = new THREE.Group();
+    const { style } = ctx;
 
     // 汇聚粒子：起点散布在球壳上，终点是一个小光环
     const N = 900;
@@ -30,7 +29,7 @@ export const render: EffectRenderer = {
     geo.setAttribute('target', new THREE.BufferAttribute(to, 3));
     geo.setAttribute('delay', new THREE.BufferAttribute(delay, 1));
     const pMat = new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 }, color: { value: ctx.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.35) }, opacity: { value: 1 } },
+      uniforms: { time: { value: 0 }, color: { value: style.additive ? ctx.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.35) : ctx.accent.clone() }, opacity: { value: 1 } },
       vertexShader: /* glsl */ `
         uniform float time; attribute vec3 target; attribute float delay; varying float vA;
         void main() {
@@ -47,17 +46,22 @@ export const render: EffectRenderer = {
       fragmentShader: /* glsl */ `
         uniform vec3 color; uniform float opacity; varying float vA;
         void main() {
-          float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
-          gl_FragColor = vec4(color * a * vA * opacity, 1.0);
+          float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5)) * vA * opacity;
+          #ifdef ADDITIVE
+          gl_FragColor = vec4(color * a, 1.0);
+          #else
+          gl_FragColor = vec4(color, a);
+          #endif
         }`,
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+      defines: style.additive ? { ADDITIVE: '' } : {},
+      blending: style.blending, transparent: true, depthWrite: false,
     });
     root.add(new THREE.Points(geo, pMat));
 
-    const flash = makeGlow(new THREE.Color(1, 1, 1), 6);
+    const flash = style.glow(style.additive ? new THREE.Color(1, 1, 1) : ctx.accent, 6);
     flash.mesh.position.z = 0.5;
     root.add(flash.mesh);
-    const halo = makeGlow(ctx.accent, 9);
+    const halo = style.glow(ctx.accent, 9);
     halo.mesh.position.z = -1;
     root.add(halo.mesh);
 
@@ -76,7 +80,7 @@ export const render: EffectRenderer = {
       logo = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
       setLogoOpacity = (a) => { mat.opacity = a; };
     } else {
-      const brand = new TextLine(String(props.brand || ' '), { size: 1.2, weight: 800, gradient: ['#ffffff', '#c0c4cf'], spacing: 0.3 });
+      const brand = style.heading(String(props.brand || ' '), 1.2, { spacing: 0.3 });
       brand.group.scale.setScalar(Math.min(1, 8 / brand.width));
       logo = brand.group;
       setLogoOpacity = (a) => brand.setOpacity(a);
@@ -86,7 +90,7 @@ export const render: EffectRenderer = {
     logoEl.add(logo);
     root.add(logoEl);
 
-    const slogan = new TextLine(String(props.slogan), { size: 0.32, weight: 400, color: '#b9bdc8', spacing: 0.35 });
+    const slogan = style.text(String(props.slogan), 0.32, { role: 'muted', spacing: 0.35 });
     slogan.group.scale.setScalar(Math.min(1, 9 / slogan.width));
     const sloganEl = ctx.element('slogan', { y: -1.35 });
     sloganEl.add(slogan.group);

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { canvasTexture } from './canvas';
 import { seg, lerp, easeOutCubic } from './easing';
+import { SANS_STACK } from '../../core/fonts/catalog';
 
-export const FONT_STACK = '"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC",system-ui,sans-serif';
+/** 系统黑体。效果里请优先用 ctx.style 给的字体（跟随画面风格） */
+export const FONT_STACK = SANS_STACK;
 
 // ---------- 文字：带"扫光"的着色器材质 ----------
 
@@ -55,6 +57,10 @@ export interface TextOptions {
   gradient?: [string, string];
   /** 字间距，以字号为单位 */
   spacing?: number;
+  /** CSS font-family，缺省为系统黑体 */
+  family?: string;
+  /** 扫光强度倍数（画面风格决定，浅色风格为 0） */
+  sweepGain?: number;
 }
 
 /**
@@ -66,11 +72,13 @@ export class TextLine {
   chars: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; baseX: number }[] = [];
   width = 0;
   private tex: THREE.CanvasTexture;
+  private sweepGain: number;
 
   constructor(text: string, o: TextOptions) {
     const px = 160;
     const spacing = (o.spacing ?? 0) * px;
-    const font = `${o.weight ?? 700} ${px}px ${FONT_STACK}`;
+    const font = `${o.weight ?? 700} ${px}px ${o.family ?? FONT_STACK}`;
+    this.sweepGain = o.sweepGain ?? 1;
     const c = document.createElement('canvas');
     const ctx = c.getContext('2d')!;
     ctx.font = font;
@@ -122,7 +130,7 @@ export class TextLine {
   sweep(x: number, strength: number) {
     for (const ch of this.chars) {
       ch.mat.uniforms.sweepX.value = x;
-      ch.mat.uniforms.sweepStrength.value = strength;
+      ch.mat.uniforms.sweepStrength.value = strength * this.sweepGain;
     }
   }
 

@@ -3,7 +3,8 @@ import { seeded } from './random';
 
 // ---------- 背景粒子：位置完全由时间决定 ----------
 
-export function makeParticles(count: number, seed: number, color: THREE.Color, spread = 14, size = 0.06) {
+/** additive = false 时用普通混合（浅色背景上叠加发光看不见） */
+export function makeParticles(count: number, seed: number, color: THREE.Color, spread = 14, size = 0.06, additive = true) {
   const rnd = seeded(seed);
   const pos = new Float32Array(count * 3);
   const phase = new Float32Array(count);
@@ -36,9 +37,15 @@ export function makeParticles(count: number, seed: number, color: THREE.Color, s
       void main() {
         float d = length(gl_PointCoord - 0.5);
         float a = smoothstep(0.5, 0.0, d);
-        gl_FragColor = vec4(color * a * vA * opacity, 1.0);
+        float k = a * vA * opacity;
+        #ifdef ADDITIVE
+        gl_FragColor = vec4(color * k, 1.0);
+        #else
+        gl_FragColor = vec4(color, k);
+        #endif
       }`,
-    blending: THREE.AdditiveBlending,
+    defines: additive ? { ADDITIVE: '' } : {},
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     transparent: true,
     depthWrite: false,
   });

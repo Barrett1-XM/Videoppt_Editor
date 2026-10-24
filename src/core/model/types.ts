@@ -4,7 +4,7 @@
  */
 
 /** 文档结构的版本号。改动结构时 +1，并在 migrate.ts 里补一步迁移。 */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type PropValue = string | number;
 export type SlideProps = Record<string, PropValue>;
@@ -111,6 +111,10 @@ export interface Theme {
   accent: string;
   /** 整体节奏：所有动画的播放速度倍数，1 = 原速，越大越快。缺省为 1 */
   pace?: number;
+  /** 画面风格（背景、字体、卡片、光效），见 core/looks/catalog.ts。缺省为"暗夜辉光" */
+  look?: string;
+  /** 标题字体，见 core/fonts/catalog.ts。缺省 = 跟随画面风格 */
+  font?: string;
 }
 
 /** 一份演示文稿 */

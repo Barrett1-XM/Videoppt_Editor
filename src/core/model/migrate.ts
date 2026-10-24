@@ -19,6 +19,8 @@ const STEPS: Record<number, (d: Raw) => Raw> = {
   }),
   // v2 → v3（2026-10 布局层）：页面多了可选的 elements 字段，缺省即默认布局，旧数据不需要转换
   2: (d) => ({ ...d, schemaVersion: 3 }),
+  // v3 → v4（2026-10 画面风格）：主题多了可选的 look、font 字段，缺省即原来的暗夜辉光和系统黑体
+  3: (d) => ({ ...d, schemaVersion: 4 }),
 };
 
 export class MigrationError extends Error {}

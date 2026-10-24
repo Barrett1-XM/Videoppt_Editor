@@ -1,9 +1,6 @@
 import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
-import {
-  TextLine, makeGlow, makeParticles, seg, lerp, easeOutCubic, easeOutBack, easeInOutCubic, disposeTree, cssColor,
-  excludeFromBounds,
-} from '../../engine/kit';
+import { seg, lerp, easeOutCubic, easeOutBack, easeInOutCubic, disposeTree, excludeFromBounds } from '../../engine/kit';
 
 /** 四个节点的横向位置（舞台单位） */
 const XS = [-4.2, -1.4, 1.4, 4.2];
@@ -18,12 +15,14 @@ export const render: EffectRenderer = {
   type: 'timeline',
   create(ctx, props) {
     const root = new THREE.Group();
-    const { points, mat: pMat } = makeParticles(200, 33, ctx.accent, 14, 0.04);
-    root.add(points);
+    const { style } = ctx;
+    const bg = style.backdrop(33, 0.4);
+    root.add(bg.object);
 
-    const title = new TextLine(String(props.title), { size: 0.5, weight: 700, gradient: ['#ffffff', '#c9ccd6'], spacing: 0.06 });
-    title.group.scale.setScalar(Math.min(1, 9 / title.width));
-    const titleEl = ctx.element('title', { y: 2.3 });
+    const title = style.heading(String(props.title), 0.5);
+    const titleFit = Math.min(1, 9 / title.width);
+    title.group.scale.setScalar(titleFit);
+    const titleEl = ctx.element('title', { x: style.alignX(title.width * titleFit), y: 2.3 });
     titleEl.add(title.group);
     root.add(titleEl);
 
@@ -31,29 +30,28 @@ export const render: EffectRenderer = {
     const lineW = XS[3] - XS[0] + 2;
     const lineGeo = new THREE.PlaneGeometry(1, 0.035);
     lineGeo.translate(0.5, 0, 0); // 左端在原点，向右伸长
-    const lineMat = new THREE.MeshBasicMaterial({ color: ctx.accent, transparent: true, blending: THREE.AdditiveBlending });
+    const lineMat = new THREE.MeshBasicMaterial({ color: ctx.accent, transparent: true, blending: style.blending });
     const line = new THREE.Mesh(lineGeo, lineMat);
     line.position.set(XS[0] - 1, LINE_Y, 0);
     root.add(line);
-    const head = makeGlow(ctx.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.5), 1.4);
+    const head = style.glow(ctx.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.5), 1.4);
     root.add(head.mesh);
 
     // 节点：圆点 + 时间（上方）+ 事件（下方），锚点在圆点
-    const light = cssColor(ctx.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.35));
     const nodes = XS.map((x, i) => {
       const n = i + 1;
       const el = ctx.element('m' + n, { x, y: LINE_Y });
       root.add(el);
-      const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
+      const dotMat = new THREE.MeshBasicMaterial({ color: style.additive ? 0xffffff : ctx.accent, transparent: true });
       const dot = new THREE.Mesh(new THREE.CircleGeometry(0.12, 32), dotMat);
       el.add(dot);
-      const halo = makeGlow(ctx.accent, 1.6);
+      const halo = style.glow(ctx.accent, 1.6);
       el.add(excludeFromBounds(halo.mesh));
-      const date = new TextLine(String(props['date' + n] ?? ''), { size: 0.6, weight: 800, color: light });
+      const date = style.text(String(props['date' + n] ?? ''), 0.6, { display: true, weight: 800, role: 'accent' });
       date.group.scale.setScalar(Math.min(1, 2.4 / date.width));
       date.group.position.y = 0.72;
       el.add(date.group);
-      const text = new TextLine(String(props['text' + n] ?? ''), { size: 0.32, weight: 500, color: '#d5d8e0', spacing: 0.04 });
+      const text = style.text(String(props['text' + n] ?? ''), 0.32, { weight: 500, spacing: 0.04 });
       text.group.scale.setScalar(Math.min(1, 2.5 / text.width));
       text.group.position.y = -0.68;
       el.add(text.group);
@@ -67,8 +65,7 @@ export const render: EffectRenderer = {
         const cam = ctx.camera;
         cam.position.set(lerp(-3, 0.2, o), lerp(1.2, 0.2, o), lerp(11.5, 10.4, o));
         cam.lookAt(lerp(-1.5, 0, o), 0, 0);
-        pMat.uniforms.time.value = t;
-        pMat.uniforms.opacity.value = 0.4 * easeOutCubic(seg(t, 0, 1));
+        bg.update(t, 0.4 * easeOutCubic(seg(t, 0, 1)));
 
         title.revealRise(ctx.entranceTime('title', t), 0.2, 0.05, 0.8, 0.25);
 

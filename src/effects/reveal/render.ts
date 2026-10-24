@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
+import type { LookStyle } from '../../engine/look';
 import {
-  TextLine, makeGlow, makeParticles, seg, lerp, easeOutCubic, easeInOutCubic, disposeTree,
-  canvasTexture, roundRect, cssColor, FONT_STACK, excludeFromBounds,
+  seg, lerp, easeOutCubic, easeInOutCubic, disposeTree, canvasTexture, roundRect, cssColor, excludeFromBounds,
 } from '../../engine/kit';
 
 /** 把图片（或占位图）画成圆角卡片，同时生成一张渐隐的倒影 */
-function cardCanvases(img: HTMLImageElement | undefined, accent: THREE.Color) {
+function cardCanvases(img: HTMLImageElement | undefined, style: LookStyle) {
+  const accent = style.accent;
+  const dark = style.tone === 'dark';
   const W = img ? Math.min(1600, img.naturalWidth) : 1600;
   const H = img ? Math.round(W * (img.naturalHeight / img.naturalWidth)) : 1000;
   const c = document.createElement('canvas');
@@ -19,18 +21,18 @@ function cardCanvases(img: HTMLImageElement | undefined, accent: THREE.Color) {
   if (img) ctx.drawImage(img, 0, 0, W, H);
   else {
     const g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, '#1b1d24');
-    g.addColorStop(1, cssColor(accent.clone().multiplyScalar(0.55)));
+    g.addColorStop(0, dark ? '#1b1d24' : '#ffffff');
+    g.addColorStop(1, cssColor(dark ? accent.clone().multiplyScalar(0.55) : accent.clone().lerp(new THREE.Color(1, 1, 1), 0.7)));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.font = `600 ${H * 0.09}px ${FONT_STACK}`;
+    ctx.fillStyle = dark ? 'rgba(255,255,255,0.85)' : style.textColor('muted');
+    ctx.font = style.font('body', H * 0.09, 600);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('在右侧上传产品图', W / 2, H / 2);
   }
   ctx.restore();
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.08)';
   ctx.lineWidth = 4;
   roundRect(ctx, 2, 2, W - 4, H - 4, r);
   ctx.stroke();
@@ -56,14 +58,15 @@ export const render: EffectRenderer = {
   type: 'reveal',
   create(ctx, props) {
     const root = new THREE.Group();
-    const { c, rc, aspect } = cardCanvases(ctx.images.image, ctx.accent);
+    const { style } = ctx;
+    const { c, rc, aspect } = cardCanvases(ctx.images.image, style);
     let w = 5.0, h = w / aspect;
     if (h > 2.7) { h = 2.7; w = h * aspect; }
 
-    const { points, mat: pMat } = makeParticles(300, 21, ctx.accent, 14, 0.05);
-    root.add(points);
+    const bg = style.backdrop(21, 0.6);
+    root.add(bg.object);
 
-    const glow = makeGlow(ctx.accent, 10);
+    const glow = style.glow(ctx.accent, 10);
     glow.mesh.position.set(0, 0.2, -2.5);
     root.add(glow.mesh);
 
@@ -81,12 +84,12 @@ export const render: EffectRenderer = {
     refl.position.y = -h - 0.06;
     pivot.add(refl);
 
-    const title = new TextLine(String(props.title), { size: 0.5, weight: 700, gradient: ['#ffffff', '#c9ccd6'], spacing: 0.05 });
+    const title = style.heading(String(props.title), 0.5);
     title.group.scale.setScalar(Math.min(1, 9 / title.width));
     const titleEl = ctx.element('title', { y: cardY + h / 2 + 0.55 });
     titleEl.add(title.group);
     root.add(titleEl);
-    const sub = new TextLine(String(props.subtitle), { size: 0.24, weight: 400, color: '#a7abb5', spacing: 0.15 });
+    const sub = style.text(String(props.subtitle), 0.24, { role: 'muted', spacing: 0.15 });
     sub.group.scale.setScalar(Math.min(1, 9 / sub.width));
     const subEl = ctx.element('subtitle', { y: cardY - h / 2 - 0.5, z: 0.3 });
     subEl.add(sub.group);
@@ -104,8 +107,7 @@ export const render: EffectRenderer = {
         cam.position.set(Math.sin(ang) * dist, lerp(1.2, 0.25, orbit), Math.cos(ang) * dist);
         cam.lookAt(0, 0, 0);
 
-        pMat.uniforms.time.value = t;
-        pMat.uniforms.opacity.value = 0.6 * easeOutCubic(seg(t, 0, 1.2));
+        bg.update(t, 0.6 * easeOutCubic(seg(t, 0, 1.2)));
 
         pivot.position.z = lerp(-9, 0, k);
         pivot.rotation.y = lerp(-1.1, 0, k);

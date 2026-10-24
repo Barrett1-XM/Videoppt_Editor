@@ -20,6 +20,7 @@ const fragmentShader = /* glsl */ `
   uniform float progress;
   uniform int mode;
   uniform float aspect;
+  uniform vec3 dip;
   varying vec2 vUv;
 
   vec4 blurH(sampler2D t, vec2 uv, float amt) {
@@ -44,8 +45,9 @@ const fragmentShader = /* glsl */ `
     float bell = sin(p * 3.14159265);
     vec4 c;
     if (mode == 0) {
-      // 黑场：先暗下去，再亮起来
-      c = p < 0.5 ? texture2D(tFrom, vUv) * (1.0 - p * 2.0) : texture2D(tTo, vUv) * (p * 2.0 - 1.0);
+      // 黑场：先暗下去，再亮起来（浅色风格是"白场"：淡到底色再出来）
+      vec4 dc = vec4(dip, 1.0);
+      c = p < 0.5 ? mix(dc, texture2D(tFrom, vUv), 1.0 - p * 2.0) : mix(dc, texture2D(tTo, vUv), p * 2.0 - 1.0);
     } else if (mode == 1) {
       // 叠化
       c = mix(texture2D(tFrom, vUv), texture2D(tTo, vUv), e);
@@ -87,6 +89,7 @@ export class TransitionCompositor {
   private material = new THREE.ShaderMaterial({
     uniforms: {
       tFrom: { value: null }, tTo: { value: null }, progress: { value: 0 }, mode: { value: 0 }, aspect: { value: 16 / 9 },
+      dip: { value: new THREE.Vector3(0, 0, 0) },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader,
@@ -98,8 +101,10 @@ export class TransitionCompositor {
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
   }
 
-  render(renderer: THREE.WebGLRenderer, from: THREE.Texture, to: THREE.Texture, preset: string, progress: number, aspect: number) {
+  /** dip：黑场转场中间那一刻的颜色（sRGB） */
+  render(renderer: THREE.WebGLRenderer, from: THREE.Texture, to: THREE.Texture, preset: string, progress: number, aspect: number, dip: [number, number, number] = [0, 0, 0]) {
     const u = this.material.uniforms;
+    u.dip.value.set(...dip);
     u.tFrom.value = from;
     u.tTo.value = to;
     u.progress.value = progress;

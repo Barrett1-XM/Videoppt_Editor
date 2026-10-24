@@ -10,6 +10,8 @@ import { createPipeline } from './postprocessing';
 import { loadImage } from './assets';
 import { ElementSlots, type ScreenPoint, type ScreenRect } from './elements';
 import { cameraPose } from './camera/presets';
+import { LookStyle } from './look';
+import { ensureFonts } from './fonts';
 
 /** 元素超出画面多少（占画面的比例）才算"出画"，切掉一点点边缘不提示 */
 const FRAME_TOLERANCE = 0.02;
@@ -32,6 +34,9 @@ export class SlideView {
   private pace = 1;
   private key = '';
   private loading = 0;
+  private background?: THREE.Texture;
+  /** 黑场转场淡向的颜色（跟随画面风格） */
+  dipColor: [number, number, number] = [0, 0, 0];
 
   constructor(renderer: THREE.WebGLRenderer, width: number, height: number) {
     this.scene.background = new THREE.Color(0x000000);
@@ -50,7 +55,7 @@ export class SlideView {
    */
   async load(slide: Slide, theme: Theme) {
     this.setPace(theme.pace);
-    const key = JSON.stringify([slide.effect, slide.props, theme.accent]);
+    const key = JSON.stringify([slide.effect, slide.props, theme.accent, theme.look, theme.font]);
     if (key === this.key) {
       // 内容相同（同一页，或复制出来的页）：直接复用场景
       this.loading++; // 作废还没完成的其他加载
@@ -63,13 +68,20 @@ export class SlideView {
     const renderer = RendererRegistry.require(slide.effect);
     const images: Record<string, HTMLImageElement | undefined> = {};
     for (const f of meta.fields) if (f.kind === 'image') images[f.key] = await loadImage(String(slide.props[f.key] ?? ''));
+    const style = new LookStyle(theme);
+    const text = Object.values({ ...meta.defaults, ...slide.props }).filter((v) => typeof v === 'string').join('');
+    await ensureFonts([{ def: style.headingFont, weight: style.headingWeight }, { def: style.bodyFont, weight: style.bodyWeight }], text);
     if (document.fonts?.ready) await document.fonts.ready;
     if (token !== this.loading) return; // 期间又有新的加载请求，放弃这次
     this.clear();
+    this.background = style.backgroundTexture();
+    this.scene.background = this.background;
+    this.pipeline.setLook({ bloom: style.def.bloom, vignette: style.def.vignette, fadeColor: style.fadeColor() });
+    this.dipColor = style.fadeColor();
     const slots = new ElementSlots(meta.elements);
     this.instance = renderer.create(
       {
-        camera: this.camera, accent: new THREE.Color(theme.accent), images,
+        camera: this.camera, accent: style.accent, style, images,
         element: (k, a) => slots.create(k, a),
         entranceTime: (k, t) => slots.entranceTime(k, t),
       },
@@ -211,6 +223,9 @@ export class SlideView {
     this.slots = undefined;
     this.slideId = null;
     this.key = '';
+    this.background?.dispose();
+    this.background = undefined;
+    this.scene.background = new THREE.Color(0x000000);
   }
 
   dispose() {

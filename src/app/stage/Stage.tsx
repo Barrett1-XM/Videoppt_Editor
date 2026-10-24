@@ -71,8 +71,8 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   // 引擎会判断是重建场景，还是只同步布局、动画、镜头（拖动元素时很轻）
   const plan0 = planSlideFrame(doc, index, 0);
   const prepareKey = JSON.stringify([plan0.main.slide, plan0.from?.slide, doc.theme]);
-  // 内容（效果、文字、图片、主题色）一变就从头播放（暂停编辑时保持当前画面）
-  const contentKey = JSON.stringify([slide.id, slide.effect, slide.props, doc.theme.accent]);
+  // 内容（效果、文字、图片、主题色、画面风格、字体）一变就从头播放（暂停编辑时保持当前画面）
+  const contentKey = JSON.stringify([slide.id, slide.effect, slide.props, doc.theme.accent, doc.theme.look, doc.theme.font]);
   const lastContent = useRef('');
   useEffect(() => {
     const engine = engineRef.current;

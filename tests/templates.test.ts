@@ -12,14 +12,24 @@ import { EditorStore } from '../src/core/store/EditorStore';
 import { samplePresentation } from '../src/core/io/samples';
 import { parseSeries, ringShares } from '../src/effects/chart/series';
 import { createSlide } from '../src/core/model/factory';
+import { LOOKS, findLook } from '../src/core/looks';
 
 describe('内置模板', () => {
   const all = TemplateCatalog.list();
 
-  it('9 套模板，三个场景各 3 套，id 不重复', () => {
-    expect(all).toHaveLength(9);
-    for (const c of TEMPLATE_CATEGORIES) expect(all.filter((t) => t.category === c.id)).toHaveLength(3);
+  it('24 套模板，三个场景各 8 套，id 不重复', () => {
+    expect(all).toHaveLength(24);
+    for (const c of TEMPLATE_CATEGORIES) expect(all.filter((t) => t.category === c.id)).toHaveLength(8);
     expect(new Set(all.map((t) => t.id)).size).toBe(all.length);
+  });
+
+  it('同一个场景里每套模板的画面风格都不一样，所有风格都有模板在用', () => {
+    for (const c of TEMPLATE_CATEGORIES) {
+      const looks = all.filter((t) => t.category === c.id).map((t) => t.theme.look);
+      expect(new Set(looks).size, c.id).toBe(looks.length);
+    }
+    for (const t of all) expect(findLook(t.theme.look), t.id).toBeDefined();
+    for (const l of LOOKS) expect(all.some((t) => t.theme.look === l.id), l.id).toBe(true);
   });
 
   it('模板数据全部合法：效果存在、字段存在，风格经过规范化后不变', () => {

@@ -1,11 +1,14 @@
 import type * as THREE from 'three';
 import type { SlideProps } from '../core/model/types';
 import type { ElementAnchor } from './elements';
+import type { LookStyle } from './look';
 
 /** 引擎交给效果的上下文 */
 export interface EffectContext {
   camera: THREE.PerspectiveCamera;
   accent: THREE.Color;
+  /** 画面风格：颜色、字体、光晕、背景装饰、对齐都从这里取，不要在效果里写死 */
+  style: LookStyle;
   /** 已加载好的图片（键是 props 里 image 类型字段的名字） */
   images: Record<string, HTMLImageElement | undefined>;
   /**

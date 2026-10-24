@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EditorStore } from '../src/core/store/EditorStore';
 import { samplePresentation } from '../src/core/io/samples';
+import { SCHEMA_VERSION } from '../src/core/model/types';
 import { parseProject, serializeProject } from '../src/core/io/projectFile';
 import {
   changeSlideEffect, duplicateSlide, resetElementLayout, resetSlideLayout, setElementHidden, setElementLayout,
@@ -98,7 +99,7 @@ describe('布局与工程文件', () => {
   it('能打开 v2 版本（布局层之前）保存的文件', () => {
     const v2 = { ...samplePresentation(), schemaVersion: 2 };
     const doc = parseProject(JSON.stringify(v2));
-    expect(doc.schemaVersion).toBe(3);
+    expect(doc.schemaVersion).toBe(SCHEMA_VERSION);
     expect(doc.slides.every((x) => x.elements === undefined)).toBe(true);
   });
 });

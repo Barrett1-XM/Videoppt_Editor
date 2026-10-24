@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { TEMPLATE_CATEGORIES, TemplateCatalog, presentationFromTemplate, type TemplateCategory, type TemplateDef } from '../../core/templates';
 import { findBuiltinTrack } from '../../core/music/catalog';
+import { resolveLook } from '../../core/looks';
 import { replaceDocument, switchTemplate } from '../../core/commands';
 import { renderThumbnail } from '../thumbnails/useThumbnails';
 import { useEditor, useEditorStore } from '../state/EditorContext';
@@ -53,12 +54,12 @@ export function TemplateGallery({ onClose }: { onClose: () => void }) {
               </div>
               <p className="hint">{t.description}</p>
               <p className="hint">
-                {t.slides.length} 页 · {TEMPLATE_CATEGORIES.find((c) => c.id === t.category)?.label}
+                {t.slides.length} 页 · {TEMPLATE_CATEGORIES.find((c) => c.id === t.category)?.label} · 风格：{resolveLook(t.theme).label}
                 {t.music && findBuiltinTrack(t.music.src) ? ` · 配乐：${findBuiltinTrack(t.music.src)!.label}` : ''}
               </p>
               <div className="template-actions">
                 <button className="btn small primary" onClick={() => create(t)}>用它新建</button>
-                <button className="btn small" disabled={t.id === currentId} onClick={() => apply(t)} title="保留现在的内容，只换风格、颜色和音乐">
+                <button className="btn small" disabled={t.id === currentId} onClick={() => apply(t)} title="保留现在的内容，只换画面风格、动效、颜色和音乐">
                   套用到当前演示
                 </button>
               </div>

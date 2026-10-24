@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
-import {
-  TextLine, makeGlow, makeParticles, seg, lerp, easeOutCubic, easeOutBack, easeInOutCubic, disposeTree, cssColor,
-  excludeFromBounds,
-} from '../../engine/kit';
+import type { LookStyle } from '../../engine/look';
+import { seg, lerp, easeOutCubic, easeOutBack, easeInOutCubic, disposeTree, excludeFromBounds } from '../../engine/kit';
 import { formatNumber } from '../number/format';
 import { parseSeries, ringShares, type DataPoint } from './series';
 
@@ -23,6 +21,7 @@ interface ChartInput {
   group: THREE.Group;
   points: DataPoint[];
   accent: THREE.Color;
+  style: LookStyle;
   /** 数值文字，例如 "132万" */
   valueText: (v: number) => string;
 }
@@ -31,18 +30,18 @@ interface ChartInput {
 const shade = (accent: THREE.Color, i: number, n: number) =>
   new THREE.Color(0x6b707c).lerp(accent, n <= 1 ? 1 : 0.35 + (0.65 * i) / (n - 1));
 
-const nameLabel = (s: string, maxW: number) => {
-  const l = new TextLine(s, { size: 0.28, weight: 500, color: '#a9aebb', spacing: 0.04 });
+const nameLabel = (style: LookStyle, s: string, maxW: number) => {
+  const l = style.text(s, 0.28, { role: 'muted', weight: 500, spacing: 0.04 });
   l.group.scale.setScalar(Math.min(1, maxW / l.width));
   return l;
 };
-const valueLabel = (s: string, color: string, maxW: number) => {
-  const l = new TextLine(s, { size: 0.36, weight: 800, color });
+const valueLabel = (style: LookStyle, s: string, color: string, maxW: number) => {
+  const l = style.text(s, 0.36, { display: true, weight: 800, color });
   l.group.scale.setScalar(Math.min(1, maxW / l.width));
   return l;
 };
 
-function barChart({ group, points, accent, valueText }: ChartInput): ChartParts {
+function barChart({ group, points, accent, style, valueText }: ChartInput): ChartParts {
   const n = points.length;
   const slot = W / n;
   const bw = Math.min(1.1, slot * 0.55);
@@ -52,15 +51,15 @@ function barChart({ group, points, accent, valueText }: ChartInput): ChartParts 
     const color = shade(accent, i, n);
     const geo = new THREE.BoxGeometry(bw, 1, bw * 0.5);
     geo.translate(0, 0.5, 0);
-    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: i === n - 1 ? 0.35 : 0.12, roughness: 0.4, metalness: 0.2, transparent: true });
+    const mat = style.solidMaterial(color, i === n - 1 ? 0.35 : 0.12);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, BASE, 0);
     group.add(mesh);
     const h = (p.value / max) * H;
-    const val = valueLabel(valueText(p.value), i === n - 1 ? '#ffffff' : '#c9ccd6', slot * 0.95);
+    const val = valueLabel(style, valueText(p.value), style.textColor(i === n - 1 ? 'ink' : 'body'), slot * 0.95);
     val.group.position.set(x, BASE + h + 0.3, 0.3);
     group.add(val.group);
-    const name = nameLabel(p.label, slot * 0.9);
+    const name = nameLabel(style, p.label, slot * 0.9);
     name.group.position.set(x, BASE - 0.32, 0.3);
     group.add(name.group);
     return { mesh, mat, h, val, name, at: GROW_AT + i * 0.18 };
@@ -78,7 +77,7 @@ function barChart({ group, points, accent, valueText }: ChartInput): ChartParts 
   };
 }
 
-function lineChart({ group, points, accent, valueText }: ChartInput): ChartParts {
+function lineChart({ group, points, accent, style, valueText }: ChartInput): ChartParts {
   const n = points.length;
   const max = Math.max(...points.map((p) => p.value), 1e-6);
   const xs = points.map((_, i) => (n === 1 ? 0 : -W / 2 + 0.5 + ((W - 1) * i) / (n - 1)));
@@ -90,23 +89,22 @@ function lineChart({ group, points, accent, valueText }: ChartInput): ChartParts
   if (tubeGeo) group.add(new THREE.Mesh(tubeGeo, tubeMat));
 
   // 底部基线
-  const axis = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.012), new THREE.MeshBasicMaterial({ color: 0x3a3e48, transparent: true }));
+  const axis = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.012), new THREE.MeshBasicMaterial({ color: style.textColor('muted'), transparent: true, opacity: 0.5 }));
   axis.position.y = BASE;
   group.add(axis);
 
-  const light = cssColor(accent.clone().lerp(new THREE.Color(1, 1, 1), 0.4));
   const dots = points.map((p, i) => {
-    const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
+    const dotMat = new THREE.MeshBasicMaterial({ color: style.ink, transparent: true });
     const dot = new THREE.Mesh(new THREE.CircleGeometry(0.09, 24), dotMat);
     dot.position.copy(pts[i]).setZ(0.05);
     group.add(dot);
-    const glow = makeGlow(accent, 0.9);
+    const glow = style.glow(accent, 0.9);
     glow.mesh.position.copy(dot.position);
     group.add(excludeFromBounds(glow.mesh));
-    const val = valueLabel(valueText(p.value), i === n - 1 ? '#ffffff' : light, (W / n) * 0.95);
+    const val = valueLabel(style, valueText(p.value), style.textColor(i === n - 1 ? 'ink' : 'accent'), (W / n) * 0.95);
     val.group.position.set(pts[i].x, pts[i].y + 0.42, 0.3);
     group.add(val.group);
-    const name = nameLabel(p.label, (W / n) * 0.9);
+    const name = nameLabel(style, p.label, (W / n) * 0.9);
     name.group.position.set(pts[i].x, BASE - 0.32, 0.3);
     group.add(name.group);
     return { dot, dotMat, glow, val, name, at: n === 1 ? 0 : i / (n - 1) };
@@ -128,7 +126,7 @@ function lineChart({ group, points, accent, valueText }: ChartInput): ChartParts
   };
 }
 
-function ringChart({ group, points, accent, valueText }: ChartInput): ChartParts {
+function ringChart({ group, points, accent, style, valueText }: ChartInput): ChartParts {
   const n = points.length;
   const shares = ringShares(points);
   const SEGS = 160;
@@ -145,13 +143,13 @@ function ringChart({ group, points, accent, valueText }: ChartInput): ChartParts
     group.add(mesh);
     return { geo, mat, segs, start, share };
   });
-  const glow = makeGlow(accent, 5);
+  const glow = style.glow(accent, 5);
   glow.mesh.position.set(cx, cy, -0.3);
   group.add(excludeFromBounds(glow.mesh));
-  const center = valueLabel(valueText(total), '#ffffff', 1.8);
+  const center = valueLabel(style, valueText(total), style.textColor('ink'), 1.8);
   center.group.position.set(cx, cy + 0.12, 0.1);
   group.add(center.group);
-  const centerCap = nameLabel('合计', 1.5);
+  const centerCap = nameLabel(style, '合计', 1.5);
   centerCap.group.position.set(cx, cy - 0.3, 0.1);
   group.add(centerCap.group);
 
@@ -165,7 +163,7 @@ function ringChart({ group, points, accent, valueText }: ChartInput): ChartParts
     const pct = total > 0 ? Math.round((p.value / total) * 100) : Math.round(100 / n);
     // 数值本身就是百分比时不再重复显示占比
     const value = valueText(p.value);
-    const text = new TextLine(value.endsWith('%') ? `${p.label}   ${value}` : `${p.label}   ${value} · ${pct}%`, { size: 0.32, weight: 600, color: '#e3e6ec' });
+    const text = style.text(value.endsWith('%') ? `${p.label}   ${value}` : `${p.label}   ${value} · ${pct}%`, 0.32, { weight: 600 });
     text.group.scale.setScalar(Math.min(1, 4.2 / text.width));
     text.group.position.set(0.7 + (text.width * text.group.scale.x) / 2, y, 0);
     group.add(text.group);
@@ -199,16 +197,18 @@ export const render: EffectRenderer = {
   type: 'chart',
   create(ctx, props) {
     const root = new THREE.Group();
-    const { points: particles, mat: pMat } = makeParticles(180, 19, ctx.accent, 14, 0.04);
-    root.add(particles);
+    const { style } = ctx;
+    const bg = style.backdrop(19, 0.35);
+    root.add(bg.object);
     root.add(new THREE.AmbientLight(0xffffff, 0.35));
     const key = new THREE.DirectionalLight(0xffffff, 2);
     key.position.set(-4, 6, 5);
     root.add(key);
 
-    const title = new TextLine(String(props.title), { size: 0.5, weight: 700, gradient: ['#ffffff', '#c9ccd6'], spacing: 0.06 });
-    title.group.scale.setScalar(Math.min(1, 9 / title.width));
-    const titleEl = ctx.element('title', { y: 2.3 });
+    const title = style.heading(String(props.title), 0.5);
+    const titleFit = Math.min(1, 9 / title.width);
+    title.group.scale.setScalar(titleFit);
+    const titleEl = ctx.element('title', { x: style.alignX(title.width * titleFit), y: 2.3 });
     titleEl.add(title.group);
     root.add(titleEl);
 
@@ -219,7 +219,7 @@ export const render: EffectRenderer = {
     const chartEl = ctx.element('chart', { y: -0.25 });
     root.add(chartEl);
     const build = CHARTS[String(props.chartType)] ?? barChart;
-    const chart = build({ group: chartEl, points, accent: ctx.accent, valueText: (v) => formatNumber(v, decimals) + unit });
+    const chart = build({ group: chartEl, points, accent: ctx.accent, style, valueText: (v) => formatNumber(v, decimals) + unit });
 
     return {
       root,
@@ -228,8 +228,7 @@ export const render: EffectRenderer = {
         const cam = ctx.camera;
         cam.position.set(lerp(2.2, 0, o), lerp(-1.2, 0.1, o), lerp(12, 10.6, o));
         cam.lookAt(0, -0.1, 0);
-        pMat.uniforms.time.value = t;
-        pMat.uniforms.opacity.value = 0.4 * easeOutCubic(seg(t, 0, 1));
+        bg.update(t, 0.4 * easeOutCubic(seg(t, 0, 1)));
         title.revealRise(ctx.entranceTime('title', t), 0.2, 0.05, 0.8, 0.25);
         // 数据生长是图表的内容，始终播放；换入场动画只换整体出场方式
         chart.update(t);

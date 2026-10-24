@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
 import { formatNumber } from './format';
 import {
-  TextLine, makeGlow, makeParticles, seg, lerp, easeOutCubic, easeOutExpo, disposeTree,
-  canvasTexture, makeTextMaterial, cssColor, FONT_STACK, excludeFromBounds,
+  seg, lerp, easeOutCubic, easeOutExpo, disposeTree, canvasTexture, makeTextMaterial, cssColor, excludeFromBounds,
 } from '../../engine/kit';
 
 
@@ -16,11 +15,13 @@ export const render: EffectRenderer = {
     const decimals = Math.max(0, Math.min(3, Math.round(Number(props.decimals) || 0)));
     const prefix = String(props.prefix ?? '');
     const unit = String(props.unit ?? '');
+    const { style } = ctx;
     const accentCss = cssColor(ctx.accent);
+    const [numTop, numBottom] = style.def.text.heading;
 
-    const { points, mat: pMat } = makeParticles(260, 33, ctx.accent, 14, 0.045);
-    root.add(points);
-    const glow = makeGlow(ctx.accent, 8);
+    const bg = style.backdrop(33, 0.5);
+    root.add(bg.object);
+    const glow = style.glow(ctx.accent, 8);
     glow.mesh.position.z = -1.5;
     root.add(glow.mesh);
 
@@ -28,8 +29,9 @@ export const render: EffectRenderer = {
     const px = 320, upx = 110;
     const c = document.createElement('canvas');
     const g2 = c.getContext('2d')!;
-    const numFont = `800 ${px}px ${FONT_STACK}`;
-    const unitFont = `600 ${upx}px ${FONT_STACK}`;
+    // 大数字用标题字体，和整套风格同一种气质
+    const numFont = style.font('display', px);
+    const unitFont = style.font('display', upx);
     g2.font = numFont;
     const maxNum = prefix + formatNumber(value, decimals);
     const numW = g2.measureText(maxNum).width;
@@ -47,8 +49,8 @@ export const render: EffectRenderer = {
       const sw = g2.measureText(s).width;
       const x0 = (c.width - (sw + unitW)) / 2;
       const grad = g2.createLinearGradient(0, base - px * 0.75, 0, base);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(1, '#aeb3c0');
+      grad.addColorStop(0, numTop);
+      grad.addColorStop(1, numBottom);
       g2.fillStyle = grad;
       g2.fillText(s, x0, base);
       if (unit) {
@@ -64,8 +66,9 @@ export const render: EffectRenderer = {
     const fit = Math.min(1, 9.5 / worldW);
     worldW *= fit;
     const numMat = makeTextMaterial(tex);
+    const sweepGain = style.def.sweep;
     const num = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH * fit), numMat);
-    const numberEl = ctx.element('number', { y: 0.25 });
+    const numberEl = ctx.element('number', { x: style.alignX(worldW), y: 0.25 });
     numberEl.add(num);
     root.add(numberEl);
 
@@ -74,16 +77,17 @@ export const render: EffectRenderer = {
       const r = 2.2 + i * 0.45;
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(r, r + 0.012 + i * 0.006, 160, 1, 0, Math.PI * (1.2 + i * 0.3)),
-        new THREE.MeshBasicMaterial({ color: ctx.accent, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: ctx.accent, transparent: true, blending: style.blending, side: THREE.DoubleSide, depthWrite: false }),
       );
       ring.position.set(0, 0, -0.8 - i * 0.3);
       numberEl.add(excludeFromBounds(ring)); // 光环跟着数字走，但选择框只框数字
       rings.push(ring);
     }
 
-    const cap = new TextLine(String(props.caption), { size: 0.3, weight: 500, color: '#c3c7d1', spacing: 0.12 });
-    cap.group.scale.setScalar(Math.min(1, 9 / cap.width));
-    const capEl = ctx.element('caption', { y: -1.55 });
+    const cap = style.text(String(props.caption), 0.3, { weight: 500, spacing: 0.12 });
+    const capFit = Math.min(1, 9 / cap.width);
+    cap.group.scale.setScalar(capFit);
+    const capEl = ctx.element('caption', { x: style.alignX(cap.width * capFit), y: -1.55 });
     capEl.add(cap.group);
     root.add(capEl);
 
@@ -94,8 +98,7 @@ export const render: EffectRenderer = {
         const cam = ctx.camera;
         cam.position.set(Math.sin(t * 0.2) * 0.3, 0, lerp(12, 10, easeOutCubic(seg(t, 0, 3))));
         cam.lookAt(0, 0, 0);
-        pMat.uniforms.time.value = t;
-        pMat.uniforms.opacity.value = 0.6 * easeOutCubic(seg(t, 0, 1));
+        bg.update(t, 0.6 * easeOutCubic(seg(t, 0, 1)));
 
         const k = easeOutExpo(seg(t, 0.3, 2.2));
         const v = value * k;
@@ -109,7 +112,7 @@ export const render: EffectRenderer = {
         num.scale.set(s, s, 1);
         const sw = seg(tn, 2.4, 1.0);
         numMat.uniforms.sweepX.value = -6 + 12 * sw;
-        numMat.uniforms.sweepStrength.value = sw > 0 && sw < 1 ? 0.7 : 0;
+        numMat.uniforms.sweepStrength.value = sw > 0 && sw < 1 ? 0.7 * sweepGain : 0;
 
         rings.forEach((ring, i) => {
           const rk = easeOutCubic(seg(tn, 0.4 + i * 0.15, 1.6));
