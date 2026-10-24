@@ -1,7 +1,10 @@
 import type { Command } from './types';
 import type { PropValue, Slide } from '../model/types';
 import { cloneSlide, createSlide } from '../model/factory';
+import { normalizeProps } from '../effects/props';
 import { EffectCatalog } from '../effects/catalog';
+import { resolveVariant } from '../effects/types';
+import { normalizeLookId } from '../looks/catalog';
 import { indexOfSlide } from '../model/queries';
 import { mapSlide, withSlideMap } from './helpers';
 
@@ -94,11 +97,53 @@ export function changeSlideEffect(id: string, effect: string): Command {
       mapSlide(doc, id, (s) => {
         if (s.effect === effect) return s;
         const meta = EffectCatalog.require(effect);
-        const props = { ...meta.defaults };
-        const imageKeys = new Set(meta.fields.filter((f) => f.kind === 'image').map((f) => f.key));
-        for (const k of Object.keys(props)) if (k in s.props && !imageKeys.has(k)) props[k] = s.props[k];
-        const next = withSlideMap({ ...s, effect, props, duration: meta.defaultDuration }, 'elements', undefined);
+        const raw: Record<string, unknown> = { ...meta.defaults };
+        // 同名、同类的字段沿用（例如标题）；图片不跨效果沿用。
+        // 列表只在两边条目有相同字段时沿用（时间线的"时间、事件"不会变成数据组的"数值"），再按新效果规范化
+        for (const f of meta.fields) {
+          const old = s.props[f.key];
+          if (old === undefined || f.kind === 'image') continue;
+          if (f.kind !== 'list') { if (!Array.isArray(old)) raw[f.key] = old; continue; }
+          const keys = new Set(f.fields.map((x) => x.key));
+          if (Array.isArray(old) && old.some((it) => Object.keys(it).some((k) => keys.has(k)))) raw[f.key] = old;
+        }
+        const props = normalizeProps(meta, raw);
+        const { variant: _variant, ...rest } = s;
+        const next = withSlideMap({ ...rest, effect, props, duration: meta.defaultDuration }, 'elements', undefined);
         return withSlideMap(next, 'motions', undefined);
+      }),
+  };
+}
+
+/**
+ * 换版式。元素的微调清掉（不同版式里元素的默认位置完全不同，沿用偏移只会把东西推歪），
+ * 换过的入场动画保留。
+ */
+export function setSlideVariant(id: string, variant: string): Command {
+  return {
+    label: '更换版式',
+    run: (doc) =>
+      mapSlide(doc, id, (s) => {
+        const meta = EffectCatalog.require(s.effect);
+        const v = resolveVariant(meta, variant);
+        if (v === resolveVariant(meta, s.variant)) return s;
+        const { variant: _old, ...rest } = s;
+        const next: Slide = v === meta.variants[0].id ? rest : { ...rest, variant: v };
+        return withSlideMap(next, 'elements', undefined);
+      }),
+  };
+}
+
+/** 这一页单独用的画面风格；undefined = 跟随整份演示 */
+export function setSlideLook(id: string, look: string | undefined): Command {
+  return {
+    label: '修改本页风格',
+    run: (doc) =>
+      mapSlide(doc, id, (s) => {
+        const next = normalizeLookId(look);
+        if (next === s.look) return s;
+        const { look: _old, ...rest } = s;
+        return next ? { ...rest, look: next } : rest;
       }),
   };
 }

@@ -82,7 +82,7 @@ export class Engine {
     if (plan.from && plan.transition && other && other !== main) {
       const from = other.draw(plan.from.t, plan.from.fade, true);
       const to = main.draw(plan.main.t, plan.main.fade, true);
-      this.compositor.render(this.renderer, from, to, plan.transition.preset, plan.transition.progress, this.aspect);
+      this.compositor.render(this.renderer, from, to, plan.transition.preset, plan.transition.progress, this.aspect, main.dipColor);
       // 合成完再把当前页摆回这一刻，保证之后的元素查询（选择框）对应这一帧
       main.pose(plan.main.t)();
       return;

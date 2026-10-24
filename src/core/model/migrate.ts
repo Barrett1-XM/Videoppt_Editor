@@ -19,7 +19,40 @@ const STEPS: Record<number, (d: Raw) => Raw> = {
   }),
   // v2 → v3（2026-10 布局层）：页面多了可选的 elements 字段，缺省即默认布局，旧数据不需要转换
   2: (d) => ({ ...d, schemaVersion: 3 }),
+  // v3 → v4（2026-10 画面风格）：主题多了可选的 look、font 字段，缺省即原来的暗夜辉光和系统黑体
+  3: (d) => ({ ...d, schemaVersion: 4 }),
+  // v4 → v5（2026-10 版式）：页面多了可选的 variant、look；要点、团队、时间线、图表的条目从编号字段
+  // （h1、d1……）改成数组，条数可变
+  4: (d) => ({ ...d, schemaVersion: 5, slides: ((d.slides as Raw[]) ?? []).map(listsFromNumberedFields) }),
 };
+
+/** 编号字段 → 数组。末尾整条为空的条目去掉（旧的大纲导入会留下空的第 3 条），由校验补足最少条数 */
+function numbered(props: Raw, count: number, fields: Record<string, string>): Raw[] {
+  const items = Array.from({ length: count }, (_, i) =>
+    Object.fromEntries(Object.entries(fields).map(([to, from]) => [to, props[`${from}${i + 1}`] ?? ''])));
+  while (items.length && Object.values(items[items.length - 1]).every((v) => v === '')) items.pop();
+  return items;
+}
+
+function listsFromNumberedFields(slide: Raw): Raw {
+  const props = (slide.props ?? {}) as Raw;
+  const split = (v: unknown) => String(v ?? '').split(/[,，、;；\s]+/).map((x) => x.trim()).filter(Boolean);
+  switch (slide.effect) {
+    case 'bullets': return { ...slide, props: { title: props.title, items: numbered(props, 3, { head: 'h', desc: 'd' }) } };
+    case 'team': return { ...slide, props: { title: props.title, members: numbered(props, 3, { photo: 'photo', name: 'name', role: 'role' }) } };
+    case 'timeline': return { ...slide, props: { title: props.title, milestones: numbered(props, 4, { date: 'date', text: 'text' }) } };
+    case 'chart': {
+      // 和旧版图表的解析规则一致：以数值个数为准，最多 6 个，缺的名称补空，非数字和负数按 0
+      const labels = split(props.labels);
+      const data = split(props.values).slice(0, 6).map((v, i) => {
+        const n = Number(v.replace(/[^\d.\-]/g, ''));
+        return { label: labels[i] ?? '', value: Number.isFinite(n) && n > 0 ? n : 0 };
+      });
+      return { ...slide, props: { title: props.title, chartType: props.chartType, unit: props.unit, data } };
+    }
+    default: return slide;
+  }
+}
 
 export class MigrationError extends Error {}
 

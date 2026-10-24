@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fadeAt, frameCount } from '../src/engine/timeline';
 import { locateTime } from '../src/core/model/queries';
 import { samplePresentation } from '../src/core/io/samples';
-import { formatNumber } from '../src/effects/number/format';
+import { formatNumber } from '../src/engine/kit/format';
 
 describe('时间与格式', () => {
   it('淡入淡出', () => {

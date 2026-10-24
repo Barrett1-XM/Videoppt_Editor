@@ -4,12 +4,16 @@ import type { ElementLayouts } from '../core/layout/layout';
 import { resolvePace, type EnterMotions } from '../core/motion/motion';
 import { resolveCamera, type ResolvedCamera } from '../core/camera/camera';
 import { EffectCatalog } from '../core/effects/catalog';
+import { elementsOf, imageKey, resolveVariant, type EffectMeta } from '../core/effects/types';
+import type { SlideProps } from '../core/model/types';
 import type { EffectInstance } from './types';
 import { RendererRegistry } from './registry';
 import { createPipeline } from './postprocessing';
 import { loadImage } from './assets';
 import { ElementSlots, type ScreenPoint, type ScreenRect } from './elements';
 import { cameraPose } from './camera/presets';
+import { LookStyle } from './look';
+import { ensureFonts } from './fonts';
 
 /** 元素超出画面多少（占画面的比例）才算"出画"，切掉一点点边缘不提示 */
 const FRAME_TOLERANCE = 0.02;
@@ -32,6 +36,9 @@ export class SlideView {
   private pace = 1;
   private key = '';
   private loading = 0;
+  private background?: THREE.Texture;
+  /** 黑场转场淡向的颜色（跟随画面风格） */
+  dipColor: [number, number, number] = [0, 0, 0];
 
   constructor(renderer: THREE.WebGLRenderer, width: number, height: number) {
     this.scene.background = new THREE.Color(0x000000);
@@ -50,7 +57,7 @@ export class SlideView {
    */
   async load(slide: Slide, theme: Theme) {
     this.setPace(theme.pace);
-    const key = JSON.stringify([slide.effect, slide.props, theme.accent]);
+    const key = JSON.stringify([slide.effect, slide.variant, slide.props, slide.look, theme.accent, theme.look, theme.font]);
     if (key === this.key) {
       // 内容相同（同一页，或复制出来的页）：直接复用场景
       this.loading++; // 作废还没完成的其他加载
@@ -61,19 +68,26 @@ export class SlideView {
     const token = ++this.loading;
     const meta = EffectCatalog.require(slide.effect);
     const renderer = RendererRegistry.require(slide.effect);
-    const images: Record<string, HTMLImageElement | undefined> = {};
-    for (const f of meta.fields) if (f.kind === 'image') images[f.key] = await loadImage(String(slide.props[f.key] ?? ''));
+    const props = { ...meta.defaults, ...slide.props };
+    const variant = resolveVariant(meta, slide.variant);
+    const images = await loadImages(meta, props);
+    const style = new LookStyle(slide.look ? { ...theme, look: slide.look } : theme);
+    await ensureFonts([{ def: style.headingFont, weight: style.headingWeight }, { def: style.bodyFont, weight: style.bodyWeight }], allText(props));
     if (document.fonts?.ready) await document.fonts.ready;
     if (token !== this.loading) return; // 期间又有新的加载请求，放弃这次
     this.clear();
-    const slots = new ElementSlots(meta.elements);
+    this.background = style.backgroundTexture();
+    this.scene.background = this.background;
+    this.pipeline.setLook({ bloom: style.def.bloom, vignette: style.def.vignette, fadeColor: style.fadeColor() });
+    this.dipColor = style.fadeColor();
+    const slots = new ElementSlots(elementsOf(meta, props, variant));
     this.instance = renderer.create(
       {
-        camera: this.camera, accent: new THREE.Color(theme.accent), images,
+        camera: this.camera, accent: style.accent, style, images, variant,
         element: (k, a) => slots.create(k, a),
         entranceTime: (k, t) => slots.entranceTime(k, t),
       },
-      { ...meta.defaults, ...slide.props },
+      props,
     );
     slots.assertComplete();
     this.slots = slots;
@@ -211,10 +225,38 @@ export class SlideView {
     this.slots = undefined;
     this.slideId = null;
     this.key = '';
+    this.background?.dispose();
+    this.background = undefined;
+    this.scene.background = new THREE.Color(0x000000);
   }
 
   dispose() {
     this.clear();
     this.pipeline.composer.dispose();
   }
+}
+
+/**
+ * 加载一页用到的所有图片。普通图片字段的键是字段名；列表里的图片键是 "列表名.序号.字段名"
+ * （例如 members.0.photo），见 imageKey。
+ */
+async function loadImages(meta: EffectMeta, props: SlideProps) {
+  const jobs: [string, string][] = [];
+  for (const f of meta.fields) {
+    if (f.kind === 'image') jobs.push([f.key, String(props[f.key] ?? '')]);
+    if (f.kind === 'list') {
+      const items = Array.isArray(props[f.key]) ? (props[f.key] as Record<string, unknown>[]) : [];
+      for (const sub of f.fields) if (sub.kind === 'image') items.forEach((it, i) => jobs.push([imageKey(f.key, i, sub.key), String(it[sub.key] ?? '')]));
+    }
+  }
+  const loaded = await Promise.all(jobs.map(([, src]) => loadImage(src)));
+  return Object.fromEntries(jobs.map(([k], i) => [k, loaded[i]])) as Record<string, HTMLImageElement | undefined>;
+}
+
+/** 页面上所有文字（含列表），用来按需加载字体 */
+function allText(props: SlideProps): string {
+  return Object.values(props)
+    .flatMap((v) => (Array.isArray(v) ? v.flatMap((it) => Object.values(it)) : [v]))
+    .filter((v) => typeof v === 'string' && !v.startsWith('data:'))
+    .join('');
 }

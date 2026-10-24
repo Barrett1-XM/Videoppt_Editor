@@ -1,5 +1,5 @@
 import type { Slide } from '../../core/model/types';
-import { EffectCatalog } from '../../core/effects/catalog';
+import { slideElements } from '../../core/effects/catalog';
 import { resetElementLayout, resetSlideLayout, setElementHidden, setElementLayout } from '../../core/commands';
 import { SCALE_MAX, SCALE_MIN, resolveLayout } from '../../core/layout';
 import { useEditor, useEditorStore } from '../state/EditorContext';
@@ -15,15 +15,15 @@ import { PanelSection } from '../ui/PanelSection';
 export function ElementSection({ slide, styled }: { slide: Slide; styled: Slide }) {
   const store = useEditorStore();
   const selected = useEditor((s) => s.selectedElement);
-  const meta = EffectCatalog.require(slide.effect);
-  const current = meta.elements.find((e) => e.key === selected);
+  const elements = slideElements(slide);
+  const current = elements.find((e) => e.key === selected);
   const layout = current ? resolveLayout(slide.elements?.[current.key]) : undefined;
   const patch = (p: Parameters<typeof setElementLayout>[2]) => current && store.dispatch(setElementLayout(slide.id, current.key, p));
 
   return (
     <PanelSection title="元素">
       <ul className="element-list">
-        {meta.elements.map((e) => {
+        {elements.map((e) => {
           const l = resolveLayout(slide.elements?.[e.key]);
           const adjusted = !!slide.elements?.[e.key];
           return (

@@ -7,3 +7,5 @@ export * from './text';
 export * from './particles';
 export * from './glow';
 export * from './bounds';
+export * from './compose';
+export * from './format';

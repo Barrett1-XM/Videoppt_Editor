@@ -15,7 +15,8 @@
 ├───────────────────────────────────────┴────────────────────┤
 │ core/       核心层（纯 TypeScript）：文档模型、命令、撤销、     │
 │             状态仓库、文件读写、大纲导入、布局与吸附、          │
-│             入场动画 / 镜头 / 转场 / 音乐 / 模板的目录和数据、   │
+│             入场动画 / 镜头 / 转场 / 音乐 / 画面风格 / 字体 /   │
+│             模板的目录和数据、                                 │
 │             画面计划（timeline）                               │
 └────────────────────────────────────────────────────────────┘
 ```
@@ -58,8 +59,10 @@
 ## 三、文档模型（`core/model`）
 
 ```ts
-Presentation  { schemaVersion, id, title, theme: { accent, pace? }, slides: Slide[], templateId?, music? }
-Slide         { id, effect, duration, props, elements?, motions?, camera?, transition? }
+Presentation  { schemaVersion, id, title, theme: { accent, pace?, look?, font? }, slides: Slide[], templateId?, music? }
+Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition? }
+SlideProps    Record<string, string | number | PropItem[]>      // 列表字段的值是 PropItem[]
+PropItem      Record<string, string | number>                   // 列表里的一条
 ElementLayout { dx?, dy?, scale?, hidden? }                    // elements 的值，键是元素名
 EnterMotion   { preset, easing?, delay?, duration? }           // motions 的值；easing 是预设名或贝塞尔 [x1,y1,x2,y2]
 CameraSpec    { preset, intensity?, duration?, keys? }         // keys：高级模式的镜头关键帧
@@ -67,6 +70,11 @@ TransitionSpec{ preset, duration? }                            // 进入这一�
 MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
 ```
 
+- `variant`：版式（v5 起），效果元数据 `variants` 里的 id。**默认版式（第一个）不写进文件**，不认识的 id 校验时去掉。
+- `look`：这一页单独用的画面风格（v5 起）。没有 = 跟随 `theme.look`。渲染时 `SlideView` 用它覆盖主题里的风格。
+- 列表字段（v5 起）：要点、数据、成员、时间节点、图表数据、价格方案是 `PropItem[]`，条数夹在字段的 `min～max`。
+  规范化（补足条数、截掉多余、去掉未声明的子字段、数字夹紧、默认值不存）全部在 `core/effects/props.ts`。
+  v4 之前的编号字段（`h1/d1/h2…`、`labels/values` 文本）由 `migrate.ts` 的 4 → 5 一步转成列表。
 - `elements`：用户对页面元素的布局调整（v3 起）。存的是**相对效果默认布局的偏移**，不是绝对坐标，
   因为默认位置会随内容变（产品图的宽高比决定标题放多高）。只存改过的元素和字段，
   规范化规则（范围、默认值、小数位）全部在 `core/layout/layout.ts`。
@@ -74,6 +82,8 @@ MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
   推荐曲线）在 `core/motion/catalog.ts`，实现在 `engine/motion/presets.ts`，单元测试保证两边一一对应。
 - `theme.pace`：整体节奏，所有动画的速度倍数（0.6～1.6，缺省 1）。只影响动画快慢，不影响页面时长和淡入淡出。
   入场动画的 delay/duration 和镜头关键帧的时间都是"动画时间"，界面上显示时除以节奏换成真实时间。
+- `theme.look`：画面风格（v4 起），见下面"画面风格"一节。缺省 = 暗夜辉光（v1.1 之前的样子）。
+- `theme.font`：用户换的标题字体，目录在 `core/fonts/catalog.ts`。缺省 = 跟随画面风格。
 - `camera`：用户换的镜头。12 种预设的目录在 `core/camera/catalog.ts`，实现在 `engine/camera/presets.ts`
   （纯数学：时间 → 机位）。除"呼吸漂移"外所有预设最后都停在标准机位，所以编辑时的定格画面和布局一致。
   有 `keys`（至少两个）时按关键帧走（Catmull-Rom 平滑），预设暂不生效。没有 = 效果自带的镜头。
@@ -125,13 +135,54 @@ root.add(titleEl);
 （`engine/motion/apply.ts`：渲染前叠加到槽位上，画完立即还原，所以仍然是纯函数）。
 内容本身的动画（数字滚动、柱子升高）继续用 `t`。逐字预设通过 `TextLine` 登记的 `userData.motionUnits` 找到每个字。
 
+**第四条硬规则：颜色、字体、质感都从 `ctx.style` 拿，不要写死。** `ctx.style`（`engine/look.ts` 的 `LookStyle`）
+是当前画面风格在渲染端的样子：`style.heading()` / `style.text()` 造标题和正文，`style.glow()` 造光晕，
+`style.backdrop(seed, 疏密)` 造背景装饰，`style.paintSurface()` 在 canvas 上画卡片，`style.solidMaterial()` 给柱子这类实体，
+`style.alignX(宽度)` 按风格对齐（居中或靠左），`style.blending` 是叠加发光（深色）还是普通混合（浅色）。
+写死 `#ffffff`、`AdditiveBlending` 的东西在浅色风格上会看不见。
+
+**版式。** `meta.variants` 至少一个，第一个是默认版式。每个版式有名字和一张示意图（`sketch`，按 0～1 比例画的几个方块，
+编辑器的版式选择和添加页对话框都用它）。渲染器从 `ctx.variant`（已经解析过，不会是未知值）决定构图。
+只在某些版式里有的字段和元素，用 `variants: [...]` 标出来，编辑器和引擎会按当前版式筛掉（`fieldsFor`、`elementsOf`）。
+换版式时（`setSlideVariant`）元素的位置微调清空（换了构图，旧偏移没有意义），换过的入场动画保留。
+
+**列表元素。** 元素声明里写 `list: { field, stagger }`，就会按列表条数展开成 `card1`、`card2`……，第 i 条晚 `i × stagger` 秒出场。
+引擎、编辑器、校验都用 `core/effects/types.ts` 里同一套函数（`elementsOf` 实际的元素、`allElementKeys` 所有可能的元素名），
+保证三处一致。增删、移动条目的命令（`core/commands/lists.ts`）会把元素的微调和入场动画跟着条目一起挪。
+换页面类型（`changeSlideEffect`）时，同名的普通字段带过去；列表只有子字段对得上时才带，然后按新效果规范化。
+
+**构图积木。** `engine/kit/compose.ts` 定义舞台尺寸（`STAGE`）、安全区（`SAFE`，x ±4.9、y ±2.75，所有内容不能出这个框）、
+标题高度（`TITLE_Y`）、内容区顶部（`CONTENT_TOP`），以及排一行（`fitRow`）、分列（`gridColumns`）、出血大图尺寸（`bleedSize`）、
+压图渐变（`shadeOverlay`）等工具。新版式尽量用这些，别自己写数字，这样所有页面的边距和标题位置一致。
+中文折行在 `engine/kit/text.ts`：`breakLines` 尽量等宽，优先在标点后断，标点不放行首，英文单词和数字不拆开。
+
+**验收。** 每个版式都要在 7 种以上的画面风格（深色和浅色都要有）、最少和最多条数下截图检查：不重叠、不出安全区、没有孤字、
+浅色风格上看得见。深色风格用叠加发光，辉光阈值 0.72，接近白色的大块颜色会糊成一片，色块上的字按主题色亮度选深色或白色。
+
 新增效果：建文件夹 → 写 meta 和 render → 加进 `effects/index.ts` 的 `BUILTIN_EFFECTS` 和 `effects/metas.ts`。
 编辑器的效果列表、属性面板、添加页对话框、导出都会自动支持。常用积木在 `engine/kit/`。
 
-## 五、模板（`templates/`）
+## 五、画面风格与字体（`core/looks`、`core/fonts`）
 
-模板是**纯数据**（`core/templates/types.ts` 的 `TemplateDef`）：主题色、节奏、配乐、每种页面的默认镜头/转场/入场动画、
-示例内容。内置的 9 套在 `src/templates/`：三套风格套件（`styles.ts`：电影感、沉稳、动感）× 不同颜色、音乐和内容。
+模板长得像不像，主要由画面风格决定。一个风格（`LookDef`，纯数据）包括：深色/浅色、背景渐变和柔光、背景装饰
+（粒子、光斑、透视网格、细线圆环、点阵、流线、无）、标题/正文/次要文字的颜色、卡片质感（玻璃、实色、描边，
+实色可带柔和投影或波普错位投影）、标题和正文字体及字重、光晕和后期辉光强度、暗角、扫光、标题对齐、要点页排法。
+
+- 解释在 `engine/look.ts`（`LookStyle`），背景装饰在 `engine/kit/backdrop.ts`，背景贴图、辉光、暗角、淡入淡出的颜色由
+  `SlideView` 和后期管线按风格设置。黑场转场在浅色风格上淡到底色。
+- 浅色风格的硬规则：后期辉光必须是 0（白底会整片发光），所有发光物体用普通混合。单元测试会检查。
+- 字体是 SIL OFL 开源字体，按 `FontDef.source` 从字体服务按字切片加载（`engine/fonts.ts`），只下载页面上用到的字。
+  默认来源是 Google Fonts；**上线国内前用 `setFontSource()` 换成自建或国内镜像**。最多等 5 秒，超时用系统字体。
+  建场景前一定要等字体，因为文字只在建场景时画一次贴图。
+- 书法字体只有一个字重；数字、日期这类"展示文字"在标题是书法字体时改用正文字体（`LookStyle` 的 `display`）。
+- 新增风格：在 `LOOKS` 里加一项；新增字体：在 `FONTS` 里加一项。编辑器的"风格"面板自动列出。
+
+## 六、模板（`templates/`）
+
+模板是**纯数据**（`core/templates/types.ts` 的 `TemplateDef`）：主题（颜色、节奏、画面风格、字体）、配乐、每种页面的默认镜头/转场/入场动画、
+示例内容（每页可带版式和本页风格，用 `templates/helpers.ts` 的 `page()` 写）。内置 42 套在 `src/templates/`：
+产品发布会、融资路演、年终汇报各 8 套，活动年会、品牌宣传、分享培训各 6 套。模板 = 画面风格（怎么看）+ 动效套件（`styles.ts`：电影感、沉稳、动感、
+优雅、利落、活泼、科技，怎么动）+ 颜色、音乐和内容。单元测试保证同一场景里每套模板的画面风格都不同。
 
 - **页面自己的设置永远优先。** 渲染、放映、导出前都先过 `styledSlide(doc, slide)`：模板默认值垫在下面，
   页面上自己改过的盖在上面。编辑命令只改页面自己的设置。
@@ -140,7 +191,7 @@ root.add(titleEl);
 - 新增模板：在对应分类文件里加一项。单元测试会检查数据是否合法（效果、字段、预设都存在，数值已经是规范化后的样子）。
 - 以后的模板商店、"另存为模板"：同样走 `TemplateCatalog.register`。
 
-## 六、渲染引擎（`engine/`）
+## 七、渲染引擎（`engine/`）
 
 **画面计划。** 某一时刻屏幕上画什么（哪一页、页内第几秒、亮度、是否正在和上一页转场）由
 `core/timeline/plan.ts` 的纯函数算出（`planSlideFrame`、`planDeckFrame`、放映翻页用的 `planManualTransition`）。
@@ -152,15 +203,17 @@ root.add(titleEl);
 | `SlideView.ts` | 一页的场景：效果实例、元素槽位、镜头、后期管线。`pose(t)` 依次叠加效果动画 → 用户镜头 → 用户入场动画，画完还原；元素查询、出画检查、取机位 |
 | `transitions/compositor.ts` | 转场合成：两页各画到离屏贴图，再用着色器按转场方式混合 |
 | `camera/presets.ts` | 镜头预设和关键帧的实现（时间 → 机位） |
+| `look.ts` | 画面风格在渲染端的样子（`LookStyle`，效果通过 `ctx.style` 使用）：颜色、字体、光晕、背景装饰、卡片、对齐 |
+| `fonts.ts` | 网络字体加载（按字切片、超时兜底、可换字体来源） |
 | `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出；可画到屏幕或离屏贴图 |
 | `timeline.ts` | 帧数、定格时刻等时间纯函数（淡入淡出在 core/timeline） |
 | `elements.ts` | 元素槽位：应用用户布局和入场动画；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
 | `motion/` | 入场动画：15 种预设、6 种曲线和自定义贝塞尔曲线的实现，以及叠加/还原 |
 | `assets.ts` | 图片加载与缓存 |
 | `registry.ts` | 效果类型 → 渲染器 |
-| `kit/` | 写效果用的积木：缓动、随机数、逐字文字、粒子、光晕、画布工具 |
+| `kit/` | 写效果用的积木：缓动、随机数、逐字文字和中文折行、构图（安全区、排行、分列）、数字格式、粒子、光晕、背景装饰、画布工具 |
 
-## 七、服务（`services/`）
+## 八、服务（`services/`）
 
 | 目录 | 职责 | 扩展方式 |
 |---|---|---|
@@ -169,7 +222,7 @@ root.add(titleEl);
 | `storage/` | 草稿自动保存与恢复；本机素材库（上传的音乐）及其打包/还原 | 云端/桌面存储实现一个 `StorageAdapter` / 同接口的素材库 |
 | `platform/` | 文件保存、图片读取 | 桌面端替换成原生文件对话框 |
 
-## 八、界面（`app/`）
+## 九、界面（`app/`）
 
 ```
 app/
@@ -206,7 +259,7 @@ components/     每个区域一个文件：topbar、slides、stage、inspector�
    换品牌色或以后加深色界面，只改 `tokens.css`。
 2. **界面颜色和演示的主题色是两回事。** `--color-accent` 是编辑器自己的品牌色；
    用户选的主题色存在文档里（`doc.theme.accent`），只影响演示画面。
-3. 画布、缩略图、放映的底色永远是黑的（`--color-screen`），因为效果是在黑底上做的发光。
+3. 画布、缩略图、放映的外框底色是黑的（`--color-screen`）；画面本身的背景由画面风格决定。
 4. 图标统一用 `ui/Icon.tsx`，不要再用 ↶ ▶ ✕ 这类字符当图标；新图标在 `ICONS` 里加一项。
 
 快捷键：Ctrl/⌘+Z 撤销，Ctrl/⌘+Shift+Z 或 Ctrl+Y 重做，Ctrl/⌘+D 复制页，Delete 删除页，
@@ -214,24 +267,24 @@ components/     每个区域一个文件：topbar、slides、stage、inspector�
 选中元素时：方向键微调（Shift 大步），Delete 隐藏元素，Esc 取消选择。
 同一个键可以有多条快捷键，靠 `when` 条件区分（见 `shortcuts/keymap.ts`）。
 
-## 九、质量关卡
+## 十、质量关卡
 
 `npm run check` = 类型检查 + 分层检查 + 单元测试（`tests/`，Vitest）。`npm run build` 会先跑它，不通过不出包。
-单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、大纲导入、时间函数、元素布局与吸附、入场动画、
-镜头和关键帧、转场与画面计划、背景音乐与素材打包、模板数据与换模板、图表数据；
+单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、版式和列表内容、中文折行、大纲导入、时间函数、元素布局与吸附、入场动画、
+镜头和关键帧、转场与画面计划、背景音乐与素材打包、模板数据与换模板、画面风格和字体目录、图表数据；
 以及引擎的元素槽位和入场动画叠加（Three.js 的数学部分在 Node 里也能跑）。
 "目录 ↔ 实现"成对的地方（入场动画、镜头、转场、配乐）都有测试保证两边一一对应。
 
 渲染改动的验收方法：在无头 Chromium 里按固定时间点渲染所有效果，和改动前的截图逐字节比较。
 默认设置（黑场、效果自带镜头和入场）下，v1.1 和 v1.0 的画面逐像素一致。
 
-## 十、这套架构为后续功能留好的位置
+## 十一、这套架构为后续功能留好的位置
 
 | 以后要做的 | 落在哪里 |
 |---|---|
 | AI 导演（自动挑效果、写文案） | 产出 `Presentation`，用 `replaceDocument` 命令放进编辑器；可在服务端跑 core 层 |
-| 浅色模板 | 现在所有效果都是暗色背景 + 发光叠加，浅色需要效果支持"背景色/混合方式"这一主题参数 |
-| 字体选择 | `Theme` 加字体字段，`kit/text.ts` 的 `FONT_STACK` 改为从主题读取，并处理字体加载 |
+| 用户自定义风格 | 自定义风格就是一份用户存下来的 `LookDef`；每页单独换风格（`Slide.look`）v1.3 已经有了 |
+| AI 自动挑版式 | 版式是纯数据（`variants` + 示意图 + 字段的版式归属），AI 只要输出 `variant` id |
 | 另存为模板 / 模板商店 | 从当前文档抽出 `TemplateDef`，`TemplateCatalog.register` |
 | 云端保存、分享链接 | 新的 `StorageAdapter` + 账号；文档格式已经版本化 |
 | 多人协同 | 命令已经是可序列化的操作单元，可以转成 OT/CRDT 操作 |

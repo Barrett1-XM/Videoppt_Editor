@@ -4,9 +4,11 @@
  */
 
 /** 文档结构的版本号。改动结构时 +1，并在 migrate.ts 里补一步迁移。 */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 5;
 
-export type PropValue = string | number;
+/** 列表里的一条（一条要点、一位成员、一个节点……），字段由效果元数据的 list 字段定义 */
+export type PropItem = Record<string, string | number>;
+export type PropValue = string | number | PropItem[];
 export type SlideProps = Record<string, PropValue>;
 
 /** 一页。每页使用一个效果（effect），props 的字段由效果的元数据定义。 */
@@ -17,6 +19,10 @@ export interface Slide {
   /** 导出/自动播放时这一页的时长（秒） */
   duration: number;
   props: SlideProps;
+  /** 版式：同一种页面里东西怎么摆（见效果元数据的 variants）。没有 = 效果的第一个版式 */
+  variant?: string;
+  /** 这一页单独用的画面风格。没有 = 跟随整份演示的风格 */
+  look?: string;
   /**
    * 用户对页面里各个元素（标题、图片……）做的布局调整，键是元素名（见 EffectMeta.elements）。
    * 只存改过的元素；没有这个字段 = 全部使用效果的默认布局。
@@ -111,6 +117,10 @@ export interface Theme {
   accent: string;
   /** 整体节奏：所有动画的播放速度倍数，1 = 原速，越大越快。缺省为 1 */
   pace?: number;
+  /** 画面风格（背景、字体、卡片、光效），见 core/looks/catalog.ts。缺省为"暗夜辉光" */
+  look?: string;
+  /** 标题字体，见 core/fonts/catalog.ts。缺省 = 跟随画面风格 */
+  font?: string;
 }
 
 /** 一份演示文稿 */

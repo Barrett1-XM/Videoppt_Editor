@@ -2,6 +2,7 @@ import type { Command } from './types';
 import type { MusicSpec, Presentation } from '../model/types';
 import { normalizePace } from '../motion/motion';
 import { normalizeMusic } from '../music/catalog';
+import { normalizeFontId, normalizeLookId } from '../looks/catalog';
 import { TemplateCatalog } from '../templates/catalog';
 import { applyTemplate } from '../templates/apply';
 
@@ -27,6 +28,30 @@ export function setPace(pace: number): Command {
       if (next === doc.theme.pace) return doc;
       const { pace: _old, ...theme } = doc.theme;
       return { ...doc, theme: next === undefined ? theme : { ...theme, pace: next } };
+    },
+  };
+}
+
+/** 画面风格（背景、字体、卡片、光效）。自己选过的标题字体保留 */
+export function setLook(look: string): Command {
+  return {
+    label: '修改画面风格',
+    run: (doc) => {
+      const next = normalizeLookId(look);
+      return !next || next === doc.theme.look ? doc : { ...doc, theme: { ...doc.theme, look: next } };
+    },
+  };
+}
+
+/** 标题字体（undefined = 跟随画面风格） */
+export function setFont(font: string | undefined): Command {
+  return {
+    label: '修改字体',
+    run: (doc) => {
+      const next = normalizeFontId(font);
+      if (next === doc.theme.font) return doc;
+      const { font: _old, ...theme } = doc.theme;
+      return { ...doc, theme: next ? { ...theme, font: next } : theme };
     },
   };
 }

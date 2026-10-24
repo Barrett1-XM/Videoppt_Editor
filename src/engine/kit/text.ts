@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { canvasTexture } from './canvas';
 import { seg, lerp, easeOutCubic } from './easing';
+import { SANS_STACK } from '../../core/fonts/catalog';
 
-export const FONT_STACK = '"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC",system-ui,sans-serif';
+/** 系统黑体。效果里请优先用 ctx.style 给的字体（跟随画面风格） */
+export const FONT_STACK = SANS_STACK;
 
 // ---------- 文字：带"扫光"的着色器材质 ----------
 
@@ -55,6 +57,10 @@ export interface TextOptions {
   gradient?: [string, string];
   /** 字间距，以字号为单位 */
   spacing?: number;
+  /** CSS font-family，缺省为系统黑体 */
+  family?: string;
+  /** 扫光强度倍数（画面风格决定，浅色风格为 0） */
+  sweepGain?: number;
 }
 
 /**
@@ -66,11 +72,13 @@ export class TextLine {
   chars: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; baseX: number }[] = [];
   width = 0;
   private tex: THREE.CanvasTexture;
+  private sweepGain: number;
 
   constructor(text: string, o: TextOptions) {
     const px = 160;
     const spacing = (o.spacing ?? 0) * px;
-    const font = `${o.weight ?? 700} ${px}px ${FONT_STACK}`;
+    const font = `${o.weight ?? 700} ${px}px ${o.family ?? FONT_STACK}`;
+    this.sweepGain = o.sweepGain ?? 1;
     const c = document.createElement('canvas');
     const ctx = c.getContext('2d')!;
     ctx.font = font;
@@ -122,7 +130,7 @@ export class TextLine {
   sweep(x: number, strength: number) {
     for (const ch of this.chars) {
       ch.mat.uniforms.sweepX.value = x;
-      ch.mat.uniforms.sweepStrength.value = strength;
+      ch.mat.uniforms.sweepStrength.value = strength * this.sweepGain;
     }
   }
 
@@ -143,15 +151,146 @@ export class TextLine {
   }
 }
 
-/** 文字自动换行（逐字切分，适配中文） */
+/**
+ * 文字自动换行（逐字切分，适配中文）。句号、逗号这类不能放在行首的标点挂在上一行末尾；
+ * 英文单词和数字不从中间拆开（单词比一整行还长时才拆）。
+ */
 export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
   const lines: string[] = [];
   let line = '';
   for (const ch of Array.from(text)) {
     if (ch === '\n') { lines.push(line); line = ''; continue; }
-    if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ch; }
-    else line += ch;
+    if (ctx.measureText(line + ch).width <= maxW || !line) { line += ch; continue; }
+    if (NO_LINE_START.test(ch)) { line += ch; continue; }
+    const chars = Array.from(line);
+    let start = chars.length;
+    if (WORD.test(ch)) while (start > 0 && WORD.test(chars[start - 1])) start--;
+    if (start > 0 && start < chars.length) {
+      lines.push(chars.slice(0, start).join('').trimEnd());
+      line = chars.slice(start).join('') + ch;
+    } else {
+      lines.push(line);
+      line = ch === ' ' ? '' : ch;
+    }
   }
   if (line) lines.push(line);
   return lines;
+}
+
+// ---------- 多行文字：自动折行，每行一个 TextLine ----------
+
+let measureCtx: CanvasRenderingContext2D | null = null;
+
+/** 一行文字按 TextLine 的排法占多宽（世界单位） */
+export function measureLine(text: string, o: TextOptions): number {
+  const px = 160;
+  measureCtx ??= document.createElement('canvas').getContext('2d')!;
+  measureCtx.font = `${o.weight ?? 700} ${px}px ${o.family ?? FONT_STACK}`;
+  const spacing = (o.spacing ?? 0) * px;
+  let w = 0;
+  for (const g of Array.from(text || ' ')) w += measureCtx.measureText(g).width + spacing;
+  return (w * o.size) / px;
+}
+
+/** 行首不能出现的标点（中文排版的"避头"） */
+const NO_LINE_START = /^[，。、：；！？,.;:!?）」』》%]/;
+/** 在这些字符后面断行最自然 */
+const GOOD_BREAK_AFTER = /[\s，。、：；！？,;:!?·—\-/）」』》]/;
+const WORD = /[A-Za-z0-9.%+#]/;
+
+/**
+ * 把一段文字折成不超过 maxLines 行，每行不超过 maxW（世界单位）。
+ * 尽量让各行等宽，优先在空格、标点后断开，不拆英文单词和数字。
+ * 放不下时返回 maxLines 行（调用方再整体缩小）。
+ */
+export function breakLines(text: string, maxW: number, maxLines: number, measure: (s: string) => number): string[] {
+  const clean = text.trim();
+  if (maxLines <= 1 || measure(clean) <= maxW) return [clean];
+  const chars = Array.from(clean);
+  const widths = chars.map((c) => measure(c));
+  const total = widths.reduce((a, b) => a + b, 0);
+  let best: string[] = [clean];
+  for (let n = 2; n <= maxLines; n++) {
+    const lines: string[] = [];
+    let from = 0;
+    for (let k = 1; k < n; k++) {
+      const target = (total * k) / n;
+      let acc = 0, cut = from;
+      for (let i = 0; i < chars.length; i++) {
+        acc += widths[i];
+        if (acc >= target) { cut = i + 1; break; }
+      }
+      cut = Math.max(cut, from + 1);
+      // 在目标位置附近找最好的断点：标点、空格后面优先，其次不拆单词
+      let pick = -1, pickScore = Infinity;
+      for (let c = Math.max(from + 1, cut - 6); c <= Math.min(chars.length - 1, cut + 6); c++) {
+        const prev = chars[c - 1], next = chars[c];
+        if (NO_LINE_START.test(next)) continue;
+        if (WORD.test(prev) && WORD.test(next)) continue;
+        const score = Math.abs(c - cut) + (GOOD_BREAK_AFTER.test(prev) ? -3 : 0);
+        if (score < pickScore) { pick = c; pickScore = score; }
+      }
+      const at = pick > 0 ? pick : cut;
+      lines.push(chars.slice(from, at).join('').trim());
+      from = at;
+    }
+    lines.push(chars.slice(from).join('').trim());
+    best = lines.filter(Boolean);
+    if (best.every((l) => measure(l) <= maxW)) return best;
+  }
+  return best;
+}
+
+export interface TextBlockOptions extends TextOptions {
+  /** 最宽多少（世界单位）。放不下时先折行，折到 maxLines 行还放不下就整体缩小 */
+  maxWidth: number;
+  maxLines?: number;
+  /** 行距，以字号为单位 */
+  lineHeight?: number;
+  align?: 'left' | 'center' | 'right';
+}
+
+/**
+ * 多行文字（标题、名字这类需要逐字动画的大字）。group 的原点在整块文字的中心，
+ * width / height 是缩放后的实际大小。
+ */
+export class TextBlock {
+  group = new THREE.Group();
+  lines: TextLine[];
+  width: number;
+  height: number;
+
+  constructor(text: string, o: TextBlockOptions) {
+    const texts = breakLines(text, o.maxWidth, o.maxLines ?? 2, (s) => measureLine(s, o));
+    this.lines = texts.map((s) => new TextLine(s, o));
+    const raw = Math.max(...this.lines.map((l) => l.width));
+    const scale = raw > o.maxWidth ? o.maxWidth / raw : 1;
+    const lh = o.size * (o.lineHeight ?? 1.25);
+    const n = this.lines.length;
+    this.lines.forEach((l, i) => {
+      const x = o.align === 'left' ? (l.width - raw) / 2 : o.align === 'right' ? (raw - l.width) / 2 : 0;
+      l.group.position.set(x, ((n - 1) / 2 - i) * lh, 0);
+      this.group.add(l.group);
+    });
+    this.group.scale.setScalar(scale);
+    this.width = raw * scale;
+    this.height = ((n - 1) * lh + o.size) * scale;
+  }
+
+  /** 逐字升起，下一行接着上一行开始 */
+  revealRise(t: number, start: number, stagger = 0.06, dur = 0.8, rise = 0.35) {
+    let s = start;
+    for (const l of this.lines) {
+      l.revealRise(t, s, stagger, dur, rise);
+      s += Math.min(l.chars.length * stagger, 0.5);
+    }
+  }
+
+  sweep(x: number, strength: number) {
+    for (const l of this.lines) l.sweep(x, strength);
+  }
+
+  setOpacity(a: number) {
+    for (const l of this.lines) l.setOpacity(a);
+  }
 }

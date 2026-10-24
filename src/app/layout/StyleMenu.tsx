@@ -1,29 +1,75 @@
-import { setAccent, setPace } from '../../core/commands';
+import { useEffect } from 'react';
+import { setAccent, setFont, setLook, setPace } from '../../core/commands';
 import { PACE_MAX, PACE_MIN, resolvePace } from '../../core/motion';
+import { DEFAULT_LOOK, LOOKS, resolveLook, type LookDef } from '../../core/looks';
+import { FONTS, fontStack } from '../../core/fonts';
+import { ensureFonts } from '../../engine/fonts';
 import { useEditor, useEditorStore } from '../state/EditorContext';
 import { Icon } from '../ui/Icon';
 import { Popover } from '../ui/Popover';
 
 /** 推荐的主题色（演示画面里的强调色，和编辑器界面本身的颜色无关） */
-const ACCENTS = ['#3d8bff', '#8b5cf6', '#ff5a36', '#18c29c', '#f5b400', '#e6e8ee'];
+const ACCENTS = ['#3d8bff', '#8b5cf6', '#ff5a36', '#18c29c', '#f5b400', '#e6e8ee', '#d4232b', '#111111'];
 
-/** 工具栏的"风格"面板：整份演示的主题色和整体节奏 */
+/** 风格缩略样：背景渐变 + 标题字体写的"字"+ 主题色小圆点 */
+function LookTile({ look, accent, on, onPick }: { look: LookDef; accent: string; on: boolean; onPick: () => void }) {
+  const heading = FONTS.find((f) => f.id === look.fonts.heading)!;
+  return (
+    <button type="button" role="radio" aria-checked={on} className={'look-tile' + (on ? ' on' : '')} onClick={onPick} title={look.description}>
+      <span className="look-sample" style={{ background: `linear-gradient(${look.background.top}, ${look.background.bottom})` }}>
+        <span style={{ fontFamily: fontStack(heading), color: look.text.heading[0], fontWeight: look.fonts.headingWeight }}>演示</span>
+        <i style={{ background: accent }} />
+      </span>
+      <span className="look-label">{look.label}</span>
+    </button>
+  );
+}
+
+/** 工具栏的"风格"面板：整份演示的画面风格、标题字体、主题色和整体节奏 */
 export function StyleMenu() {
   const store = useEditorStore();
-  const accent = useEditor((s) => s.doc.theme.accent);
-  const pace = useEditor((s) => resolvePace(s.doc.theme.pace));
+  const theme = useEditor((s) => s.doc.theme);
+  const pace = resolvePace(theme.pace);
+  const look = resolveLook(theme);
+  const lookId = theme.look ?? DEFAULT_LOOK;
+
+  // 面板里的风格样张和字体名用各自的字体显示，只下载这几个字
+  useEffect(() => {
+    const sample = '演示' + FONTS.map((f) => f.label).join('');
+    void ensureFonts(FONTS.map((def) => ({ def, weight: def.weights.includes(700) ? 700 : def.weights[0] })), sample);
+  }, []);
 
   return (
-    <Popover label="主题色和整体节奏" trigger={<><span className="accent-dot" style={{ background: accent }} />风格<Icon name="chevronDown" size={14} /></>}>
-      <div className="popover-body">
+    <Popover label="画面风格、字体、主题色和整体节奏" trigger={<><span className="accent-dot" style={{ background: theme.accent }} />风格<Icon name="chevronDown" size={14} /></>}>
+      <div className="popover-body wide">
+        <div className="popover-title">画面风格</div>
+        <div className="look-grid" role="radiogroup" aria-label="画面风格">
+          {LOOKS.map((l) => (
+            <LookTile key={l.id} look={l} accent={theme.accent} on={l.id === lookId} onPick={() => store.dispatch(setLook(l.id))} />
+          ))}
+        </div>
+        <div className="popover-title">标题字体</div>
+        <div className="chip-grid three" role="radiogroup" aria-label="标题字体">
+          <button type="button" role="radio" aria-checked={!theme.font} className={'chip' + (!theme.font ? ' on' : '')}
+            onClick={() => store.dispatch(setFont(undefined))}>
+            跟随风格
+          </button>
+          {FONTS.map((f) => (
+            <button key={f.id} type="button" role="radio" aria-checked={theme.font === f.id} className={'chip' + (theme.font === f.id ? ' on' : '')}
+              style={{ fontFamily: fontStack(f) }} onClick={() => store.dispatch(setFont(f.id))}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {!theme.font && <p className="hint">现在用的是"{look.label}"自带的{FONTS.find((f) => f.id === look.fonts.heading)?.label}。</p>}
         <div className="popover-title">主题色</div>
         <div className="swatches">
           {ACCENTS.map((c) => (
-            <button key={c} className={'swatch' + (accent.toLowerCase() === c ? ' on' : '')} style={{ background: c }}
+            <button key={c} className={'swatch' + (theme.accent.toLowerCase() === c ? ' on' : '')} style={{ background: c }}
               onClick={() => { store.dispatch(setAccent(c)); store.sealHistory(); }} aria-label={`主题色 ${c}`} />
           ))}
           <label className="swatch custom" title="自定义颜色">
-            <input type="color" value={accent} onChange={(e) => store.dispatch(setAccent(e.target.value))} onBlur={store.sealHistory} />
+            <input type="color" value={theme.accent} onChange={(e) => store.dispatch(setAccent(e.target.value))} onBlur={store.sealHistory} />
           </label>
         </div>
         <div className="popover-title">整体节奏</div>

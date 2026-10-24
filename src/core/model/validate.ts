@@ -1,11 +1,13 @@
 import { EffectCatalog } from '../effects/catalog';
-import { elementKeys } from '../effects/types';
+import { allElementKeys, resolveVariant } from '../effects/types';
+import { normalizeProps } from '../effects/props';
 import { normalizeLayouts } from '../layout/layout';
 import { normalizeMotions, normalizePace } from '../motion/motion';
 import { normalizeCamera } from '../camera/camera';
 import { normalizeTransition } from '../transitions/catalog';
 import { normalizeMusic } from '../music/catalog';
 import { TemplateCatalog } from '../templates/catalog';
+import { normalizeFontId, normalizeLookId } from '../looks/catalog';
 import type { Presentation, Slide, Theme } from './types';
 import { SCHEMA_VERSION } from './types';
 import { createId } from './ids';
@@ -26,6 +28,10 @@ function normalizeTheme(raw: Partial<Theme> | undefined): Theme {
   const theme: Theme = { accent: HEX.test(raw?.accent ?? '') ? raw!.accent! : '#3d8bff' };
   const pace = normalizePace(raw?.pace);
   if (pace !== undefined) theme.pace = pace;
+  const look = normalizeLookId(raw?.look);
+  if (look) theme.look = look;
+  const font = normalizeFontId(raw?.font);
+  if (font) theme.font = font;
   return theme;
 }
 
@@ -39,15 +45,16 @@ export function normalizePresentation(p: Presentation): Presentation {
     let id = typeof s.id === 'string' && s.id ? s.id : createId();
     if (seen.has(id)) id = createId();
     seen.add(id);
-    const props: Slide['props'] = { ...meta.defaults };
-    for (const [k, v] of Object.entries(s.props ?? {})) if (typeof v === 'string' || typeof v === 'number') props[k] = v;
-    for (const f of meta.fields) {
-      if (f.kind === 'select' && !f.options.some((o) => o.value === props[f.key])) props[f.key] = meta.defaults[f.key];
-    }
+    const props = normalizeProps(meta, s.props);
     const slide: Slide = { id, effect: s.effect, duration: clampDuration(s.duration), props };
-    const elements = normalizeLayouts(s.elements, elementKeys(meta));
+    // 默认版式不写进文档，只留真正选过的
+    if (typeof s.variant === 'string' && resolveVariant(meta, s.variant) === s.variant && s.variant !== meta.variants[0].id) slide.variant = s.variant;
+    const look = normalizeLookId(s.look);
+    if (look) slide.look = look;
+    const keys = allElementKeys(meta);
+    const elements = normalizeLayouts(s.elements, keys);
     if (elements) slide.elements = elements;
-    const motions = normalizeMotions(s.motions, elementKeys(meta));
+    const motions = normalizeMotions(s.motions, keys);
     if (motions) slide.motions = motions;
     const camera = normalizeCamera(s.camera);
     if (camera) slide.camera = camera;
