@@ -88,9 +88,10 @@ export function isMovable(slide: Slide, ref: string): boolean {
 
 /**
  * 把同一组合里的其他成员也加进选择（点中组里任何一个，等于选中整组）。保持原有顺序，去重。
+ * open 是进入了的组合，它的成员按单个选中、不展开。
  */
-export function expandGroups(slide: Slide, refs: readonly string[]): string[] {
-  const groups = new Set(refs.map((r) => objectOfRef(slide, r)?.group).filter((g): g is string => !!g));
+export function expandGroups(slide: Slide, refs: readonly string[], open: string | null = null): string[] {
+  const groups = new Set(refs.map((r) => objectOfRef(slide, r)?.group).filter((g): g is string => !!g && g !== open));
   const out = [...refs];
   if (groups.size) for (const o of slide.objects ?? []) if (o.group && groups.has(o.group)) out.push(objectRef(o.id));
   return [...new Set(out)];

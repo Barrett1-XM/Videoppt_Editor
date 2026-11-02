@@ -11,7 +11,7 @@ import { RendererRegistry } from './registry';
 import { createPipeline } from './postprocessing';
 import { loadImage } from './assets';
 import { ElementSlots } from './elements';
-import { ObjectLayer } from './objects/ObjectLayer';
+import { ObjectLayer, type ObjectSize } from './objects/ObjectLayer';
 import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect } from './stageGeometry';
 import { objectIdOf, objectRef } from '../core/objects/items';
 import { cameraPose } from './camera/presets';
@@ -219,7 +219,7 @@ export class SlideView {
   }
 
   /** 自由元素框的实际大小（文本框的高度由内容决定） */
-  objectSize(id: string): { w: number; h: number } | null {
+  objectSize(id: string): ObjectSize | null {
     return this.objects?.size(id) ?? null;
   }
 

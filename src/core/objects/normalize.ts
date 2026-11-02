@@ -97,7 +97,9 @@ function text(r: Record<string, unknown>): TextObject | undefined {
   if (typeof r.text !== 'string') return undefined;
   const style = normalizeTextStyle(r.style, 'box');
   if (!style) return undefined;
-  return { ...base(r), kind: 'text', text: r.text, style };
+  const out: TextObject = { ...base(r), kind: 'text', text: r.text, style };
+  if (finite(r.h)) out.h = height(r);
+  return out;
 }
 
 function shape(r: Record<string, unknown>): ShapeObject | undefined {

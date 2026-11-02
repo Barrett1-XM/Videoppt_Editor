@@ -88,9 +88,12 @@ export function rotationAt(box: Box, pointer: Vec2, step?: number): number {
   return normalizeRotation(deg);
 }
 
-/** 自由元素的框：文本框和线条没有存高度，由调用方给出实际渲染的高度 */
+/**
+ * 自由元素的框。线条没有存高度，文本框的实际高度取决于文字（拉高了的框也不会比文字矮），
+ * 这两种由调用方给出实际画出来的高度。
+ */
 export function objectBox(o: SlideObject, renderedHeight?: number): Box {
-  const h = 'h' in o ? o.h : renderedHeight ?? 0;
+  const h = o.kind === 'text' ? renderedHeight ?? o.h ?? 0 : o.kind === 'line' ? renderedHeight ?? 0 : o.h;
   return { x: o.x, y: o.y, w: o.w, h, rotation: o.rotation ?? 0 };
 }
 
@@ -105,6 +108,7 @@ export function scaleObject(o: SlideObject, k: number, origin: Vec2): SlideObjec
   switch (moved.kind) {
     case 'text':
       next = { ...moved, style: { ...moved.style, size: s(moved.style.size) } };
+      if (moved.h !== undefined) next.h = s(moved.h);
       break;
     case 'line':
       next = { ...moved, stroke: { ...moved.stroke, width: s(moved.stroke.width) } };

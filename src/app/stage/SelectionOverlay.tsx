@@ -17,8 +17,10 @@ import { stageMenu } from './stageMenu';
 import { TextEditor } from './TextEditor';
 
 /**
- * 画布上的编辑层：悬停高亮、点选（Shift 加选）、框选、拖动（带吸附参考线）、拖手柄改大小、旋转、
+ * 画布上的编辑层：悬停高亮、点选（Shift 加选）、框选、拖动（带吸附参考线和等距提示）、拖手柄改大小、旋转、
  * 拖线条端点、多选整体缩放、双击直接打字、右键菜单。效果元素和自由元素用同一套操作（引用见 core/objects/items.ts）。
+ *
+ * 组合和 PowerPoint 一样：点一下选中整组，再点组里的一个（不拖动）就进入组合、只选它；点组合外面退出。
  *
  * 手势的规则在 gestures.ts，这里只负责把鼠标事件交给手势、把选择画出来。所有修改都是命令，可以撤销。
  */
@@ -51,9 +53,7 @@ function singleHandles(slide: Slide, ref: string, frame: Frame): HandleSpec[] {
   if (!o) return CORNER_HANDLES.map((handle) => ({ kind: 'element-scale', handle }));
   if (o.locked) return [];
   if (o.kind === 'line') return [{ kind: 'line-end', end: 0 }, { kind: 'line-end', end: 1 }];
-  const edges = EDGE_HANDLES
-    .filter((h) => o.kind !== 'text' || h === 'e' || h === 'w')
-    .filter((h) => (h === 'n' || h === 's' ? frame.w : frame.h) >= MIN_EDGE_PX);
+  const edges = EDGE_HANDLES.filter((h) => (h === 'n' || h === 's' ? frame.w : frame.h) >= MIN_EDGE_PX);
   return [...CORNER_HANDLES.map((handle) => ({ kind: 'resize', handle }) as const), ...edges.map((handle) => ({ kind: 'resize', handle }) as const), { kind: 'rotate' }];
 }
 
@@ -87,19 +87,21 @@ const modifiers = (e: { shiftKey: boolean; altKey: boolean }): Modifiers => ({ s
 export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; controls: StageControls; paused: boolean }) {
   const store = useEditorStore();
   const selection = useEditor((s) => s.selection);
+  const openGroup = useEditor((s) => s.openGroup);
   const editing = useTextEditing();
   const ref = useRef<HTMLDivElement>(null);
   const size = useElementSize(ref);
   const gesture = useRef<Gesture | null>(null);
-  /** 在多选里按下其中一个、没拖动就松手：只留下它（和常见设计软件一致） */
-  const collapse = useRef<{ ref: string; start: ScreenPoint } | null>(null);
+  /** 在多选里按下其中一个、没拖动就松手：只留下它（和常见设计软件一致）；group 有值时同时进入这个组合 */
+  const collapse = useRef<{ ref: string; start: ScreenPoint; group: string | null } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [corners, setCorners] = useState<CornerMap>({});
   const [feedback, setFeedback] = useState<GestureFeedback>({});
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   const editingRef = editing && objectOfRef(slide, objectRef(editing.id)) ? objectRef(editing.id) : null;
-  const tracked = [...new Set([...selection, ...(hover ? [hover] : []), ...(editingRef ? [editingRef] : [])])];
+  const groupMembers = openGroup ? (slide.objects ?? []).filter((o) => o.group === openGroup).map((o) => objectRef(o.id)) : [];
+  const tracked = [...new Set([...selection, ...groupMembers, ...(hover ? [hover] : []), ...(editingRef ? [editingRef] : [])])];
   const trackedKey = tracked.join('|');
 
   // 选择框随画面（动画、拖动、改大小）实时更新
@@ -134,6 +136,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   }
 
   const currentSlide = () => findSlide(store.getState().doc, slide.id) ?? slide;
+  const groupOf = (ref: string) => objectOfRef(currentSlide(), ref)?.group ?? null;
 
   const toPoint = (e: { clientX: number; clientY: number }): ScreenPoint => {
     const b = ref.current!.getBoundingClientRect();
@@ -155,23 +158,28 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     if (!view) return;
     const p = toPoint(e);
     const hit = view.pickItem(p);
-    const sel = store.getState().selection;
+    const { selection: sel, openGroup: open } = store.getState();
     setHover(null);
     if (!hit) {
       if (!e.shiftKey) store.setSelection([]);
       begin(marqueeGesture(context(view), p, e.shiftKey ? sel : []), e);
       return;
     }
+    const group = groupOf(hit);
+    const inOpen = !!open && group === open;
     if (e.shiftKey) {
-      // Shift 点选：加选或取消（组合整组进出）
-      const group = expandGroups(currentSlide(), [hit]);
-      store.setSelection(sel.includes(hit) ? sel.filter((r) => !group.includes(r)) : [...sel, ...group]);
+      // Shift 点选：加选或取消。进入了组合时按单个元素，否则组合整组进出
+      if (inOpen) return store.setSelection(sel.includes(hit) ? sel.filter((r) => r !== hit) : [...sel, hit], open);
+      const members = expandGroups(currentSlide(), [hit]);
+      store.setSelection(sel.includes(hit) ? sel.filter((r) => !members.includes(r)) : [...sel, ...members]);
       return;
     }
     if (sel.includes(hit)) {
-      if (sel.length > 1) collapse.current = { ref: hit, start: p };
+      // 整组选中时再点组里的一个：松手时进入组合（拖动则整组一起移动）
+      const enters = !!group && !inOpen && sel.every((r) => groupOf(r) === group);
+      if (sel.length > 1) collapse.current = { ref: hit, start: p, group: enters || inOpen ? group : null };
     } else {
-      store.setSelection([hit]);
+      store.setSelection([hit], inOpen ? open : null);
     }
     begin(moveGesture(context(view), store.getState().selection, p), e);
   };
@@ -209,7 +217,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     gesture.current.end();
     gesture.current = null;
     setFeedback({});
-    if (collapse.current) store.setSelection([collapse.current.ref]);
+    if (collapse.current) store.setSelection([collapse.current.ref], collapse.current.group);
     collapse.current = null;
   };
 
@@ -217,7 +225,8 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     const hit = readyView()?.pickItem(toPoint(e));
     const o = hit ? objectOfRef(currentSlide(), hit) : undefined;
     if (!hit || !o || o.locked || (o.kind !== 'text' && o.kind !== 'shape')) return;
-    store.setSelection([hit]);
+    // 双击组合里的文字直接改它，同时进入组合
+    store.setSelection([hit], o.group ?? null);
     textEditing.start(o.id);
   };
 
@@ -225,9 +234,9 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     e.preventDefault();
     controls.freezeForEditing();
     const hit = readyView()?.pickItem(toPoint(e));
-    const sel = store.getState().selection;
+    const { selection: sel, openGroup: open } = store.getState();
     if (!hit) store.setSelection([]);
-    else if (!sel.includes(hit)) store.setSelection([hit]);
+    else if (!sel.includes(hit)) store.setSelection([hit], open && groupOf(hit) === open ? open : null);
     setMenu({ x: e.clientX, y: e.clientY });
   };
 
@@ -240,6 +249,8 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   const objectsOnly = selection.every((r) => objectIdOf(r));
   const unlocked = selection.some((r) => objectIdOf(r) && !objectOfRef(slide, r)?.locked);
   const groupFrame = shown.length > 1 ? unionFrame(shown.map((r) => frames[r])) : null;
+  const openMembers = groupMembers.filter((r) => frames[r]);
+  const openFrame = openMembers.length ? unionFrame(openMembers.map((r) => frames[r])) : null;
 
   let handles: { frame: Frame; specs: HandleSpec[] } | null = null;
   if (singleFrame && single) handles = { frame: singleFrame, specs: singleHandles(slide, single, singleFrame) };
@@ -269,6 +280,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
             points={polygonPoints(frames[r])} />
         ))}
         {groupFrame && <polygon className="sel-outline group" points={polygonPoints(groupFrame)} />}
+        {openFrame && <polygon className="sel-outline open-group" points={polygonPoints(openFrame)} />}
         {handles && rotateSpec && (() => {
           const a = handlePoint(handles.frame, 'n'), b = rotateHandlePoint(handles.frame, ROTATE_OFFSET);
           return <line className="sel-stem" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />;
@@ -287,6 +299,12 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
 
       {feedback.guides?.x.map((x) => <div key={`x${x}`} className="sel-guide v" style={{ left: pct(x) }} />)}
       {feedback.guides?.y.map((y) => <div key={`y${y}`} className="sel-guide h" style={{ top: pct(y) }} />)}
+      {feedback.spacing?.flatMap((hint, i) => hint.gaps.map((g, j) => (
+        <div key={`s${i}-${j}`} className={'sel-spacing ' + hint.axis}
+          style={hint.axis === 'x'
+            ? { left: pct(g.from), width: pct(g.to - g.from), top: pct(g.at) }
+            : { top: pct(g.from), height: pct(g.to - g.from), left: pct(g.at) }} />
+      )))}
       {feedback.marquee && (
         <div className="sel-marquee" style={{ left: pct(feedback.marquee.x), top: pct(feedback.marquee.y), width: pct(feedback.marquee.w), height: pct(feedback.marquee.h) }} />
       )}

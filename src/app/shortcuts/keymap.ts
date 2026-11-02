@@ -66,6 +66,8 @@ const nudgeKeys: Shortcut[] = (
 
 /** 选中了页面里的东西时生效 */
 const selectionShortcuts: Shortcut[] = [
+  // 在组合里时 Esc 先退出组合（重新选中整组），再按一次才取消选择
+  { keys: 'escape', label: '退出组合', when: (s) => !!s.getState().openGroup, run: (s) => s.setSelection(s.getState().selection) },
   { keys: 'escape', label: '取消选择', when: hasSelection, run: (s) => s.setSelection([]) },
   { keys: 'delete|backspace', label: '删除选中的东西', when: hasSelection, run: deleteSelection },
   ...nudgeKeys,

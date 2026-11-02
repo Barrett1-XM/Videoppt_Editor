@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { IconObject, ImageObject, LineCap, LineObject, ShapeObject, SlideObject, TextObject } from '../../core/model/types';
 import { findShape, shapePath, shapeTextBox } from '../../core/objects/shapes';
-import { resolveTextStyle } from '../../core/objects/text';
+import { resolveTextStyle, type TextVAlign } from '../../core/objects/text';
 import { ICON_BOX, ICON_STROKE, findIcon } from '../../core/icons/catalog';
 import { roundRect } from '../kit/canvas';
 import { loadImage } from '../assets';
@@ -20,7 +20,13 @@ export interface BuiltObject {
   /** 元素框的大小：选择框、点选、对齐都用它（不含投影、描边探出去的部分） */
   w: number;
   h: number;
+  /** 文本框里文字本身的高度：框可以拉得比它高，不能比它矮 */
+  fitH?: number;
 }
+
+/** 一段高 inner 的文字放进高 outer 的区域时，文字中心离区域中心的竖直距离（向上为正） */
+const valignOffset = (valign: TextVAlign, outer: number, inner: number) =>
+  valign === 'top' ? (outer - inner) / 2 : valign === 'bottom' ? -(outer - inner) / 2 : 0;
 
 const opacityOf = (o: SlideObject) => o.opacity ?? 1;
 
@@ -28,7 +34,11 @@ async function text(o: TextObject, style: LookStyle): Promise<BuiltObject> {
   const s = resolveTextStyle(o.style, 'box');
   await loadTextFonts(o.text, s, style);
   const block = buildTextBlock(o.text, s, o.w, style, opacityOf(o));
-  return { object: block.group, w: o.w, h: block.height };
+  const h = Math.max(block.height, o.h ?? 0);
+  block.group.position.y = valignOffset(s.valign, h, block.height);
+  const group = new THREE.Group();
+  group.add(block.group);
+  return { object: group, w: o.w, h, fitH: block.height };
 }
 
 async function shape(o: ShapeObject, style: LookStyle): Promise<BuiltObject> {
@@ -55,7 +65,8 @@ async function shape(o: ShapeObject, style: LookStyle): Promise<BuiltObject> {
     await loadTextFonts(o.text, s, style);
     const box = shapeTextBox(o.shape);
     const block = buildTextBlock(o.text, s, o.w * box.w, style, opacityOf(o));
-    block.group.position.set((box.x + box.w / 2 - 0.5) * o.w, (0.5 - (box.y + box.h / 2)) * o.h, 0.001);
+    const offset = valignOffset(s.valign, box.h * o.h, block.height);
+    block.group.position.set((box.x + box.w / 2 - 0.5) * o.w, (0.5 - (box.y + box.h / 2)) * o.h + offset, 0.001);
     group.add(block.group);
   }
   return { object: group, w: o.w, h: o.h };

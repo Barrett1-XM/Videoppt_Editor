@@ -21,6 +21,7 @@ export const SPACING_MIN = -0.2;
 export const SPACING_MAX = 1;
 
 export type TextAlign = 'left' | 'center' | 'right';
+export type TextVAlign = 'top' | 'middle' | 'bottom';
 
 /** 所有字段都填好的文字样式（weight 没有 = 用字体在画面风格里的默认字重） */
 export interface ResolvedTextStyle {
@@ -31,6 +32,7 @@ export interface ResolvedTextStyle {
   underline: boolean;
   color: ColorValue;
   align: TextAlign;
+  valign: TextVAlign;
   lineHeight: number;
   spacing: number;
 }
@@ -39,8 +41,8 @@ export interface ResolvedTextStyle {
 export type TextContext = 'box' | 'shape';
 
 const DEFAULTS: Record<TextContext, Omit<ResolvedTextStyle, 'size'>> = {
-  box: { font: 'body', italic: false, underline: false, color: 'body', align: 'left', lineHeight: 1.4, spacing: 0 },
-  shape: { font: 'body', italic: false, underline: false, color: '#ffffff', align: 'center', lineHeight: 1.3, spacing: 0 },
+  box: { font: 'body', italic: false, underline: false, color: 'body', align: 'left', valign: 'top', lineHeight: 1.4, spacing: 0 },
+  shape: { font: 'body', italic: false, underline: false, color: '#ffffff', align: 'center', valign: 'middle', lineHeight: 1.3, spacing: 0 },
 };
 
 /** 形状里的字缺省多大（和形状的大小无关，用户自己调） */
@@ -58,6 +60,7 @@ export function resolveTextStyle(s: TextStyle | undefined, context: TextContext)
     underline: s?.underline ?? d.underline,
     color: s?.color ?? d.color,
     align: s?.align ?? d.align,
+    valign: s?.valign ?? d.valign,
     lineHeight: s?.lineHeight ?? d.lineHeight,
     spacing: s?.spacing ?? d.spacing,
   };
@@ -83,6 +86,7 @@ export function normalizeTextStyle(raw: unknown, context: TextContext): TextStyl
   const color = normalizeColor(r.color);
   if (color && color !== d.color) out.color = color;
   if (r.align === 'left' || r.align === 'center' || r.align === 'right') { if (r.align !== d.align) out.align = r.align; }
+  if (r.valign === 'top' || r.valign === 'middle' || r.valign === 'bottom') { if (r.valign !== d.valign) out.valign = r.valign; }
   if (finite(r.lineHeight)) { const v = round3(clamp(r.lineHeight, LINE_HEIGHT_MIN, LINE_HEIGHT_MAX)); if (v !== d.lineHeight) out.lineHeight = v; }
   if (finite(r.spacing)) { const v = round3(clamp(r.spacing, SPACING_MIN, SPACING_MAX)); if (v !== d.spacing) out.spacing = v; }
   return out;

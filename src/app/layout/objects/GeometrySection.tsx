@@ -9,13 +9,13 @@ import { PanelSection } from '../../ui/PanelSection';
 
 /**
  * 位置和大小，按 1080p 成片的像素显示（和 PowerPoint 一样：X、Y 是框左上角离页面左上角的距离，不算旋转）。
- * 改宽高时左上角不动。文本框的高度由文字决定，只能改宽度；线条只有长度。
+ * 改宽高时左上角不动。文本框的高度可以拉高（不会比文字矮）；线条只有长度。
  */
 
-/** 元素框的高度：文本框、线条没有存高度，用画面上实际的高度 */
+/** 元素框的高度：文本框（高度随文字）、线条没有存高度，用画面上实际的高度 */
 function heightOf(o: SlideObject): number {
-  if ('h' in o) return o.h;
-  return stageStatus.api()?.objectSize(o.id)?.h ?? 0;
+  if (o.kind !== 'text' && o.kind !== 'line') return o.h;
+  return stageStatus.api()?.objectSize(o.id)?.h ?? (o.kind === 'text' ? o.h ?? 0 : 0);
 }
 
 /** 文档里的中心坐标（y 向上）换成左上角的像素坐标（y 向下） */
@@ -33,9 +33,9 @@ type PxField = 'x' | 'y' | 'w' | 'h';
 /** 改某一项像素值后的新位置和大小（左上角不动） */
 function fromPx(o: SlideObject, h: number, field: PxField, value: number): ObjectPatch {
   const box = { ...toPx(o, h), [field]: value };
-  const w = pxToUnits(box.w), hh = 'h' in o ? pxToUnits(box.h) : h;
+  const w = pxToUnits(box.w), hh = o.kind === 'line' ? h : pxToUnits(box.h);
   const patch: ObjectPatch = { x: pxToUnits(box.x) - STAGE.w / 2 + w / 2, y: STAGE.h / 2 - pxToUnits(box.y) - hh / 2, w };
-  if ('h' in o) patch.h = hh;
+  if (o.kind !== 'line') patch.h = hh;
   return patch;
 }
 
@@ -59,7 +59,7 @@ export function GeometrySection({ slide, object }: { slide: Slide; object: Slide
       </div>
       <div className="row">
         {field('w', object.kind === 'line' ? '长度' : '宽')}
-        {'h' in object && field('h', '高')}
+        {object.kind !== 'line' && field('h', '高')}
         <label className="field compact" htmlFor="geo-r">
           <span>旋转（°）</span>
           <NumberInput id="geo-r" step={1} digits={1} value={object.rotation ?? 0}

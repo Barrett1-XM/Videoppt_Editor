@@ -37,6 +37,13 @@ function contentKeyOf(o: SlideObject, styleKey: string): string {
   return styleKey + JSON.stringify(content);
 }
 
+/** 自由元素框的大小；fitH 是文本框里文字本身的高度（框拉高了时比 h 小，其他元素等于 h） */
+export interface ObjectSize {
+  w: number;
+  h: number;
+  fitH: number;
+}
+
 export class ObjectLayer {
   readonly root = new THREE.Group();
   private slots = new Map<string, Slot>();
@@ -139,10 +146,10 @@ export class ObjectLayer {
     return [...this.order].reverse();
   }
 
-  /** 元素框的实际大小（文本框的高度由内容决定）；还没画好时返回 null */
-  size(id: string): { w: number; h: number } | null {
+  /** 元素框的实际大小（文本框的高度由内容决定）和文本框里文字本身的高度；还没画好时返回 null */
+  size(id: string): ObjectSize | null {
     const c = this.slots.get(id)?.content;
-    return c ? { w: c.w, h: c.h } : null;
+    return c ? { w: c.w, h: c.h, fitH: c.fitH ?? c.h } : null;
   }
 
   /**

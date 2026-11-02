@@ -139,6 +139,8 @@ export interface TextStyle {
   color?: ColorValue;
   /** 缺省：文本框靠左，形状里居中 */
   align?: 'left' | 'center' | 'right';
+  /** 竖直方向放在框的哪里（文本框拉高了、或者形状比字大时才看得出来）。缺省：文本框靠上，形状里居中 */
+  valign?: 'top' | 'middle' | 'bottom';
   /** 行距，以字号为单位。缺省 1.4 */
   lineHeight?: number;
   /** 字间距，以字号为单位。缺省 0 */
@@ -189,11 +191,13 @@ export interface ObjectBase {
   motion?: EnterMotion;
 }
 
-/** 文本框：宽度固定、高度随内容自动变化 */
+/** 文本框：宽度固定，高度缺省随内容自动变化 */
 export interface TextObject extends ObjectBase {
   kind: 'text';
   text: string;
   style: TextStyle;
+  /** 手动拉高后的框高。文字比它高时框跟着文字变高；没有 = 和文字一样高 */
+  h?: number;
 }
 
 /** 形状，可以在里面打字 */
