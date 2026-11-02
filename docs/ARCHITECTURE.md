@@ -296,7 +296,7 @@ LineObject.from / to: { id, side: 'auto' | 'n' | 'e' | 's' | 'w' }      // 连�
 | `transitions/compositor.ts` | 转场合成：两页各画到离屏贴图，再用着色器按转场方式混合 |
 | `camera/presets.ts` | 镜头预设和关键帧的实现（时间 → 机位） |
 | `look.ts` | 画面风格在渲染端的样子（`LookStyle`，效果通过 `ctx.style` 使用）：颜色、字体、光晕、背景装饰、卡片、对齐 |
-| `fonts.ts` | 网络字体加载（按字切片、超时兜底、可换字体来源） |
+| `fonts.ts` | 网络字体加载（按字切片、超时兜底、可换字体来源）；`recordFontUse` 记下画面用到的字体和字重（打包离线放映文件时用），`preferEmbeddedFonts` 让放映文件只用内嵌的字体 |
 | `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出；可画到屏幕或离屏贴图 |
 | `timeline.ts` | 帧数、定格时刻等时间纯函数（淡入淡出在 core/timeline） |
 | `elements.ts` | 元素槽位：应用用户布局和入场动画；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
@@ -313,16 +313,34 @@ LineObject.from / to: { id, side: 'auto' | 'n' | 'e' | 's' | 'w' }      // 连�
 
 | 目录 | 职责 | 扩展方式 |
 |---|---|---|
-| `export/` | 逐帧渲染 + WebCodecs 编码；有背景音乐时先混好整段配乐，用 AudioEncoder 编码成音轨（MP4 用 AAC，WebM 用 Opus），浏览器不支持时导出无声视频并提示 | 新格式实现一个 `VideoFormat`（含音频编码）加进 `FORMATS` |
+| `export/` | 视频（`VideoExporter`）：逐帧渲染 + WebCodecs 编码；有背景音乐时先混好整段配乐，用 AudioEncoder 编码成音轨（MP4 用 AAC，WebM 用 Opus），浏览器不支持时导出无声视频并提示。其余格式见下面"导出文件" | 新视频格式实现一个 `VideoFormat`（含音频编码）加进 `FORMATS` |
 | `audio/` | 内置配乐合成（`synth.ts` 小型合成器 + `builtinTracks.ts` 四首曲子）、配乐混音、实时播放 | 新曲子在 `TRACK_DEFS` 和 `core/music/catalog.ts` 各加一项 |
 | `storage/` | 草稿自动保存与恢复；本机素材库（上传的音乐）及其打包/还原 | 云端/桌面存储实现一个 `StorageAdapter` / 同接口的素材库 |
 | `platform/` | 文件保存、图片读取 | 桌面端替换成原生文件对话框 |
+
+### 导出文件（`services/export/`）
+
+除了视频，还能导出 PDF、PowerPoint 和离线放映文件，全部在浏览器里生成，不依赖第三方库：
+
+| 文件 | 职责 |
+|---|---|
+| `stills.ts` | 每页"停住的画面"（`holdTime` 那一帧）画成 JPEG；可以不画自由元素和页码层（PPTX 可编辑模式要把它们单独写成原生对象） |
+| `zip.ts` | 最小的 ZIP 写入（只存储不压缩，CRC32），PPTX 和图表里嵌的 xlsx 用它打包；同样的输入得到同样的字节 |
+| `pdf.ts` / `PdfExporter.ts` | 最小的 PDF 写入（每页若干张 JPEG，DCTDecode）；版式"一页一张"（960×540pt）和"备注页"（A4，上面幻灯片、下面讲稿，讲稿长了自动续页） |
+| `pptx/` | PowerPoint：`PptxExporter.ts` 组装整个包；`package.ts` 写演示文稿、母版、版式、主题、备注母版这些固定部件；`objects.ts` 把自由元素写成原生对象（文字、形状、线条、图片、图标、组合）；`text.ts` 富文本 → 段落和文字（项目符号、编号、缩进、字体）；`geometry.ts` 形状几何（PowerPoint 有的用预设，其他的把我们的 SVG 路径转成自定义几何）；`table.ts` 原生表格；`chart.ts` 原生图表 + 嵌入的 Excel 数据；`diagram.ts` 智能图示 → 一组形状和连接线；`xml.ts` 单位换算（舞台 11.2 × 6.3 = 16:9 宽屏）、颜色、转义；`context.ts` 一页的关系表和图片库 |
+| `showFile.ts` | 离线放映文件：把当前页面上这个软件自己的代码和样式（构建后只有一个脚本）、文档和素材、用到的字体（只带用到的字体、字重和字的切片，字体文件换成 data URL）拼成一个 HTML；打开时 `app/show` 发现文件里有文档，就进入放映界面 |
+
+**PPTX 的取舍。** 效果页面（标题、卡片、光效、3D）PowerPoint 画不出来，所以整页画成背景图；
+插入的文字、形状、表格、图表、图示、图标写成 PowerPoint 的原生对象，在 PowerPoint、WPS 里能继续改，位置和画面一致。
+页码用 PowerPoint 的页码域，讲稿写进备注页，转场统一换成淡入淡出（黑场转场 = 经过黑色淡入淡出）。也可以选"整页图片"模式。
+
+**离线放映文件只能从构建好的版本导出**（`npm run build` / `build:single`）：开发模式下代码是一堆按需加载的模块，没法打成一个文件。
 
 ## 十、界面（`app/`）
 
 ```
 app/
-  main.tsx  bootstrap.ts   启动：登记效果和模板 → 恢复草稿 → 建 store → 自动保存
+  main.tsx  bootstrap.ts   启动：页面里带着文档（离线放映文件）就进放映界面；否则登记效果和模板 → 恢复草稿 → 建 store → 自动保存
   App.tsx                  外壳：布局 + 对话框开关
   state/                   EditorStore 接入 React；previewBus（请求重播）；stageStatus（画布 ↔ 属性面板：出画检查、当前时间、取机位、量位置）；
                            textEditing（正在画面上打字的元素或表格格子）；richEditing（编辑框里选中的字）；tableSelection（表格里选中的格子）；
@@ -337,9 +355,10 @@ app/
                              SelectionOverlay（选择框、手柄、框选、右键菜单）、gestures.ts（移动吸附、改大小、旋转、端点、整体缩放、框选的规则）、
                              frame.ts（选择框的像素几何）、stageMenu.ts（右键菜单内容）、
                              richtext/（画面上直接打字的富文本编辑框）、table/（格子编辑、选格子、拖列宽行高）、image/（裁剪模式）
-  dialogs/                 模板库、添加页、大纲生成、背景音乐、页码和页脚、导出
+  dialogs/                 模板库、添加页、大纲生成、背景音乐、页码和页脚、导出（PDF、PowerPoint、放映文件、视频）
   fields/                  按字段类型渲染输入控件
   presenter/               放映：show.ts（放映进度，同一份画面计划画到几个画布上）、Presenter（观众窗口）、PresenterConsole（演讲者视图：当前页、下一页、备注、计时）
+  show/                    离线放映文件的界面：loadShow（读出文件里的文档、素材、字体）、ShowApp（开始页 → 放映或演讲者视图）
   shortcuts/               快捷键表（集中定义，方便以后做设置和帮助面板）；useClipboard（复制剪切粘贴走浏览器剪贴板事件）
   ui/                      通用小组件：Icon（线条图标）、Popover（下拉面板）、ContextMenu、ColorPicker、SliderField、PanelSection（属性面板分组）、
                            Modal、NumberInput、BezierEditor；useDismiss（点外面关闭）、useElementSize
@@ -390,9 +409,14 @@ Ctrl+B / I / U 加粗斜体下划线，Ctrl+L / E / R 对齐，Ctrl+Shift+> / < 
 单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、版式和列表内容、中文折行、大纲导入、时间函数、元素布局与吸附、
 自由元素（数据规则、命令、组合、几何、对齐分布、选择）、富文本（编辑、格式、编号）、表格、图表（数据、刻度、几何、配色）、
 图片裁剪、页面背景、智能图示、连接线、页码页脚、演讲备注、动效强度、入场动画、
-镜头和关键帧、转场与画面计划、背景音乐与素材打包、模板数据与换模板、画面风格和字体目录、图表数据；
+镜头和关键帧、转场与画面计划、背景音乐与素材打包、模板数据与换模板、画面风格和字体目录、图表数据、
+ZIP 和 PDF 写入、PPTX 的单位颜色几何和图表工作簿、离线放映文件的转义和字体筛选；
 以及引擎的元素槽位和入场动画叠加（Three.js 的数学部分在 Node 里也能跑）。
 "目录 ↔ 实现"成对的地方（入场动画、镜头、转场、配乐）都有测试保证两边一一对应。
+
+导出文件的验收方法：用一份覆盖所有元素的测试文档导出 PDF、PPTX、放映文件。PPTX 用 python-pptx 读回（对象种类、表格文字、图表数据、备注）、
+检查包结构（每个部件有内容类型、关系都指向存在的部件、同一页里对象 id 不重复），再用 LibreOffice 转成 PDF 和编辑器画面逐页对比；
+放映文件在断网的浏览器里从 file:// 打开，逐页放映截图，并确认字体用的是内嵌的那份。
 
 渲染改动的验收方法：在无头 Chromium 里按固定时间点渲染所有效果，和改动前的截图逐字节比较。
 默认设置（黑场、效果自带镜头和入场）下，v1.1 和 v1.0 的画面逐像素一致。
