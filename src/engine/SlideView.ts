@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { MorphBox } from '../core/morph/morph';
 import type { CameraKey, CameraSpec, MotionLevel, Slide, SlideBackground, Theme } from '../core/model/types';
 import type { ElementLayouts } from '../core/layout/layout';
 import { resolvePace, type EnterMotions } from '../core/motion/motion';
@@ -227,7 +228,7 @@ export class SlideView {
    * 动效强度：静态时不管 t 是多少都停在定格时刻；克制、强烈时镜头相对定格时的机位按幅度缩放
    * （所以停住的画面和标准一样），入场动作的位移也按幅度缩放。
    */
-  pose(t: number): () => void {
+  pose(t: number, morph?: ReadonlyMap<string, MorphBox>): () => void {
     const hold = holdTime(this.duration) * this.pace;
     const at = this.level === 'static' ? hold : Math.max(0, t) * this.pace;
     const cam = this.camera;
@@ -242,8 +243,9 @@ export class SlideView {
     cam.updateProjectionMatrix();
     this.chrome.place(cam);
     const undoElements = this.slots?.applyMotions(at, amp);
-    const undoObjects = this.objects?.applyMotions(at, amp);
-    return () => { undoObjects?.(); undoElements?.(); };
+    const undoObjects = this.objects?.applyMotions(at, amp, morph);
+    const undoMorph = morph && this.objects?.applyMorph(morph);
+    return () => { undoMorph?.(); undoObjects?.(); undoElements?.(); };
   }
 
   /** 镜头在动画时间 at 的位置：效果自己的镜头，用户换了镜头时用用户的 */
@@ -273,10 +275,10 @@ export class SlideView {
   private readonly rest = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 35 };
 
   /** 画出时间 t 的一帧。toTexture 为 true 时画到离屏贴图并返回（转场用） */
-  draw(t: number, fade: number, toTexture: true): THREE.Texture;
+  draw(t: number, fade: number, toTexture: true, morph?: ReadonlyMap<string, MorphBox>): THREE.Texture;
   draw(t: number, fade: number, toTexture?: false): void;
-  draw(t: number, fade: number, toTexture = false): THREE.Texture | void {
-    const restore = this.pose(t);
+  draw(t: number, fade: number, toTexture = false, morph?: ReadonlyMap<string, MorphBox>): THREE.Texture | void {
+    const restore = this.pose(t, morph);
     this.pipeline.setFade(fade);
     try {
       return toTexture ? this.pipeline.renderToTexture() : this.pipeline.renderToScreen();

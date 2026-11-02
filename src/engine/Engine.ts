@@ -4,6 +4,8 @@ import type { FramePlan } from '../core/timeline/plan';
 import { SlideView } from './SlideView';
 import { TransitionCompositor } from './transitions/compositor';
 import { noChrome, type ChromeLookup } from '../core/footer';
+import { lerpBox, type MorphBox } from '../core/morph/morph';
+import { easeInOutCubic } from './kit/easing';
 
 /**
  * 渲染引擎。一个 Engine 绑定一个 canvas。
@@ -82,14 +84,36 @@ export class Engine {
     if (!main) return;
     const other = plan.from && plan.transition ? this.viewOf(plan.from.slide.id) : undefined;
     if (plan.from && plan.transition && other && other !== main) {
-      const from = other.draw(plan.from.t, plan.from.fade, true);
-      const to = main.draw(plan.main.t, plan.main.fade, true);
+      const [fromMorph, toMorph] = plan.transition.pairs?.length ? this.morphBoxes(plan, other, main) : [];
+      const from = other.draw(plan.from.t, plan.from.fade, true, fromMorph);
+      const to = main.draw(plan.main.t, plan.main.fade, true, toMorph);
       this.compositor.render(this.renderer, from, to, plan.transition.preset, plan.transition.progress, this.aspect, main.dipColor);
       // 合成完再把当前页摆回这一刻，保证之后的元素查询（选择框）对应这一帧
       main.pose(plan.main.t)();
       return;
     }
     main.draw(plan.main.t, plan.main.fade);
+  }
+
+  /**
+   * 平滑转场里配上对的元素此刻的框：从上一页的样子插值到这一页的样子。两页里同一个元素摆在同一个框里，
+   * 两页的画面再叠化——内容一样的元素看起来就是一个东西在移动、缩放，内容变了的（改了颜色、文字）顺带渐变过去。
+   */
+  private morphBoxes(plan: FramePlan, fromView: SlideView, toView: SlideView): [Map<string, MorphBox>, Map<string, MorphBox>] {
+    const k = easeInOutCubic(plan.transition!.progress);
+    const fromBoxes = new Map<string, MorphBox>(), toBoxes = new Map<string, MorphBox>();
+    for (const p of plan.transition!.pairs!) {
+      const a = plan.from!.slide.objects?.find((o) => o.id === p.from);
+      const b = plan.main.slide.objects?.find((o) => o.id === p.to);
+      const sa = fromView.objectSize(p.from), sb = toView.objectSize(p.to);
+      if (!a || !b || !sa || !sb) continue;
+      const box = lerpBox(
+        { x: a.x, y: a.y, w: sa.w, h: sa.h, rotation: a.rotation ?? 0 },
+        { x: b.x, y: b.y, w: sb.w, h: sb.h, rotation: b.rotation ?? 0 }, k);
+      fromBoxes.set(p.from, box);
+      toBoxes.set(p.to, box);
+    }
+    return [fromBoxes, toBoxes];
   }
 
   dispose() {

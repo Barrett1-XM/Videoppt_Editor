@@ -1,5 +1,6 @@
 import type { Engine } from '../../engine';
 import type { Presentation, Slide, TransitionSpec } from '../../core/model/types';
+import { MORPH_TRANSITION, morphEntry } from '../../core/morph';
 import { fadeAt, manualEntryTime, planManualTransition, type FramePlan } from '../../core/timeline';
 import { styledSlide } from '../../core/templates';
 import { transitionForLevel } from '../../core/motion';
@@ -90,7 +91,9 @@ export class Show {
     // 往后翻用下一页的转场；往回翻倒放离开这一页时的转场
     const set = d > 0 ? this.slides[next].transition : this.slides[this.index].transition;
     const spec = transitionForLevel(set, this.doc.theme.motion);
-    const turn: Turn = { from: this.slides[this.index], fromT: (now - this.t0) / 1000, to: this.slides[next], toIndex: next, spec, start: 0 };
+    // 往回翻用平滑转场时，回到的那一页也按"移过来"处理（配上对的元素不再播入场动画）
+    const to = d < 0 && spec?.preset === MORPH_TRANSITION ? morphEntry(this.slides[this.index], this.slides[next]) : this.slides[next];
+    const turn: Turn = { from: this.slides[this.index], fromT: (now - this.t0) / 1000, to, toIndex: next, spec, start: 0 };
     this.turn = turn;
     const plan = planManualTransition(turn.from, turn.fromT, turn.to, 0, spec)!;
     void Promise.all(this.engines.map((e) => e.prepare(plan, this.doc.theme, this.chrome))).then(() => {

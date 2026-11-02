@@ -17,6 +17,10 @@ export const NS = {
   c: 'http://schemas.openxmlformats.org/drawingml/2006/chart',
   rels: 'http://schemas.openxmlformats.org/package/2006/relationships',
   types: 'http://schemas.openxmlformats.org/package/2006/content-types',
+  /** 兼容标记（新功能写在 mc:Choice 里，旧版本读 mc:Fallback） */
+  mc: 'http://schemas.openxmlformats.org/markup-compatibility/2006',
+  /** PowerPoint 2019 起的"平滑"转场 */
+  p159: 'http://schemas.microsoft.com/office/powerpoint/2015/09/main',
 } as const;
 
 /** 关系类型 */

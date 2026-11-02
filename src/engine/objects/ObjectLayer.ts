@@ -8,6 +8,7 @@ import { applyEnterMotion } from '../motion/apply';
 import { dragDeltaOf, projectToScreen, screenToPlane, type ScreenPoint, type ScreenRect, rectOfPoints } from '../stageGeometry';
 import { buildObject, type BuiltObject } from './build';
 import type { CellPos, TableGrid } from '../../core/objects/table';
+import type { MorphBox } from '../../core/morph/morph';
 
 /**
  * 一页的自由元素层：叠在效果画面之上，每个元素一个"槽位"。
@@ -149,13 +150,35 @@ export class ObjectLayer {
     return touchesCell && this.last ? this.sync(this.last.objects, this.last.style, this.last.styleKey) : Promise.resolve();
   }
 
-  /** 在时间 t 把入场动画叠加上去（图表的数据按时间长出来）；画完这一帧后调用返回的函数还原 */
-  applyMotions(t: number, amplitude = 1): () => void {
+  /**
+   * 在时间 t 把入场动画叠加上去（图表的数据按时间长出来）；画完这一帧后调用返回的函数还原。
+   * skip 里的元素不播入场动画（平滑转场里正在"移过来"的元素）。
+   */
+  applyMotions(t: number, amplitude = 1, skip?: ReadonlyMap<string, unknown>): () => void {
     const undo: (() => void)[] = [];
-    for (const slot of this.slots.values()) {
+    for (const [id, slot] of this.slots) {
       if (!slot.group.visible) continue;
       slot.content?.animate?.(t);
-      if (slot.motion) undo.push(applyEnterMotion(slot.group, slot.motion, t, amplitude));
+      if (slot.motion && !skip?.has(id)) undo.push(applyEnterMotion(slot.group, slot.motion, t, amplitude));
+    }
+    return () => undo.forEach((u) => u());
+  }
+
+  /**
+   * 平滑转场：把元素摆到给定的框里（中心、角度；宽高按元素实际画出来的大小缩放）。
+   * 画完这一帧后调用返回的函数还原。
+   */
+  applyMorph(boxes: ReadonlyMap<string, MorphBox>): () => void {
+    const undo: (() => void)[] = [];
+    for (const [id, box] of boxes) {
+      const slot = this.slots.get(id);
+      if (!slot?.content || !slot.content.w || !slot.content.h) continue;
+      const g = slot.group;
+      const saved = { p: g.position.clone(), r: g.rotation.z, s: g.scale.clone() };
+      g.position.set(box.x, box.y, saved.p.z);
+      g.rotation.z = (-box.rotation * Math.PI) / 180;
+      g.scale.set(box.w / slot.content.w, box.h / slot.content.h, 1);
+      undo.push(() => { g.position.copy(saved.p); g.rotation.z = saved.r; g.scale.copy(saved.s); });
     }
     return () => undo.forEach((u) => u());
   }
