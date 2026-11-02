@@ -2,24 +2,31 @@ import type { ValueFieldDef } from '../../core/effects/types';
 import type { PropValue } from '../../core/model/types';
 import { readImageFile } from '../../services/platform/readImageFile';
 import { ModelField } from './ModelField';
+import { AiRewrite } from '../ai/AiRewrite';
 
 /**
  * 按字段类型渲染对应的输入控件。新增字段类型（如下拉框、字体选择）时只改这里。
  * onCommit 在失去焦点时调用，用来结束一次连续输入的撤销合并。
  * 列表字段由 ListFieldEditor 负责，它对每一条的每个字段再调用这里；idPrefix 让同名字段的 id 不重复。
+ * 文字字段旁边有"AI 改写"按钮；where 是给 AI 的位置说明（列表里是"要点 2 · 描述"）。
  */
-export function FieldEditor({ field, value, onChange, onCommit, idPrefix }: {
+export function FieldEditor({ field, value, onChange, onCommit, idPrefix, where }: {
   field: ValueFieldDef;
   value: PropValue | undefined;
   onChange: (v: PropValue) => void;
   onCommit: () => void;
   idPrefix?: string;
+  where?: string;
 }) {
   const v = value ?? '';
   const id = `field-${idPrefix ? idPrefix + '-' : ''}${field.key}`;
+  const writable = field.kind === 'text' || field.kind === 'textarea';
   return (
     <label className="field" htmlFor={id}>
-      <span>{field.label}</span>
+      <span className="field-head">
+        {field.label}
+        {writable && <AiRewrite value={String(v)} where={where ?? field.label} onApply={(t) => { onChange(t); onCommit(); }} />}
+      </span>
       {field.kind === 'text' && <input id={id} value={String(v)} onChange={(e) => onChange(e.target.value)} onBlur={onCommit} />}
       {field.kind === 'textarea' && <textarea id={id} rows={2} value={String(v)} onChange={(e) => onChange(e.target.value)} onBlur={onCommit} />}
       {field.kind === 'number' && (

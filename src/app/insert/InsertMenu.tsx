@@ -87,6 +87,9 @@ export function InsertMenu() {
               </button>
             ))}
           </div>
+          <button className="btn small insert-ai" onClick={() => { setOpen(false); dialogs.open('ai-chart'); }}>
+            <Icon name="sparkles" size={14} />从文字生成图表…
+          </button>
 
           <p className="popover-title">智能图示</p>
           <div className="insert-diagrams">
