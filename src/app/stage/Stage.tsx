@@ -139,7 +139,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     if (engine?.ready) engine.renderPlan(planSlideFrame(doc, index, s.t));
   }, []);
 
-  // 给属性面板、工具栏用的操作：当前时间、跳转、取机位、量位置（对齐、插入到画面中心）
+  // 给属性面板、功能区用的操作：当前时间、跳转、取机位、量位置（对齐、插入到画面中心）
   useEffect(() => {
     const view = () => { const e = engineRef.current; return e?.view.ready ? e.view : undefined; };
     stageStatus.setApi({
@@ -210,7 +210,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
       )}
       <p className="hint center-tip">
         {playing
-          ? '点击画面里的东西就能直接编辑；从"插入"菜单添加文字、形状、图片。'
+          ? '点击画面里的东西就能直接编辑；用上面功能区的"文本""形状""图片"添加新内容。'
           : '拖动移动、拖手柄缩放旋转，双击直接打字；Shift 加选或框选，按住 Alt 不吸附，方向键微调。'}
       </p>
     </div>

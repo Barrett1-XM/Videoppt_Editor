@@ -2,10 +2,12 @@ import { useRef, useState } from 'react';
 import { replaceDocument } from '../../core/commands';
 import { samplePresentation } from '../../core/io/samples';
 import { useEditorStore } from '../state/EditorContext';
+import { dialogs } from '../state/dialogs';
 import { openProjectFile, saveProjectFile } from '../actions/project';
 import { Icon } from '../ui/Icon';
 import { Popover } from '../ui/Popover';
 
+/** 标题栏的"文件"菜单：新建、保存和打开工程文件、恢复示例 */
 export function FileMenu() {
   const store = useEditorStore();
   const [open, setOpen] = useState(false);
@@ -17,8 +19,12 @@ export function FileMenu() {
 
   return (
     <>
-      <Popover label="文件" open={open} onOpenChange={toggle} trigger={<><Icon name="file" />文件<Icon name="chevronDown" size={14} /></>}>
+      <Popover label="文件" triggerClass="titlebar-btn" align="start" open={open} onOpenChange={toggle} trigger={<>文件<Icon name="chevronDown" size={12} /></>}>
         <div className="menu" role="menu">
+          <button role="menuitem" onClick={() => { close(); dialogs.open('new'); }}>
+            <Icon name="fileNew" />新建演示…
+          </button>
+          <div className="menu-sep" />
           <button role="menuitem" onClick={() => saveProjectFile(store.getState().doc).then(close).catch((e) => setErr(String(e.message || e)))}>
             <Icon name="save" />保存为工程文件<kbd>Ctrl+S</kbd>
           </button>

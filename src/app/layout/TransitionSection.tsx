@@ -47,7 +47,7 @@ export function TransitionSection({ slide, styled, first }: { slide: Slide; styl
       {overridden && (
         <p className="hint note">
           动效强度是"{MOTION_LEVELS.find((l) => l.id === level)?.label}"，播放时用{TRANSITIONS.find((t) => t.id === actual.preset)?.label}（{actual.duration.toFixed(1)} 秒）。
-          在工具栏"风格"里调动效强度。
+          在功能区"风格"里调动效强度。
         </p>
       )}
       {tr.preset === MORPH_TRANSITION && !first && (

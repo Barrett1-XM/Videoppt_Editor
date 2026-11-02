@@ -3,6 +3,19 @@
 版本号规则：大功能加第二位（1.1 → 1.2），修问题加第三位（1.1.0 → 1.1.1）。
 每次合进 main 并发版时，在 main 上打 `vX.Y.Z` 标签。
 
+## v1.12.0（2026-11-02）
+
+- 界面结构改为 标题栏 → 功能区 → 三栏 → 状态栏：`layout/TitleBar`（文件菜单、撤销重做、居中的演示标题、导出、放映）和 `layout/Ribbon`（页面 | 插入 | 设计 | AI 四组）取代原来的 `Toolbar`
+- 插入工具拆开：`insert/InsertTools` 每样一个按钮（文本、形状和线条、图片、表格、图表、智能图示、图标），各自的下拉面板；删除 `InsertMenu`
+- 通用组件：`ui/ToolButton`（`ToolFace`、`ToolButton`、`ToolGroup`，上图标下文字，角标）、`ui/Tabs`（下划线标签，左右方向键切换）和 `useStoredTab`（记在本机）；`Popover` 新增 `align`（功能区的面板左对齐）
+- 属性面板分标签：页面 设计 / 动画 / 图层，自由元素 格式 / 动画 / 图层；`PageTypeSection`（当前类型卡片 + "更换"展开）；`ElementSection` 只管位置大小，效果元素的入场动画移到"动画"；"恢复默认布局"移到"图层"
+- 新建演示对话框（`dialogs/NewDeckDialog`，`blankPresentation()`）：空白、模板、AI、大纲；文件菜单新增"新建演示…"
+- 快捷键一览（`dialogs/ShortcutsDialog`）：快捷键表每条新增 `group`（`SHORTCUT_GROUPS`），`shortcuts/keyLabels` 生成一览（同一功能合并、方向键合并、Mac 符号）；`?` 打开；`UiActions.showShortcuts`
+- 状态栏：画面比例、快捷键按钮；"添加一页"统一改名"新建页面"
+- 样式：`components/topbar.css` → `components/appbar.css`；新增令牌 `--color-chrome*`、`--gradient-brand`、`--titlebar-h`、`--ribbon-h`（去掉 `--topbar-h`）；窄窗口下功能区只留图标
+- 新增测试 5 个（快捷键分组、按键写法、一览合并规则、`?` 快捷键、空白演示），共 355 个
+- 文档结构仍是 v7，没有改动
+
 ## v1.11.0（2026-11-02）
 
 - 画面比例（`Presentation.aspect`，`core/layout/aspect.ts`）：16:9（缺省，不写进文档）、16:10、4:3、21:9、32:9。页面按 16:9 设计区排版，`stageFrame` 给出整个画面的大小（宽的比例加宽、窄的比例加高），`framePixels` 给出同样清晰度下的像素尺寸；`setAspect` 命令可撤销

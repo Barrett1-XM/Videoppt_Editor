@@ -14,7 +14,7 @@ import { stageStatus } from '../state/stageStatus';
 import { clipboard } from '../state/clipboard';
 
 /**
- * 页面里东西的操作：插入、删除、复制粘贴、对齐、组合……工具栏、右键菜单、快捷键、属性面板共用，
+ * 页面里东西的操作：插入、删除、复制粘贴、对齐、组合……功能区、右键菜单、快捷键、属性面板共用，
  * 规则只写在这一处。需要量画面位置的操作（对齐、插入到画面中心）通过 stageStatus 问画布。
  */
 

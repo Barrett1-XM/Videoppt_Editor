@@ -5,6 +5,7 @@ import { showsText, textTargets } from '../../actions/textFormat';
 import { deleteSelection, duplicateSelection } from '../../actions/objects';
 import { Icon } from '../../ui/Icon';
 import { TEXT_TOOLS_ATTR } from '../../state/richEditing';
+import { Tabs, useStoredTab } from '../../ui/Tabs';
 import { ItemMotionPanel } from '../ItemMotionPanel';
 import { LayerSection } from '../LayerSection';
 import { TextFormatSection } from './TextFormatSection';
@@ -15,8 +16,17 @@ import { TableSection } from './TableSection';
 import { ChartSection } from './ChartSection';
 import { DiagramSection } from './DiagramSection';
 
+const OBJECT_TABS = [
+  { id: 'format', label: '格式' },
+  { id: 'motion', label: '动画' },
+  { id: 'layers', label: '图层' },
+] as const;
+type ObjectTab = (typeof OBJECT_TABS)[number]['id'];
+const OBJECT_TAB_IDS = OBJECT_TABS.map((t) => t.id);
+
 /**
- * 选中了自由元素时的属性面板（格式面板）：表格、图表或图示、文字、外观、位置和大小、排列、入场动画、图层。
+ * 选中了自由元素时的属性面板，分三个标签：
+ * 格式（表格、图表或图示、文字、外观、位置和大小、排列）| 动画（入场动画）| 图层。
  * 选中多个时，改动应用到全部，显示的是第一个的值；位置大小、入场动画只在选中一个时显示。
  */
 export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide }) {
@@ -27,32 +37,44 @@ export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide
   const single = objects.length === 1 && selection.length === 1 ? first : undefined;
   const texts = textTargets(slide, selection).filter(showsText);
   const item = single && slideItems(slide).find((i) => i.ref === selection[0]);
+  const [tab, setTab] = useStoredTab<ObjectTab>('object', OBJECT_TAB_IDS, 'format');
 
   return (
     <div className="inspector" {...{ [TEXT_TOOLS_ATTR]: '' }}>
-      <div className="panel-head">
-        <span className="panel-head-title">{single ? objectLabel(single) : `已选中 ${selection.length} 个`}</span>
-        <span className="panel-head-actions">
-          <button className="icon-btn sm" title="创建副本（Ctrl+D）" aria-label="创建副本" onClick={() => duplicateSelection(store)}><Icon name="duplicate" size={15} /></button>
-          <button className="icon-btn sm" title="删除（Delete）" aria-label="删除" onClick={() => deleteSelection(store)}><Icon name="trash" size={15} /></button>
-          <button className="btn small ghost" onClick={() => store.setSelection([])} title="取消选择（Esc），回到页面设置">页面设置</button>
-        </span>
+      <div className="inspector-top">
+        <div className="panel-head">
+          <span className="panel-head-title">{single ? objectLabel(single) : `已选中 ${selection.length} 个`}</span>
+          <span className="panel-head-actions">
+            <button className="icon-btn sm" title="创建副本（Ctrl+D）" aria-label="创建副本" onClick={() => duplicateSelection(store)}><Icon name="duplicate" size={15} /></button>
+            <button className="icon-btn sm" title="删除（Delete）" aria-label="删除" onClick={() => deleteSelection(store)}><Icon name="trash" size={15} /></button>
+            <button className="btn small ghost" onClick={() => store.setSelection([])} title="取消选择（Esc），回到页面设置">页面设置</button>
+          </span>
+        </div>
+        <Tabs className="inspector-tabs" label="元素设置" tabs={OBJECT_TABS} value={tab} onChange={setTab} />
       </div>
 
-      {single?.kind === 'table' && !single.locked && <TableSection slide={slide} table={single} />}
-      {single?.kind === 'chart' && !single.locked && <ChartSection slide={slide} chart={single} />}
-      {single?.kind === 'diagram' && !single.locked && <DiagramSection slide={slide} diagram={single} />}
-      {texts.length > 0 && <TextFormatSection slide={slide} targets={texts} />}
-      <AppearanceSection slide={slide} object={first} />
-      {single && <GeometrySection slide={slide} object={single} />}
-      <ArrangeSection slide={slide} selection={selection} />
-      {item && (
+      {tab === 'format' && (
+        <>
+          {single?.kind === 'table' && !single.locked && <TableSection slide={slide} table={single} />}
+          {single?.kind === 'chart' && !single.locked && <ChartSection slide={slide} chart={single} />}
+          {single?.kind === 'diagram' && !single.locked && <DiagramSection slide={slide} diagram={single} />}
+          {texts.length > 0 && <TextFormatSection slide={slide} targets={texts} />}
+          <AppearanceSection slide={slide} object={first} />
+          {single && <GeometrySection slide={slide} object={single} />}
+          <ArrangeSection slide={slide} selection={selection} />
+          {single?.kind === 'shape' && !single.text && <p className="hint inspector-hint">双击形状可以在里面打字。</p>}
+        </>
+      )}
+
+      {tab === 'motion' && (item ? (
         <section className="panel-section">
           <ItemMotionPanel slide={slide} styled={styled} item={item} />
         </section>
-      )}
-      {single?.kind === 'shape' && !single.text && <p className="hint inspector-hint">双击形状可以在里面打字。</p>}
-      <LayerSection slide={slide} />
+      ) : (
+        <p className="hint inspector-empty">选中多个时不能一起设置入场动画，请只选一个。</p>
+      ))}
+
+      {tab === 'layers' && <LayerSection slide={slide} />}
     </div>
   );
 }

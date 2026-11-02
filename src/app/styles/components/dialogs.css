@@ -1,6 +1,6 @@
 /* 各个对话框自己的内容 */
 
-/* 添加一页 */
+/* 新建页面 */
 .add-group + .add-group { margin-top: var(--space-5); }
 .add-group-title { margin: 0 0 var(--space-2); font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-text-secondary); }
 .add-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
@@ -79,3 +79,38 @@ textarea.outline { padding: var(--space-3); font: var(--text-sm)/1.7 var(--font-
 .footer-sample-empty { inset: 0; display: grid; place-items: center; }
 .footer-form .field { margin-top: var(--space-3); }
 .footer-form .chip-grid { margin-top: var(--space-1); }
+
+/* 新建演示：四种开始方式 */
+.start-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); margin-bottom: var(--space-4); }
+.start-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: var(--space-4); text-align: left;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease), transform var(--duration-fast) var(--ease);
+}
+.start-option:hover { border-color: var(--color-accent-border); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.start-option strong { margin-top: var(--space-2); font-size: var(--text-md); }
+.start-option .hint { margin: 0; }
+.start-icon {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md);
+  background: var(--color-accent-soft); color: var(--color-accent-text);
+}
+.start-option.accent .start-icon { background: var(--gradient-brand); color: var(--color-text-on-accent); }
+@media (max-width: 560px) { .start-grid { grid-template-columns: 1fr; } }
+
+/* 快捷键一览：两栏，每组一块 */
+.shortcut-sheet { columns: 2 300px; column-gap: var(--space-8); }
+.shortcut-group { break-inside: avoid; margin-bottom: var(--space-5); }
+.shortcut-group-title {
+  margin: 0 0 var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border-subtle);
+  font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-text-secondary);
+}
+.shortcut-group dl { margin: 0; }
+.shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 30px; }
+.shortcut-row dt { font-size: var(--text-sm); color: var(--color-text); }
+.shortcut-row dd { display: flex; gap: var(--space-2); margin: 0; flex: none; }
+.shortcut-combo { display: inline-flex; gap: 3px; }
+kbd.key {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
+  background: var(--color-surface); border: 1px solid var(--color-border-strong); border-bottom-width: 2px; border-radius: 5px;
+  font: var(--weight-medium) var(--text-2xs) var(--font-sans); color: var(--color-text-secondary);
+}

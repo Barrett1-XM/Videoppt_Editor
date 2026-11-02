@@ -11,7 +11,7 @@ const MODES: readonly { id: PresentMode; label: string; icon: IconName; kbd: str
   { id: 'console', label: '演讲者视图', icon: 'eye', kbd: 'Alt+F5' },
 ];
 
-/** 工具栏的"放映"按钮：点主按钮从当前页放映，点旁边的箭头选其他方式 */
+/** 标题栏的"放映"按钮：点主按钮从当前页放映，点旁边的箭头选其他方式 */
 export function PresentButton({ onPresent }: { onPresent: (mode: PresentMode) => void }) {
   const [open, setOpen] = useState(false);
   return (

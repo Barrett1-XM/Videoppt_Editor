@@ -6,8 +6,8 @@ import { DEFAULT_LOOK, LOOKS, resolveLook, type LookDef } from '../../core/looks
 import { FONTS, fontStack } from '../../core/fonts';
 import { ensureFonts } from '../../engine/fonts';
 import { useEditor, useEditorStore } from '../state/EditorContext';
-import { Icon } from '../ui/Icon';
 import { Popover } from '../ui/Popover';
+import { ToolFace } from '../ui/ToolButton';
 
 /** 推荐的主题色（演示画面里的强调色，和编辑器界面本身的颜色无关） */
 const ACCENTS = ['#3d8bff', '#8b5cf6', '#ff5a36', '#18c29c', '#f5b400', '#e6e8ee', '#d4232b', '#111111'];
@@ -26,7 +26,7 @@ function LookTile({ look, accent, on, onPick }: { look: LookDef; accent: string;
   );
 }
 
-/** 工具栏的"风格"面板：整份演示的画面风格、标题字体、主题色、画面比例、动效强度和整体节奏 */
+/** 功能区的"风格"面板：整份演示的画面风格、标题字体、主题色、画面比例、动效强度和整体节奏 */
 export function StyleMenu() {
   const store = useEditorStore();
   const theme = useEditor((s) => s.doc.theme);
@@ -43,7 +43,8 @@ export function StyleMenu() {
   }, []);
 
   return (
-    <Popover label="画面风格、字体、主题色、画面比例、动效强度和整体节奏" trigger={<><span className="accent-dot" style={{ background: theme.accent }} />风格<Icon name="chevronDown" size={14} /></>}>
+    <Popover label="画面风格、字体、主题色、画面比例、动效强度和整体节奏" triggerClass="tool" align="start"
+      trigger={<ToolFace icon="palette" label="风格" menu mark={<span className="tool-mark accent" style={{ background: theme.accent }} />} />}>
       <div className="popover-body wide">
         <div className="popover-title">画面风格</div>
         <div className="look-grid" role="radiogroup" aria-label="画面风格">

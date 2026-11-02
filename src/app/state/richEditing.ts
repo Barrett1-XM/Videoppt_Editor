@@ -80,6 +80,6 @@ export function useRichEditing(): Session | null {
   return useSyncExternalStore(richEditing.subscribe, richEditing.get);
 }
 
-/** 属性面板、格式工具栏所在的区域加上这个属性：在里面点按钮、输入数值时，画面上的文字编辑不会结束 */
+/** 属性面板、格式面板所在的区域加上这个属性：在里面点按钮、输入数值时，画面上的文字编辑不会结束 */
 export const TEXT_TOOLS_ATTR = 'data-text-tools';
 export const isInTextTools = (el: Element | null) => !!el?.closest(`[${TEXT_TOOLS_ATTR}]`);

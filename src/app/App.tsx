@@ -5,7 +5,8 @@ import { useDocument, useEditorStore, useSelectedSlide } from './state/EditorCon
 import { useShortcuts } from './shortcuts/useShortcuts';
 import { useClipboard } from './shortcuts/useClipboard';
 import { saveProjectFile } from './actions/project';
-import { Toolbar } from './layout/Toolbar';
+import { TitleBar } from './layout/TitleBar';
+import { Ribbon } from './layout/Ribbon';
 import { SlidePanel } from './layout/SlidePanel';
 import { Stage } from './stage/Stage';
 import { Inspector } from './layout/Inspector';
@@ -17,6 +18,8 @@ import { ExportDialog } from './dialogs/ExportDialog';
 import { MusicDialog } from './dialogs/MusicDialog';
 import { TemplateGallery } from './dialogs/TemplateGallery';
 import { FooterDialog } from './dialogs/FooterDialog';
+import { NewDeckDialog } from './dialogs/NewDeckDialog';
+import { ShortcutsDialog } from './dialogs/ShortcutsDialog';
 import { AiDeckDialog } from './ai/AiDeckDialog';
 import { AiChartDialog } from './ai/AiChartDialog';
 import { AiSettingsDialog } from './ai/AiSettingsDialog';
@@ -47,12 +50,17 @@ export function App() {
     const { doc, selectedId } = store.getState();
     setShow({ start: mode === 'start' ? 0 : Math.max(0, indexOfSlide(doc, selectedId)), console: mode === 'console' });
   }, [store]);
-  useShortcuts({ present, saveProject: () => { saveProjectFile(store.getState().doc).catch(() => {}); } }, dialog === null && show === null);
+  useShortcuts({
+    present,
+    saveProject: () => { saveProjectFile(store.getState().doc).catch(() => {}); },
+    showShortcuts: () => setDialog('shortcuts'),
+  }, dialog === null && show === null);
   useClipboard(dialog === null && show === null);
 
   return (
     <div className="app">
-      <Toolbar onTemplates={() => setDialog('templates')} onGenerate={() => setDialog('ai-deck')} onMusic={() => setDialog('music')} onExport={() => setDialog('export')} onPresent={present} />
+      <TitleBar onPresent={present} />
+      <Ribbon />
       <main className="workspace">
         <SlidePanel onAdd={() => setDialog('add')} />
         <section className="center">
@@ -70,6 +78,8 @@ export function App() {
         <OutlineDialog accent={doc.theme.accent} onClose={() => setDialog(null)}
           onApply={(d) => { store.dispatch(replaceDocument(d, '从大纲生成')); setDialog(null); }} />
       )}
+      {dialog === 'new' && <NewDeckDialog onClose={() => setDialog(null)} />}
+      {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {dialog === 'templates' && <TemplateGallery onClose={() => setDialog(null)} />}
       {dialog === 'music' && <MusicDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog doc={doc} onClose={() => setDialog(null)} />}

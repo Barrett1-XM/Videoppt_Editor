@@ -1,6 +1,41 @@
 /* 右栏：属性面板 */
 .inspector { padding-bottom: var(--space-8); }
-.inspector .panel-head { border-bottom: 1px solid var(--color-border-subtle); }
+.inspector-top {
+  position: sticky; top: 0; z-index: 3;
+  background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+}
+.inspector-top .panel-head { padding-bottom: var(--space-1); }
+.inspector-empty { padding: var(--space-6) var(--space-4); text-align: center; }
+
+/* 设计 / 动画 / 图层 标签：下划线式，铺满整行 */
+.panel-tabs { display: flex; padding: 0 var(--space-2); }
+.panel-tab {
+  position: relative; flex: 1; height: 38px; padding: 0 var(--space-2);
+  background: transparent; border: 0; cursor: pointer;
+  font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-text-tertiary);
+  transition: color var(--duration-fast) var(--ease);
+}
+.panel-tab::after {
+  content: ""; position: absolute; left: var(--space-3); right: var(--space-3); bottom: -1px; height: 2px;
+  border-radius: 2px 2px 0 0; background: transparent; transition: background var(--duration-fast) var(--ease);
+}
+.panel-tab:hover { color: var(--color-text); }
+.panel-tab.on { color: var(--color-text); }
+.panel-tab.on::after { background: var(--color-accent); }
+.panel-tab:focus-visible { box-shadow: inset var(--focus-ring); border-radius: var(--radius-sm); }
+
+/* 页面类型：现在的类型一张小卡片，点"更换"展开全部 */
+.type-card {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: "sketch name action" "desc desc desc";
+  align-items: center; gap: var(--space-2) 10px; padding: var(--space-2) var(--space-2) var(--space-3);
+  background: var(--color-surface-muted); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md);
+}
+.type-card > svg { grid-area: sketch; width: 64px; height: auto; display: block; }
+.type-card > strong { grid-area: name; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.type-card > .btn { grid-area: action; gap: 2px; padding: 0 6px 0 10px; }
+.type-card > .hint { grid-area: desc; margin: 0 2px; line-height: 1.5; }
+.type-picker { margin-top: var(--space-3); }
+.ico.flip { transform: rotate(180deg); }
 .panel-section { padding: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
 .panel-section:last-child { border-bottom: 0; }
 .section-title {

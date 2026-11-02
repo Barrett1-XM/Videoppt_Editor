@@ -362,22 +362,25 @@ app/
   state/                   EditorStore 接入 React；previewBus（请求重播）；stageStatus（画布 ↔ 属性面板：出画检查、当前时间、取机位、量位置）；
                            textEditing（正在画面上打字的元素或表格格子）；richEditing（编辑框里选中的字）；tableSelection（表格里选中的格子）；
                            chartEditing（打开了数据表格的图表）；imageCropping（正在裁剪的图片）；clipboard（复制的元素）；recentColors；
-                           useSlideLook（这一页的风格颜色和字体）；useImageSize（图片原始大小）；dialogs（从任何地方打开对话框，例如插入菜单打开页码页脚设置）
+                           useSlideLook（这一页的风格颜色和字体）；useImageSize（图片原始大小）；dialogs（从任何地方打开对话框：功能区、标题栏、属性面板、状态栏都走它）
   actions/                 界面操作，规则只写一处：objects.ts（插入、删除、复制粘贴、对齐分布、组合、锁定、层级）、textFormat.ts（加粗、对齐、
                            字号档位、列表、缩进，打字时改选中的字）、table.ts（插入删除行列、平均分布、格子底色）、image.ts（进入裁剪）、diagram.ts（双击图示的某一项跳到它的输入框）
-  layout/                  工具栏、页面列表、属性面板（效果元素、背景、图层、入场动画、镜头、关键帧、转场、页码页脚）、备注栏、放映按钮、状态栏、文件菜单
+  layout/                  TitleBar（标题栏：文件菜单、撤销重做、演示标题、导出、放映）、Ribbon（功能区：页面 | 插入 | 设计 | AI）、页面列表、
+                           属性面板（Inspector：设计 / 动画 / 图层 三个标签；页面类型、效果元素、背景、图层、入场动画、镜头、关键帧、转场、页码页脚）、
+                           备注栏、放映按钮、状态栏、风格面板
     objects/               格式面板（选中自由元素时）：文字、表格、图表（含数据表格对话框）、图示、外观（含图片裁剪和形状、连接线状态）、位置和大小、排列
-  insert/                  "插入"菜单、图标库、形状和图标的小预览
+  insert/                  功能区的插入按钮（InsertTools：文本、形状、图片、表格、图表、图示、图标各一个）、图标库、小预览
   stage/                   中间画布 + 编辑层 + 高级模式时间轴：
                              SelectionOverlay（选择框、手柄、框选、右键菜单）、gestures.ts（移动吸附、改大小、旋转、端点、整体缩放、框选的规则）、
                              frame.ts（选择框的像素几何）、stageMenu.ts（右键菜单内容）、
                              richtext/（画面上直接打字的富文本编辑框）、table/（格子编辑、选格子、拖列宽行高）、image/（裁剪模式）
-  dialogs/                 模板库、添加页、大纲生成、背景音乐、页码和页脚、导出（PDF、PowerPoint、放映文件、视频）
+  dialogs/                 新建演示、模板库、新建页面、大纲生成、背景音乐、页码和页脚、快捷键一览、导出（PDF、PowerPoint、放映文件、视频）
   fields/                  按字段类型渲染输入控件
   presenter/               放映：show.ts（放映进度，同一份画面计划画到几个画布上）、Presenter（观众窗口）、PresenterConsole（演讲者视图：当前页、下一页、备注、计时）
   show/                    离线放映文件的界面：loadShow（读出文件里的文档、素材、字体）、ShowApp（开始页 → 放映或演讲者视图）
-  shortcuts/               快捷键表（集中定义，方便以后做设置和帮助面板）；useClipboard（复制剪切粘贴走浏览器剪贴板事件）
-  ui/                      通用小组件：Icon（线条图标）、Popover（下拉面板）、ContextMenu、ColorPicker、SliderField、PanelSection（属性面板分组）、
+  shortcuts/               快捷键表（集中定义，每条带分组）；keyLabels（按键写成给人看的样子、生成快捷键一览）；useClipboard（复制剪切粘贴走浏览器剪贴板事件）
+  ui/                      通用小组件：Icon（线条图标）、Popover（下拉面板，可左对齐或右对齐）、ToolButton / ToolFace / ToolGroup（功能区按钮）、
+                           Tabs + useStoredTab（面板标签，记住上次选的）、ContextMenu、ColorPicker、SliderField、PanelSection（属性面板分组）、
                            Modal、NumberInput、BezierEditor；useDismiss（点外面关闭）、useElementSize
   styles/                  样式（见下）
   thumbnails/
@@ -385,7 +388,7 @@ app/
 
 **画布编辑层的分工。** `SelectionOverlay` 只做两件事：把鼠标事件交给一个手势（`gestures.ts`），把选择画出来。
 手势在按下时记住起始状态，每次移动都从起始状态重新算（不累加误差），一次拖动用同一个 `mergeKey`，松手 `sealHistory`，只算一步撤销。
-屏幕坐标和舞台坐标的换算全部交给 `SlideView`（镜头有透视、倾斜时元素也紧跟鼠标）。属性面板、工具栏需要量画面时
+屏幕坐标和舞台坐标的换算全部交给 `SlideView`（镜头有透视、倾斜时元素也紧跟鼠标）。属性面板、功能区需要量画面时
 （对齐分布、插入到画面中心、文本框的实际高度）通过 `stageStatus.api()` 问画布。
 
 ### 界面样式（`app/styles/`）
@@ -398,7 +401,7 @@ base.css        重置、排版、通用工具类（.hint .muted .row …）
 controls.css    按钮、图标按钮、输入框、滑块、选项块、分类标签、色块、提示条
 overlays.css    对话框、下拉面板、菜单
 layout.css      应用骨架（三栏网格）和响应式断点
-components/     每个区域一个文件：topbar、slides、stage、selection-overlay、insert、inspector、timeline、statusbar、dialogs、presenter
+components/     每个区域一个文件：appbar（标题栏和功能区）、slides、stage、selection-overlay、insert、inspector、timeline、statusbar、dialogs、presenter、ai
 ```
 
 规则：
@@ -408,6 +411,16 @@ components/     每个区域一个文件：topbar、slides、stage、selection-o
 2. **界面颜色和演示的主题色是两回事。** `--color-accent` 是编辑器自己的品牌色；
    用户选的主题色存在文档里（`doc.theme.accent`），只影响演示画面。
 3. 画布、缩略图、放映的外框底色是黑的（`--color-screen`）；画面本身的背景由画面风格决定。
+4. **窗口外框和内容分开。** 标题栏、状态栏用 `--color-chrome`（比内容略深），功能区和左右两栏是白的，画布区是浅灰，
+   一眼能分出"软件的框"和"正在做的东西"。
+
+**界面结构（v1.12）。** 从上到下：标题栏 → 功能区 → 三栏（页面列表 | 画布和备注 | 属性面板）→ 状态栏。
+
+- 功能区按用途分组，每个按钮上图标下文字；有下拉面板的用 `Popover` + `ToolFace`（`triggerClass="tool"`、`align="start"`），
+  直接执行的用 `ToolButton`。按钮只打开面板或对话框，不直接改文档的复杂逻辑，插入的规则仍在 `actions/objects.ts`。
+- 属性面板固定三个标签：页面是 设计 / 动画 / 图层，自由元素是 格式 / 动画 / 图层。标签记在本机（`useStoredTab`），
+  选中效果元素时它的位置在"设计"最上面、入场动画在"动画"最上面。新增设置时先想它属于哪个标签。
+- 快捷键一览由快捷键表生成（`keyLabels.shortcutSheet`），新增快捷键时给它一个分组就会自动出现在一览里。
 4. 图标统一用 `ui/Icon.tsx`，不要再用 ↶ ▶ ✕ 这类字符当图标；新图标在 `ICONS` 里加一项。
 
 快捷键（按 PowerPoint / WPS 的习惯）：Ctrl/⌘+Z 撤销，Ctrl/⌘+Shift+Z 或 Ctrl+Y 重做，Ctrl/⌘+D 复制页，Delete 删除页，

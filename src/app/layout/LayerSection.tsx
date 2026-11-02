@@ -72,7 +72,7 @@ export function LayerSection({ slide }: { slide: Slide }) {
           );
         })}
       </ul>
-      {!items.length && <p className="hint">这一页还没有可以单独调整的东西。从工具栏的"插入"添加文字、形状、图片。</p>}
+      {!items.length && <p className="hint">这一页还没有可以单独调整的东西。用上面功能区的"文本""形状""图片"添加。</p>}
     </PanelSection>
   );
 }
