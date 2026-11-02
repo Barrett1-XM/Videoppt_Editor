@@ -6,7 +6,7 @@ import type { Slide, TableObject } from '../../core/model/types';
 import type { TableGrid } from '../../core/objects';
 import { findSlide } from '../../core/model/queries';
 import {
-  CORNER_HANDLES, EDGE_HANDLES, canCrop, expandGroups, isCorner, objectBox, objectIdOf, objectOfRef, objectRef, slideItems, zoomCrop, type Handle,
+  CORNER_HANDLES, EDGE_HANDLES, canCrop, diagramItemAt, expandGroups, isCorner, objectBox, objectIdOf, objectOfRef, objectRef, slideItems, zoomCrop, type Handle,
 } from '../../core/objects';
 import { updateObject } from '../../core/commands';
 import { useEditor, useEditorStore } from '../state/EditorContext';
@@ -27,6 +27,7 @@ import { cellAtScreen } from './table/tableFrame';
 import { cellGesture, columnGesture, rowGesture } from './table/tableGestures';
 import { editTableCell } from '../actions/table';
 import { startImageCrop } from '../actions/image';
+import { focusDiagramItem } from '../actions/diagram';
 import { tableSelection, useTableSelection } from '../state/tableSelection';
 import { chartEditing } from '../state/chartEditing';
 import { imageCropping, useImageCropping } from '../state/imageCropping';
@@ -294,9 +295,14 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     const hit = view?.pickItem(p);
     const o = hit ? objectOfRef(currentSlide(), hit) : undefined;
     if (!view || !hit || !o || o.locked || o.kind === 'line' || o.kind === 'icon') return;
-    // 双击组合里的文字直接改它，同时进入组合；双击图表改数据；双击图片裁剪
+    // 双击组合里的文字直接改它，同时进入组合；双击图表改数据；双击图示里的一项改它的字；双击图片裁剪
     store.setSelection([hit], o.group ?? null);
     if (o.kind === 'chart') return chartEditing.open(o.id);
+    if (o.kind === 'diagram') {
+      const at = view.stagePoint(p);
+      const index = at ? diagramItemAt(o, at) : null;
+      return focusDiagramItem(index ?? 0);
+    }
     if (o.kind === 'image') return startImageCrop(store, currentSlide().id, o);
     if (o.kind !== 'table') return textEditing.start(o.id);
     const grid = view.objectSize(o.id)?.grid;

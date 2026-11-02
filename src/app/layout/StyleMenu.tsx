@@ -74,7 +74,7 @@ export function StyleMenu() {
           </label>
         </div>
         <div className="popover-title">动效强度</div>
-        <div className="chip-grid four" role="radiogroup" aria-label="动效强度">
+        <div className="chip-grid" role="radiogroup" aria-label="动效强度">
           {MOTION_LEVELS.map((l) => (
             <button key={l.id} type="button" role="radio" aria-checked={level === l.id} className={'chip' + (level === l.id ? ' on' : '')}
               title={l.description} onClick={() => store.dispatch(setMotionLevel(l.id))}>

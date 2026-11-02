@@ -10,6 +10,7 @@ import { makeSheet, paddingFor, sheetMesh, useShadow, useStroke } from './paint'
 import { buildRichText, layoutRich, loadRichFonts } from './text';
 import { buildTable } from './table';
 import { buildChart } from './chart';
+import { buildDiagram } from './diagram';
 import type { CellPos, TableGrid } from '../../core/objects/table';
 
 /**
@@ -210,6 +211,7 @@ export function buildObject(o: SlideObject, style: LookStyle, options: BuildOpti
   switch (o.kind) {
     case 'table': return buildTable(o, style, options);
     case 'chart': return buildChart(o, style);
+    case 'diagram': return buildDiagram(o, style);
     case 'text': return text(o, style);
     case 'shape': return shape(o, style);
     case 'line': return Promise.resolve(line(o, style));

@@ -315,7 +315,7 @@ export function cellAt(grid: TableGrid, x: number, y: number): CellPos {
 }
 
 /** CSS 颜色解析成 [r, g, b, a]（0～255、0～1）；认不出时返回 null */
-function parseCss(css: string): [number, number, number, number] | null {
+export function parseCss(css: string): [number, number, number, number] | null {
   const hex = css.match(/^#([0-9a-f]{6})$/i);
   if (hex) {
     const n = parseInt(hex[1], 16);
@@ -358,6 +358,14 @@ export function tint(css: string, alpha: number, bg: string): string {
   if (Math.abs(lc - lb) < 1e-4) return withOpacity(css, alpha);
   const k = Math.max(0, Math.min(1, (luminance(target) - lb) / (lc - lb)));
   return `rgba(${c[0]},${c[1]},${c[2]},${Math.round(k * 1000) / 1000})`;
+}
+
+/** 两个颜色按 k（0 = a，1 = b）混合，结果是 #rrggbb（透明度不管） */
+export function mixColor(a: string, b: string, k: number): string {
+  const ca = parseCss(a), cb = parseCss(b);
+  if (!ca || !cb) return a;
+  const hex = (i: number) => Math.round(ca[i] + (cb[i] - ca[i]) * k).toString(16).padStart(2, '0');
+  return `#${hex(0)}${hex(1)}${hex(2)}`;
 }
 
 /** 表格的配色（CSS 颜色），由样式和画面风格决定。渲染和编辑框都用它，保证看到的一样 */

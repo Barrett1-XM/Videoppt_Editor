@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import type { SlideObject } from '../../core/model/types';
 import {
-  CHART_TYPES, LINE_PRESETS, SHAPES, TEXT_PRESETS, createChart, createLine, createShape, createTable, createText, type LinePreset,
+  CHART_TYPES, DIAGRAM_LAYOUTS, LINE_PRESETS, SHAPES, TEXT_PRESETS, createChart, createDiagram, createLine, createShape, createTable, createText,
+  type LinePreset,
 } from '../../core/objects';
 import { useEditorStore } from '../state/EditorContext';
 import { textEditing } from '../state/textEditing';
@@ -10,7 +11,7 @@ import { insertAtCenter, insertImageFile } from '../actions/objects';
 import { Popover } from '../ui/Popover';
 import { Icon } from '../ui/Icon';
 import { IconLibrary } from './IconLibrary';
-import { ChartPreview, ShapePreview } from './previews';
+import { ChartPreview, DiagramPreview, ShapePreview } from './previews';
 import { TablePicker } from './TablePicker';
 
 /** 线条预设的小预览：线 + 端点 */
@@ -26,7 +27,7 @@ function LinePreview({ preset }: { preset: LinePreset }) {
 }
 
 /**
- * 工具栏的"插入"菜单：文字、形状、线条、表格、图表、图片、图标。插入到当前页的画面中间并选中；
+ * 工具栏的"插入"菜单：文字、形状、线条、表格、图表、智能图示、图片、图标，以及页码和页脚。插入到当前页的画面中间并选中；
  * 文本框插入后直接进入打字（示例文字全选，打字就替换掉）。
  */
 export function InsertMenu() {
@@ -83,6 +84,16 @@ export function InsertMenu() {
               <button key={t.id} className="insert-cell chart" title={t.label} onClick={() => insert([createChart(t.id)], '插入图表')}>
                 <ChartPreview chart={t.id} />
                 <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <p className="popover-title">智能图示</p>
+          <div className="insert-diagrams">
+            {DIAGRAM_LAYOUTS.map((l) => (
+              <button key={l.id} className="insert-cell diagram" title={l.description} onClick={() => insert([createDiagram(l.id)], '插入图示')}>
+                <DiagramPreview layout={l.id} />
+                <span>{l.label}</span>
               </button>
             ))}
           </div>

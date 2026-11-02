@@ -112,8 +112,9 @@ export function AppearanceSection({ slide, object }: { slide: Slide; object: Sli
   let body;
   switch (object.kind) {
     case 'text':
-    case 'table': // 表格的底色、线条在"表格"一节里，图表的颜色在"图表"一节里
+    case 'table': // 表格的底色、线条在"表格"一节里，图表、图示的颜色在各自那一节里
     case 'chart':
+    case 'diagram':
       body = null;
       break;
     case 'shape':

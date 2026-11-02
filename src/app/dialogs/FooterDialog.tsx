@@ -76,7 +76,7 @@ export function FooterDialog({ onClose }: { onClose: () => void }) {
             {footer.logo && <button type="button" className="btn small ghost" onClick={() => patch({ logo: undefined })}>去掉</button>}
           </div>
           {footer.logo && (
-            <div className="chip-grid" role="radiogroup" aria-label="Logo 位置">
+            <div className="chip-grid two" role="radiogroup" aria-label="Logo 位置">
               {LOGO_CORNERS.map((c) => (
                 <button key={c.id} type="button" role="radio" aria-checked={logoAt === c.id} className={'chip' + (logoAt === c.id ? ' on' : '')}
                   onClick={() => patch({ logoAt: c.id === 'top-right' ? undefined : c.id })}>

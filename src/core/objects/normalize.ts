@@ -1,6 +1,6 @@
 import type {
-  ChartObject, IconObject, ImageObject, LineCap, LineObject, ObjectBase, ObjectKind, ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TableCell,
-  TableObject, TextObject,
+  ChartObject, ConnectorSide, DiagramObject, IconObject, ImageObject, LineAttachment, LineCap, LineObject, ObjectBase, ObjectKind, ShadowStyle,
+  ShapeObject, SlideObject, StrokeStyle, TableCell, TableObject, TextObject,
 } from '../model/types';
 import { createId } from '../model/ids';
 import { normalizeMotion } from '../motion/motion';
@@ -14,6 +14,7 @@ import {
 } from './table';
 import { isImageMask, normalizeCrop } from './image';
 import { CHART_TEXT_MAX, CHART_TEXT_MIN, CHART_TEXT_SIZE, isChartType, normalizeChartData, normalizeChartOptions } from './chart';
+import { DIAGRAM_TEXT_MAX, DIAGRAM_TEXT_MIN, DIAGRAM_TEXT_SIZE, isDiagramColors, isDiagramLayout, normalizeDiagramItems } from './diagram';
 
 /**
  * 自由元素的数据规则：外部来的数据（文件、本地草稿、粘贴）和命令的结果都经过这里，
@@ -36,7 +37,7 @@ export const ICON_WEIGHT_MIN = 0.5;
 export const ICON_WEIGHT_MAX = 3;
 export const NAME_MAX = 40;
 
-export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon', 'table', 'chart'];
+export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon', 'table', 'chart', 'diagram'];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** 保留 3 位小数：拖动产生的浮点噪声不进文件，精度对画面也足够 */
@@ -136,7 +137,20 @@ function line(r: Record<string, unknown>): LineObject | undefined {
   const start = cap(r.start), end = cap(r.end);
   if (start) out.start = start;
   if (end) out.end = end;
+  const from = attachment(r.from), to = attachment(r.to);
+  if (from) out.from = from;
+  if (to) out.to = to;
   return out;
+}
+
+const SIDES: readonly ConnectorSide[] = ['auto', 'n', 'e', 's', 'w'];
+
+/** 连接线一端接的元素。接的元素是否还在由 core/objects/connector.ts 在整页范围里检查 */
+function attachment(raw: unknown): LineAttachment | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== 'string' || !r.id) return undefined;
+  return { id: r.id, side: SIDES.includes(r.side as ConnectorSide) ? (r.side as ConnectorSide) : 'auto' };
 }
 
 function image(r: Record<string, unknown>): ImageObject | undefined {
@@ -208,6 +222,17 @@ function chart(r: Record<string, unknown>): ChartObject | undefined {
   return out;
 }
 
+/** 智能图示：版式不认识、没有条目时整个丢掉 */
+function diagram(r: Record<string, unknown>): DiagramObject | undefined {
+  if (!isDiagramLayout(r.layout)) return undefined;
+  const items = normalizeDiagramItems(r.items);
+  if (!items) return undefined;
+  const out: DiagramObject = { ...base(r), kind: 'diagram', h: height(r), layout: r.layout, items };
+  if (isDiagramColors(r.colors)) out.colors = r.colors;
+  if (finite(r.textSize)) { const v = round3(clamp(r.textSize, DIAGRAM_TEXT_MIN, DIAGRAM_TEXT_MAX)); if (v !== DIAGRAM_TEXT_SIZE) out.textSize = v; }
+  return out;
+}
+
 /** 规范化一个自由元素；种类不认识或缺少必需的内容时返回 undefined（整个丢掉） */
 export function normalizeObject(raw: unknown): SlideObject | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -220,6 +245,7 @@ export function normalizeObject(raw: unknown): SlideObject | undefined {
     case 'icon': return icon(r);
     case 'table': return table(r);
     case 'chart': return chart(r);
+    case 'diagram': return diagram(r);
     default: return undefined;
   }
 }

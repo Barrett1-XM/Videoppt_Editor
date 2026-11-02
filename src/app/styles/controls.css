@@ -90,9 +90,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus-
 
 /* ---- 选项块（效果、预设、曲线、转场……） ---- */
 .chip-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: var(--space-1); }
+.chip-grid.two { grid-template-columns: repeat(2, 1fr); }
 .chip-grid.three { grid-template-columns: repeat(3, 1fr); }
 .chip-grid.five { grid-template-columns: repeat(5, 1fr); }
-.chip-grid.four { grid-template-columns: repeat(4, 1fr); }
 .chip.icon-chip { display: grid; place-items: center; }
 .chip, .effect-chip {
   min-height: 30px; padding: 4px 4px; background: var(--color-surface); color: var(--color-text-secondary);

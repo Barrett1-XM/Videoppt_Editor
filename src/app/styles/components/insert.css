@@ -60,3 +60,7 @@
 .insert-cell.chart { display: flex; flex-direction: column; gap: 2px; height: 56px; }
 .insert-cell.chart span { font-size: var(--text-2xs); color: var(--color-text-tertiary); }
 .insert-cell.chart:hover span { color: inherit; }
+.insert-diagrams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.insert-cell.diagram { display: flex; flex-direction: column; gap: 2px; height: 60px; }
+.insert-cell.diagram span { font-size: var(--text-2xs); color: var(--color-text-tertiary); }
+.insert-cell.diagram:hover span { color: inherit; }
