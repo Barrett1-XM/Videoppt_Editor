@@ -46,6 +46,7 @@ export function objectLabel(o: SlideObject): string {
     case 'line': return o.end === 'arrow' || o.start === 'arrow' ? '箭头' : '线条';
     case 'image': return '图片';
     case 'icon': return `图标：${findIcon(o.icon)?.label ?? o.icon}`;
+    case 'table': return `表格 ${o.cells.length}×${o.cols.length}`;
   }
 }
 

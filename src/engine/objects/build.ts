@@ -8,6 +8,8 @@ import { loadImage } from '../assets';
 import type { LookStyle } from '../look';
 import { makeSheet, paddingFor, sheetMesh, useShadow, useStroke } from './paint';
 import { buildRichText, layoutRich, loadRichFonts } from './text';
+import { buildTable } from './table';
+import type { CellPos, TableGrid } from '../../core/objects/table';
 
 /**
  * 每种自由元素怎么画。build 返回元素的内容（原点在元素中心、没有旋转）和实际大小；
@@ -22,6 +24,13 @@ export interface BuiltObject {
   h: number;
   /** 文本框里文字本身的高度：框可以拉得比它高，不能比它矮 */
   fitH?: number;
+  /** 表格的网格（舞台单位，从左上角量起，y 向下） */
+  grid?: TableGrid;
+}
+
+export interface BuildOptions {
+  /** 正在画面上编辑的表格单元格：这一格的字先不画 */
+  hiddenCell?: CellPos | null;
 }
 
 /** 一段高 inner 的文字放进高 outer 的区域时，文字中心离区域中心的竖直距离（向上为正） */
@@ -170,8 +179,9 @@ function icon(o: IconObject, style: LookStyle): BuiltObject {
   return { object: group, w: o.w, h: o.h };
 }
 
-export function buildObject(o: SlideObject, style: LookStyle): Promise<BuiltObject> {
+export function buildObject(o: SlideObject, style: LookStyle, options: BuildOptions = {}): Promise<BuiltObject> {
   switch (o.kind) {
+    case 'table': return buildTable(o, style, options);
     case 'text': return text(o, style);
     case 'shape': return shape(o, style);
     case 'line': return Promise.resolve(line(o, style));

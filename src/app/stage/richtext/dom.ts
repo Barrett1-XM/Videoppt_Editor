@@ -128,6 +128,21 @@ export function toDomPoint(root: HTMLElement, offset: number): { node: Node; off
   return { node: root, offset: 0 };
 }
 
+/**
+ * 浏览器窗口里的一点（鼠标点的位置）对应编辑框里的哪个字符序号；点在编辑框外面、浏览器不支持时返回 null。
+ * 在表格里点哪一格、光标就落在点的位置，和 PowerPoint 一样。
+ */
+export function offsetAtPoint(root: HTMLElement, x: number, y: number): number | null {
+  const doc = root.ownerDocument as Document & {
+    caretPositionFromPoint?(x: number, y: number): { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?(x: number, y: number): Range | null;
+  };
+  const pos = doc.caretPositionFromPoint?.(x, y);
+  if (pos) return toOffset(root, pos.offsetNode, pos.offset);
+  const range = doc.caretRangeFromPoint?.(x, y);
+  return range ? toOffset(root, range.startContainer, range.startOffset) : null;
+}
+
 /** 当前选区在编辑框里的字符序号 [起点, 终点]（起点可能大于终点：从后往前选的） */
 export function readSelection(root: HTMLElement): [number, number] | null {
   const sel = root.ownerDocument.getSelection();

@@ -11,9 +11,10 @@ import { TextFormatSection } from './TextFormatSection';
 import { AppearanceSection } from './AppearanceSection';
 import { GeometrySection } from './GeometrySection';
 import { ArrangeSection } from './ArrangeSection';
+import { TableSection } from './TableSection';
 
 /**
- * 选中了自由元素时的属性面板（格式面板）：文字、外观、位置和大小、排列、入场动画、图层。
+ * 选中了自由元素时的属性面板（格式面板）：表格、文字、外观、位置和大小、排列、入场动画、图层。
  * 选中多个时，改动应用到全部，显示的是第一个的值；位置大小、入场动画只在选中一个时显示。
  */
 export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide }) {
@@ -36,6 +37,7 @@ export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide
         </span>
       </div>
 
+      {single?.kind === 'table' && !single.locked && <TableSection slide={slide} table={single} />}
       {texts.length > 0 && <TextFormatSection slide={slide} targets={texts} />}
       <AppearanceSection slide={slide} object={first} />
       {single && <GeometrySection slide={slide} object={single} />}

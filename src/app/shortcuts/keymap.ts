@@ -7,6 +7,8 @@ import {
 } from '../actions/objects';
 import { holdsText, setTextAlign, showsText, stepFontSize, textTargets, toggleTextFlag } from '../actions/textFormat';
 import { textEditing } from '../state/textEditing';
+import { tableSelection } from '../state/tableSelection';
+import { clearSelectedCells, editTableCell, hasCellSelection } from '../actions/table';
 
 /**
  * 快捷键表。所有快捷键集中在这里，方便以后做"快捷键设置"和帮助面板；按 PowerPoint / WPS 的习惯设置。
@@ -50,12 +52,15 @@ const NUDGE_BIG = 0.25;
 const hasSelection = (store: EditorStore) => store.getState().selection.length > 0;
 const hasObjects = (store: EditorStore) => selectedObjects(currentSlide(store), store.getState().selection).length > 0;
 const hasText = (store: EditorStore) => textTargets(currentSlide(store), store.getState().selection).some(showsText);
-/** 只选中了一个能打字的元素（文本框、形状） */
+/** 只选中了一个能打字的元素（文本框、形状、表格） */
 const singleTextHolder = (store: EditorStore) => {
   const objects = selectedObjects(currentSlide(store), store.getState().selection);
   const o = objects.length === 1 && store.getState().selection.length === 1 ? objects[0] : undefined;
   return o && !o.locked && holdsText(o) ? o : undefined;
 };
+
+/** 开始编辑：表格编辑选中的那一格（没选时左上角那一格） */
+const editText = (o: NonNullable<ReturnType<typeof singleTextHolder>>) => (o.kind === 'table' ? editTableCell(o) : textEditing.start(o.id));
 
 const nudgeKeys: Shortcut[] = (
   [['left', -1, 0], ['right', 1, 0], ['up', 0, 1], ['down', 0, -1]] as const
@@ -68,10 +73,13 @@ const nudgeKeys: Shortcut[] = (
 const selectionShortcuts: Shortcut[] = [
   // 在组合里时 Esc 先退出组合（重新选中整组），再按一次才取消选择
   { keys: 'escape', label: '退出组合', when: (s) => !!s.getState().openGroup, run: (s) => s.setSelection(s.getState().selection) },
+  // 表格里选中了几格时，Esc 先取消它们，Delete 清空它们（而不是删掉整个表格）
+  { keys: 'escape', label: '取消选中的格子', when: hasCellSelection, run: () => tableSelection.clear() },
   { keys: 'escape', label: '取消选择', when: hasSelection, run: (s) => s.setSelection([]) },
+  { keys: 'delete|backspace', label: '清空选中的格子', when: hasCellSelection, run: clearSelectedCells },
   { keys: 'delete|backspace', label: '删除选中的东西', when: hasSelection, run: deleteSelection },
   ...nudgeKeys,
-  { keys: 'enter|f2', label: '编辑文字', when: (s) => !!singleTextHolder(s), run: (s) => textEditing.start(singleTextHolder(s)!.id) },
+  { keys: 'enter|f2', label: '编辑文字', when: (s) => !!singleTextHolder(s), run: (s) => editText(singleTextHolder(s)!) },
   { keys: 'mod+d', label: '创建副本', when: hasObjects, run: duplicateSelection },
   { keys: 'mod+g', label: '组合', when: hasObjects, run: groupSelection },
   { keys: 'mod+shift+g', label: '取消组合', when: hasObjects, run: ungroupSelection },

@@ -9,13 +9,18 @@ import { PanelSection } from '../../ui/PanelSection';
 
 /**
  * 位置和大小，按 1080p 成片的像素显示（和 PowerPoint 一样：X、Y 是框左上角离页面左上角的距离，不算旋转）。
- * 改宽高时左上角不动。文本框的高度可以拉高（不会比文字矮）；线条只有长度。
+ * 改宽高时左上角不动。文本框的高度可以拉高（不会比文字矮），表格改高度是按比例改各行的行高；线条只有长度。
  */
 
-/** 元素框的高度：文本框（高度随文字）、线条没有存高度，用画面上实际的高度 */
+/** 元素框的高度：文本框、表格（高度随文字）和线条用画面上实际的高度 */
 function heightOf(o: SlideObject): number {
-  if (o.kind !== 'text' && o.kind !== 'line') return o.h;
-  return stageStatus.api()?.objectSize(o.id)?.h ?? (o.kind === 'text' ? o.h ?? 0 : 0);
+  const rendered = stageStatus.api()?.objectSize(o.id)?.h;
+  switch (o.kind) {
+    case 'text': return rendered ?? o.h ?? 0;
+    case 'line': return rendered ?? 0;
+    case 'table': return rendered ?? o.rows.reduce((a, b) => a + b, 0);
+    default: return o.h;
+  }
 }
 
 /** 文档里的中心坐标（y 向上）换成左上角的像素坐标（y 向下） */
@@ -35,7 +40,9 @@ function fromPx(o: SlideObject, h: number, field: PxField, value: number): Objec
   const box = { ...toPx(o, h), [field]: value };
   const w = pxToUnits(box.w), hh = o.kind === 'line' ? h : pxToUnits(box.h);
   const patch: ObjectPatch = { x: pxToUnits(box.x) - STAGE.w / 2 + w / 2, y: STAGE.h / 2 - pxToUnits(box.y) - hh / 2, w };
-  if (o.kind !== 'line') patch.h = hh;
+  // 表格的高度是各行加起来的：按比例改每一行的最小行高（字放不下的行不会比字矮）
+  if (o.kind === 'table') patch.rows = o.rows.map((r) => r * (hh / Math.max(h, 1e-6)));
+  else if (o.kind !== 'line') patch.h = hh;
   return patch;
 }
 

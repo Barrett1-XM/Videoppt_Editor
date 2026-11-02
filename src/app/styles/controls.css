@@ -195,3 +195,19 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus-
 .color-panel .swatch { width: 22px; height: 22px; }
 .custom-color { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); font-size: var(--text-xs); color: var(--color-text-secondary); cursor: pointer; }
 .custom-color input { width: 28px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* 表格面板：样式示意图、选项 */
+.table-presets .preset-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; min-height: 0; }
+.preset-chip svg { display: block; }
+.tp-card { fill: currentColor; fill-opacity: .08; }
+.tp-head { fill: var(--color-accent); }
+.tp-head.soft { fill-opacity: .25; }
+.tp-band { fill: currentColor; fill-opacity: .1; }
+.tp-strong { fill: var(--color-accent); }
+.tp-frame { fill: none; stroke: currentColor; stroke-opacity: .45; }
+.tp-rule { stroke: currentColor; stroke-opacity: .3; fill: none; }
+.tp-text { fill: currentColor; fill-opacity: .45; }
+.tp-text.on { fill: #fff; fill-opacity: .95; }
+.check-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-3); }
+.check-grid .check { margin: var(--space-1) 0; }
+.table-actions { margin-top: var(--space-2); }

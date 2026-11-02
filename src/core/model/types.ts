@@ -298,7 +298,50 @@ export interface IconObject extends ObjectBase {
   weight?: number;
 }
 
-export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject;
+/** 表格的一格 */
+export interface TableCell {
+  text: RichText;
+  /** 这一格单独的底色。没有 = 按表格样式（表头、隔行底色） */
+  fill?: ColorValue;
+}
+
+/** 表格样式：色带（表头整条主题色）、简洁（只有横线）、网格（全部框线）、卡片（圆角底板） */
+export type TablePreset = 'band' | 'clean' | 'grid' | 'card';
+
+/** 表格的样式选项，缺省值见 core/objects/table.ts */
+export interface TableDesign {
+  /** 缺省 'band' */
+  preset?: TablePreset;
+  /** 第一行是表头（加粗、上色）。缺省 true */
+  header?: boolean;
+  /** 隔行换底色。缺省 true */
+  banded?: boolean;
+  /** 第一列加粗（项目名称列） */
+  firstCol?: boolean;
+  /** 最后一行是汇总行（加粗、上面加一条线） */
+  total?: boolean;
+  /** 表格的主色（表头、强调线）。缺省 = 主题色 */
+  color?: ColorValue;
+}
+
+/**
+ * 表格：宽度固定，按列宽比例分给各列；每行有最小行高，字多了这一行自动变高，表格的高度随之变化。
+ * 单元格里是富文本，和文本框一样可以加粗、换色、分段、加项目符号。
+ */
+export interface TableObject extends ObjectBase {
+  kind: 'table';
+  /** 各列宽度占表格宽度的比例，加起来是 1 */
+  cols: number[];
+  /** 各行的最小行高（舞台单位） */
+  rows: number[];
+  /** cells[行][列] */
+  cells: TableCell[][];
+  design?: TableDesign;
+  /** 所有单元格的文字样式（表头、第一列在它的基础上加粗、上色） */
+  textStyle?: TextStyle;
+}
+
+export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject | TableObject;
 export type ObjectKind = SlideObject['kind'];
 
 export interface Theme {

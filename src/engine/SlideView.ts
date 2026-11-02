@@ -11,7 +11,7 @@ import { RendererRegistry } from './registry';
 import { createPipeline } from './postprocessing';
 import { loadImage } from './assets';
 import { ElementSlots } from './elements';
-import { ObjectLayer, type ObjectSize } from './objects/ObjectLayer';
+import { ObjectLayer, type ObjectSize, type Suppression } from './objects/ObjectLayer';
 import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect } from './stageGeometry';
 import { objectIdOf, objectRef } from '../core/objects/items';
 import { cameraPose } from './camera/presets';
@@ -39,7 +39,7 @@ export class SlideView {
   /** 自由元素层（叠在效果之上）；换页时整层换新，同一页内的编辑在原层上增量更新 */
   private objects?: ObjectLayer;
   /** 正在画面上直接编辑文字的自由元素（换页、重建场景后照样不画它） */
-  private suppressed: string | null = null;
+  private suppressed: Suppression | null = null;
   /** 当前内容用的画面风格，自由元素按它画 */
   private style?: LookStyle;
   private styleKey = '';
@@ -235,10 +235,13 @@ export class SlideView {
     return rectOfPoints(pts);
   }
 
-  /** 暂时不画某个自由元素（画面上直接编辑文字时，编辑框盖在它的位置上） */
-  suppressObject(id: string | null) {
-    this.suppressed = id;
-    this.objects?.suppress(id);
+  /**
+   * 暂时不画某个自由元素（画面上直接编辑文字时，编辑框盖在它的位置上）；编辑表格的一格时只不画那一格的字。
+   * 返回的 Promise 在画面准备好以后兑现（表格要重画）。
+   */
+  suppressObject(target: Suppression | null): Promise<void> {
+    this.suppressed = target;
+    return this.objects?.suppress(target) ?? Promise.resolve();
   }
 
   /**

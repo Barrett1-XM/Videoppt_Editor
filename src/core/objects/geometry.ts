@@ -1,5 +1,7 @@
-import type { SlideObject } from '../model/types';
+import type { RichText, SlideObject } from '../model/types';
 import { normalizeObject, normalizeRotation, SIZE_MIN } from './normalize';
+import { resolveTextStyle } from './text';
+import { mapFormats } from '../richtext/rich';
 
 /**
  * 自由元素的几何：坐标换算、拖手柄改大小、旋转、整体缩放。全部是纯函数，界面只负责把鼠标位置
@@ -89,13 +91,22 @@ export function rotationAt(box: Box, pointer: Vec2, step?: number): number {
 }
 
 /**
- * 自由元素的框。线条没有存高度，文本框的实际高度取决于文字（拉高了的框也不会比文字矮），
- * 这两种由调用方给出实际画出来的高度。
+ * 自由元素的框。线条没有存高度，文本框、表格的实际高度取决于文字（拉高了的框也不会比文字矮），
+ * 这几种由调用方给出实际画出来的高度。
  */
 export function objectBox(o: SlideObject, renderedHeight?: number): Box {
-  const h = o.kind === 'text' ? renderedHeight ?? o.h ?? 0 : o.kind === 'line' ? renderedHeight ?? 0 : o.h;
+  let h: number;
+  switch (o.kind) {
+    case 'text': h = renderedHeight ?? o.h ?? 0; break;
+    case 'line': h = renderedHeight ?? 0; break;
+    case 'table': h = renderedHeight ?? o.rows.reduce((a, b) => a + b, 0); break;
+    default: h = o.h;
+  }
   return { x: o.x, y: o.y, w: o.w, h, rotation: o.rotation ?? 0 };
 }
+
+/** 富文本里单独设了字号的字按同样的倍数缩放 */
+const scaleRuns = (rt: RichText, k: number): RichText => mapFormats(rt, (f) => (f.size ? { ...f, size: f.size * k } : f));
 
 /**
  * 以 origin 为中心把元素整体缩放 k 倍：位置、大小，以及跟大小有关的样式（字号、线宽、圆角、投影）一起缩放，
@@ -107,8 +118,16 @@ export function scaleObject(o: SlideObject, k: number, origin: Vec2): SlideObjec
   let next: SlideObject;
   switch (moved.kind) {
     case 'text':
-      next = { ...moved, style: { ...moved.style, size: s(moved.style.size) } };
+      next = { ...moved, style: { ...moved.style, size: s(moved.style.size) }, text: scaleRuns(moved.text, k) };
       if (moved.h !== undefined) next.h = s(moved.h);
+      break;
+    case 'table':
+      next = {
+        ...moved,
+        rows: moved.rows.map(s),
+        textStyle: { ...moved.textStyle, size: s(resolveTextStyle(moved.textStyle, 'cell').size) },
+        cells: moved.cells.map((row) => row.map((cell) => ({ ...cell, text: scaleRuns(cell.text, k) }))),
+      };
       break;
     case 'line':
       next = { ...moved, stroke: { ...moved.stroke, width: s(moved.stroke.width) } };
@@ -122,7 +141,10 @@ export function scaleObject(o: SlideObject, k: number, origin: Vec2): SlideObjec
       if (scaled.radius !== undefined) scaled.radius = s(scaled.radius);
       if (scaled.stroke) scaled.stroke = { ...scaled.stroke, width: s(scaled.stroke.width) };
       if (scaled.shadow) scaled.shadow = { ...scaled.shadow, blur: s(scaled.shadow.blur), dx: s(scaled.shadow.dx), dy: s(scaled.shadow.dy) };
-      if (scaled.kind === 'shape' && scaled.textStyle) scaled.textStyle = { ...scaled.textStyle, size: s(scaled.textStyle.size) };
+      if (scaled.kind === 'shape' && scaled.text) {
+        scaled.textStyle = { ...scaled.textStyle, size: s(resolveTextStyle(scaled.textStyle, 'shape').size) };
+        scaled.text = scaleRuns(scaled.text, k);
+      }
       next = scaled;
       break;
     }

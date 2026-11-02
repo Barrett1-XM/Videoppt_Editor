@@ -34,9 +34,9 @@ export function sameFormat(a: RunFormat, b: RunFormat): boolean {
   return FORMAT_KEYS.every((k) => a[k] === b[k]);
 }
 
-/** 纯文字 → 富文本：每行一段，没有格式 */
-export function richFromPlain(text: string): RichText {
-  return text.split(/\r?\n/).map((line) => ({ runs: line ? [{ text: line }] : [] }));
+/** 纯文字 → 富文本：每行一段，每段一截格式为 format 的文字（缺省没有格式） */
+export function richFromPlain(text: string, format: RunFormat = {}): RichText {
+  return text.split(/\r?\n/).map((line) => ({ runs: line ? [{ ...format, text: line }] : [] }));
 }
 
 /** 一段的纯文字 */

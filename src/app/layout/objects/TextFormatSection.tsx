@@ -9,9 +9,10 @@ import { pxToUnits, unitsToPx } from '../../../core/layout';
 import { useEditorStore } from '../../state/EditorContext';
 import { useSlideLook } from '../../state/useSlideLook';
 import { useRichEditing } from '../../state/richEditing';
+import { useTableSelection } from '../../state/tableSelection';
 import {
-  applyTextStyle, hasFlag, indentText, listKindOf, setListKind, setTextAlign, setTextFormat, stepFontSize, textStyleOf, toggleTextFlag,
-  type TextHolder,
+  alignOf, applyTextStyle, cellPart, displayStyleOf, hasFlag, indentText, listKindOf, setListKind, setTextAlign, setTextFormat, stepFontSize, textStyleOf,
+  toggleTextFlag, type TextHolder,
 } from '../../actions/textFormat';
 import { ColorPicker } from '../../ui/ColorPicker';
 import { NumberInput } from '../../ui/NumberInput';
@@ -49,7 +50,7 @@ const MIXED = '';
 /**
  * 文字格式：字体、字号、加粗斜体下划线删除线、颜色、对齐、项目符号和缩进、上下对齐、行距、字距、段后距。
  *
- * 没在打字时改整个元素（选中多个时一起改，显示的是第一个的值）；正在画面上打字时，
+ * 没在打字时改整个元素（选中多个时一起改，显示的是第一个的值；表格里选了几格时只改这几格）；正在画面上打字时，
  * 字体到对齐、项目符号这几项改的是选中的字和所在的段落（显示的也是选中文字的格式），
  * 上下对齐、行距、字距、段后距始终是整个元素的。规则都在 actions/textFormat.ts。
  * 字号按 1080p 成片的像素显示（和 PowerPoint、设计软件的习惯一致），文档里存舞台单位。
@@ -58,6 +59,7 @@ export function TextFormatSection({ slide, targets }: { slide: Slide; targets: T
   const store = useEditorStore();
   const { look } = useSlideLook(slide);
   const session = useRichEditing();
+  useTableSelection(); // 表格里选中的格子变了，显示的格式跟着变
   const editing = session && targets.some((o) => o.id === session.objectId) ? session : null;
   const first = editing ? targets.find((o) => o.id === editing.objectId)! : targets[0];
   const base = textStyleOf(first);
@@ -68,9 +70,11 @@ export function TextFormatSection({ slide, targets }: { slide: Slide; targets: T
   // 显示的值：打字时是选中文字的，否则是整个元素的
   const f = editing?.state.format;
   const start = editing ? runStyle(base, editing.state.startFormat, look) : null;
-  const font = editing ? (f!.font === 'mixed' ? MIXED : start!.font) : base.font;
-  const size = start ? start.size : base.size;
-  const color = start ? start.color : base.color;
+  // 没在打字时：整个元素的样式（表格里选了几格时是这几格的）
+  const whole = displayStyleOf(first, look);
+  const font = editing ? (f!.font === 'mixed' ? MIXED : start!.font) : whole.font;
+  const size = start ? start.size : whole.size;
+  const color = start ? start.color : whole.color;
   const flagOn = (flag: FlagKey) => {
     if (!editing) return targets.every((o) => hasFlag(o, flag, look));
     const v = f![flag];
@@ -78,11 +82,11 @@ export function TextFormatSection({ slide, targets }: { slide: Slide; targets: T
     if (flag === 'bold') return runIsBold(base, { bold: v }, look);
     return v ?? (flag === 'strike' ? false : base[flag]);
   };
-  const align = editing ? editing.state.paragraph.align ?? base.align : base.align;
+  const align = editing ? editing.state.paragraph.align ?? base.align : alignOf(first);
   const list = editing ? editing.state.paragraph.list ?? null : listKindOf(first);
 
   return (
-    <PanelSection title={editing ? (editing.state.hasRange ? '文字（选中的字）' : '文字（接着输入的字）') : '文字'}>
+    <PanelSection title={editing ? (editing.state.hasRange ? '文字（选中的字）' : '文字（接着输入的字）') : cellPart(first) ? '文字（选中的格子）' : '文字'}>
       <label className="field" htmlFor="text-font">
         <span>字体</span>
         <select id="text-font" value={font} onChange={(e) => setTextFormat(store, { font: e.target.value }, '换字体')}>

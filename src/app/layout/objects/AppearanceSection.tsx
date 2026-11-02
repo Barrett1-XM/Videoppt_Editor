@@ -109,6 +109,7 @@ export function AppearanceSection({ slide, object }: { slide: Slide; object: Sli
   let body;
   switch (object.kind) {
     case 'text':
+    case 'table': // 表格的底色、线条在"表格"一节里
       body = null;
       break;
     case 'shape':

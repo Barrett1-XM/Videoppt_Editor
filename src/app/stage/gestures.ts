@@ -114,7 +114,7 @@ const keepsAspect = (o: SlideObject) => o.kind === 'image' || o.kind === 'icon';
 /**
  * 拖一个自由元素的手柄改大小。文本框：左右手柄改宽度（字号不变，重新折行），上下手柄把框拉高
  * （不会比文字矮，拉到和文字一样高就恢复"高度随文字"），拖角整体缩放（字号一起变）；
- * 其他元素：对边固定改宽高。
+ * 表格：改宽高，字号不变（行高按比例变，放不下字的行不会比字矮）；其他元素：对边固定改宽高。
  */
 export function resizeGesture(ctx: GestureContext, id: string, handle: Handle): Gesture {
   const o = findObject(ctx.slide, id)!;
@@ -132,6 +132,13 @@ export function resizeGesture(ctx: GestureContext, id: string, handle: Handle): 
       }
       if (o.kind === 'text' && (handle === 'n' || handle === 's')) {
         ctx.store.dispatch(updateObject(ctx.slide.id, id, textBoxHeight(box, handle, pointer, size?.fitH ?? box.h), label, 'resize'));
+        return;
+      }
+      if (o.kind === 'table') {
+        // 表格：宽度改列宽（按比例），高度按比例改各行的最小行高，字号不变
+        const r = resizeBox(box, handle, pointer, { keepAspect: isCorner(handle) && mods.shift });
+        const k = r.h / box.h;
+        ctx.store.dispatch(updateObject(ctx.slide.id, id, { x: r.x, y: r.y, w: r.w, rows: o.rows.map((v) => v * k) }, label, 'resize'));
         return;
       }
       const keepAspect = isCorner(handle) && keepsAspect(o) !== mods.shift;

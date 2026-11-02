@@ -1,5 +1,6 @@
 import type {
-  IconObject, ImageObject, LineCap, LineObject, ObjectBase, ObjectKind, ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TextObject,
+  IconObject, ImageObject, LineCap, LineObject, ObjectBase, ObjectKind, ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TableCell, TableObject,
+  TextObject,
 } from '../model/types';
 import { createId } from '../model/ids';
 import { normalizeMotion } from '../motion/motion';
@@ -8,6 +9,9 @@ import { findShape } from './shapes';
 import { findIcon } from '../icons/catalog';
 import { isFontChoice, normalizeTextStyle } from './text';
 import { isBlank, normalizeRich } from '../richtext/rich';
+import {
+  TABLE_COL_MIN, TABLE_MAX_COLS, TABLE_MAX_ROWS, TABLE_ROW_HEIGHT, TABLE_ROW_MAX, TABLE_ROW_MIN, normalizeFractions, normalizeTableDesign,
+} from './table';
 
 /**
  * 自由元素的数据规则：外部来的数据（文件、本地草稿、粘贴）和命令的结果都经过这里，
@@ -30,7 +34,7 @@ export const ICON_WEIGHT_MIN = 0.5;
 export const ICON_WEIGHT_MAX = 3;
 export const NAME_MAX = 40;
 
-export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon'];
+export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon', 'table'];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** 保留 3 位小数：拖动产生的浮点噪声不进文件，精度对画面也足够 */
@@ -154,6 +158,37 @@ function icon(r: Record<string, unknown>): IconObject | undefined {
   return out;
 }
 
+function tableCell(raw: unknown): TableCell {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const out: TableCell = { text: normalizeRich(r.text ?? '', isFontChoice) };
+  const fill = normalizeColor(r.fill);
+  if (fill) out.fill = fill;
+  return out;
+}
+
+/**
+ * 表格：行数以 cells 为准，列数取最长的一行（短的行补空格子），都不超过上限；
+ * 列宽比例个数不对时平均分，行高个数不对时补缺省行高。
+ */
+function table(r: Record<string, unknown>): TableObject | undefined {
+  if (!Array.isArray(r.cells) || !r.cells.length) return undefined;
+  const rowsIn = r.cells.slice(0, TABLE_MAX_ROWS).map((row) => (Array.isArray(row) ? row : []));
+  const colCount = Math.max(1, Math.min(TABLE_MAX_COLS, Math.max(...rowsIn.map((row) => row.length))));
+  const cells = rowsIn.map((row) => Array.from({ length: colCount }, (_, c) => tableCell(row[c])));
+  const out: TableObject = { ...base(r), kind: 'table', cols: [], rows: [], cells };
+  const cols = Array.isArray(r.cols) && r.cols.length === colCount ? r.cols.map((v) => (finite(v) ? v : 0)) : Array(colCount).fill(1);
+  out.cols = normalizeFractions(cols, Math.min(TABLE_COL_MIN / out.w, 1 / colCount));
+  out.rows = cells.map((_, i) => {
+    const v = Array.isArray(r.rows) ? r.rows[i] : undefined;
+    return num(v, TABLE_ROW_MIN, TABLE_ROW_MAX, TABLE_ROW_HEIGHT);
+  });
+  const design = normalizeTableDesign(r.design, normalizeColor);
+  if (design) out.design = design;
+  const ts = normalizeTextStyle(r.textStyle, 'cell');
+  if (ts) out.textStyle = ts;
+  return out;
+}
+
 /** 规范化一个自由元素；种类不认识或缺少必需的内容时返回 undefined（整个丢掉） */
 export function normalizeObject(raw: unknown): SlideObject | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -164,6 +199,7 @@ export function normalizeObject(raw: unknown): SlideObject | undefined {
     case 'line': return line(r);
     case 'image': return image(r);
     case 'icon': return icon(r);
+    case 'table': return table(r);
     default: return undefined;
   }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { ScreenPoint, SlideView } from '../../engine';
-import type { Slide } from '../../core/model/types';
+import type { Slide, TableObject } from '../../core/model/types';
+import type { TableGrid } from '../../core/objects';
 import { findSlide } from '../../core/model/queries';
 import { CORNER_HANDLES, EDGE_HANDLES, expandGroups, isCorner, objectIdOf, objectOfRef, objectRef, slideItems, type Handle } from '../../core/objects';
 import { useEditor, useEditorStore } from '../state/EditorContext';
@@ -15,12 +16,19 @@ import {
 } from './gestures';
 import { stageMenu } from './stageMenu';
 import { ObjectTextEditor } from './richtext/ObjectTextEditor';
+import { TableCellEditor } from './table/TableCellEditor';
+import { TableTools } from './table/TableTools';
+import { cellAtScreen } from './table/tableFrame';
+import { cellGesture, columnGesture, rowGesture } from './table/tableGestures';
+import { editTableCell } from '../actions/table';
+import { tableSelection, useTableSelection } from '../state/tableSelection';
 
 /**
  * 画布上的编辑层：悬停高亮、点选（Shift 加选）、框选、拖动（带吸附参考线和等距提示）、拖手柄改大小、旋转、
  * 拖线条端点、多选整体缩放、双击直接打字、右键菜单。效果元素和自由元素用同一套操作（引用见 core/objects/items.ts）。
  *
  * 组合和 PowerPoint 一样：点一下选中整组，再点组里的一个（不拖动）就进入组合、只选它；点组合外面退出。
+ * 表格选中以后，点格子就编辑那一格、在格子间拖动选中一块格子，拖格子之间的线改列宽行高，拖外框移动（见 table/）。
  *
  * 手势的规则在 gestures.ts，这里只负责把鼠标事件交给手势、把选择画出来。所有修改都是命令，可以撤销。
  */
@@ -89,6 +97,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   const selection = useEditor((s) => s.selection);
   const openGroup = useEditor((s) => s.openGroup);
   const editing = useTextEditing();
+  const cells = useTableSelection();
   const ref = useRef<HTMLDivElement>(null);
   const size = useElementSize(ref);
   const gesture = useRef<Gesture | null>(null);
@@ -96,6 +105,8 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   const collapse = useRef<{ ref: string; start: ScreenPoint; group: string | null } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [corners, setCorners] = useState<CornerMap>({});
+  /** 跟踪的表格的网格（改列宽、打字换行后表格重画完才知道新的网格） */
+  const [grids, setGrids] = useState<Record<string, TableGrid>>({});
   const [feedback, setFeedback] = useState<GestureFeedback>({});
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
@@ -110,11 +121,16 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
       const v = readyView();
       if (!v) return;
       const next: CornerMap = {};
+      const nextGrids: Record<string, TableGrid> = {};
       for (const r of tracked) {
         const c = v.itemCorners(r);
         if (c) next[r] = c;
+        const id = objectIdOf(r);
+        const grid = id ? v.objectSize(id)?.grid : undefined;
+        if (id && grid) nextGrids[id] = grid;
       }
       setCorners((prev) => (sameCorners(prev, next) ? prev : next));
+      setGrids((prev) => (JSON.stringify(prev) === JSON.stringify(nextGrids) ? prev : nextGrids));
     };
     measure();
     return controls.onFrame(measure);
@@ -127,13 +143,20 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     textEditing.stop();
   }, [slide.id]);
 
-  // 直接打字时画面里先不画这个元素（输入框盖在它的位置上）
+  // 直接打字时画面里先不画这个元素（输入框盖在它的位置上）；表格只是不画正在编辑的那一格的字
+  const editingCell = editingRef ? editing!.cell?.join() : undefined;
   useEffect(() => {
     const engine = controls.engine();
-    engine?.view.suppressObject(editingRef ? editing!.id : null);
-    controls.invalidate();
-    return () => { engine?.view.suppressObject(null); controls.invalidate(); };
-  }, [controls, editingRef]);
+    const redraw = () => controls.invalidate();
+    void engine?.view.suppressObject(editingRef ? { id: editing!.id, cell: editing!.cell } : null).then(redraw);
+    redraw();
+    return () => { void engine?.view.suppressObject(null).then(redraw); redraw(); };
+  }, [controls, editingRef, editingCell]);
+
+  // 表格里选中的格子只在这个表格还单独选中时有效
+  useEffect(() => {
+    if (cells && !(selection.length === 1 && selection[0] === objectRef(cells.id))) tableSelection.clear();
+  }, [cells, selection]);
 
   function readyView(): SlideView | undefined {
     const e = controls.engine();
@@ -142,6 +165,10 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
 
   const currentSlide = () => findSlide(store.getState().doc, slide.id) ?? slide;
   const groupOf = (ref: string) => objectOfRef(currentSlide(), ref)?.group ?? null;
+  const tableAt = (ref: string): TableObject | null => {
+    const o = objectOfRef(currentSlide(), ref);
+    return o?.kind === 'table' ? o : null;
+  };
 
   const toPoint = (e: { clientX: number; clientY: number }): ScreenPoint => {
     const b = ref.current!.getBoundingClientRect();
@@ -169,6 +196,13 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
       if (!e.shiftKey) store.setSelection([]);
       begin(marqueeGesture(context(view), p, e.shiftKey ? sel : []), e);
       return;
+    }
+    const table = tableAt(hit);
+    if (table && !e.shiftKey && sel.length === 1 && sel[0] === hit && !table.locked) {
+      // 已经选中的表格：在格子里点就编辑那一格，拖过几格就选中它们
+      const grid = view.objectSize(table.id)?.grid;
+      const cell = grid && cellAtScreen(view, table, grid, p);
+      if (grid && cell) return begin(cellGesture(context(view), table, grid, cell, [e.clientX, e.clientY]), e);
     }
     const group = groupOf(hit);
     const inOpen = !!open && group === open;
@@ -227,12 +261,34 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   };
 
   const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
-    const hit = readyView()?.pickItem(toPoint(e));
+    const view = readyView();
+    const p = toPoint(e);
+    const hit = view?.pickItem(p);
     const o = hit ? objectOfRef(currentSlide(), hit) : undefined;
-    if (!hit || !o || o.locked || (o.kind !== 'text' && o.kind !== 'shape')) return;
+    if (!view || !hit || !o || o.locked || (o.kind !== 'text' && o.kind !== 'shape' && o.kind !== 'table')) return;
     // 双击组合里的文字直接改它，同时进入组合
     store.setSelection([hit], o.group ?? null);
-    textEditing.start(o.id);
+    if (o.kind !== 'table') return textEditing.start(o.id);
+    const grid = view.objectSize(o.id)?.grid;
+    const cell = grid && cellAtScreen(view, o, grid, p);
+    if (cell) editTableCell(o, cell, [e.clientX, e.clientY]);
+  };
+
+  /** 拖选中表格的外框：移动表格（表格里面的拖动是选格子） */
+  const onTableBorderDown = (e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const view = readyView();
+    if (view) begin(moveGesture(context(view), store.getState().selection, toPoint(e)), e);
+  };
+
+  const onTableLineDown = (table: TableObject, kind: 'col' | 'row', index: number, e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const view = readyView();
+    const grid = view?.objectSize(table.id)?.grid;
+    if (!view || !grid) return;
+    begin((kind === 'col' ? columnGesture : rowGesture)(context(view), table, grid, index), e);
   };
 
   const onContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
@@ -248,7 +304,9 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   // ---- 画选择 ----
   const frames: Record<string, Frame> = {};
   if (size.w) for (const [r, c] of Object.entries(corners)) frames[r] = frameOf(c, size);
-  const shown = selection.filter((r) => frames[r] && r !== editingRef);
+  // 正在打字的文本框、形状不画选择框（编辑框就是它）；表格照画（编辑的只是其中一格）
+  const editingWhole = editingRef && objectOfRef(slide, editingRef)?.kind !== 'table' ? editingRef : null;
+  const shown = selection.filter((r) => frames[r] && r !== editingWhole);
   const single = selection.length === 1 && shown.length === 1 ? shown[0] : null;
   const singleFrame = single ? frames[single] : null;
   const objectsOnly = selection.every((r) => objectIdOf(r));
@@ -265,6 +323,12 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   const hoverFrame = hover && !selection.includes(hover) ? frames[hover] : undefined;
   const rotateSpec = handles?.specs.some((s) => s.kind === 'rotate');
   const editingObject = editingRef ? objectOfRef(slide, editingRef) : undefined;
+  // 选中（或正在编辑）的表格：画格子高亮和列宽行高手柄
+  const tableRef = single ?? (editingObject?.kind === 'table' ? editingRef : null);
+  const tableObject = tableRef ? objectOfRef(slide, tableRef) : undefined;
+  const table = tableObject?.kind === 'table' && !tableObject.locked ? tableObject : null;
+  const tableFrame = table && tableRef ? frames[tableRef] : undefined;
+  const tableGrid = table ? grids[table.id] : undefined;
 
   return (
     <div
@@ -286,6 +350,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
         ))}
         {groupFrame && <polygon className="sel-outline group" points={polygonPoints(groupFrame)} />}
         {openFrame && <polygon className="sel-outline open-group" points={polygonPoints(openFrame)} />}
+        {table && tableFrame && <polygon className="sel-move-band" points={polygonPoints(tableFrame)} onPointerDown={onTableBorderDown} />}
         {handles && rotateSpec && (() => {
           const a = handlePoint(handles.frame, 'n'), b = rotateHandlePoint(handles.frame, ROTATE_OFFSET);
           return <line className="sel-stem" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />;
@@ -293,6 +358,11 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
       </svg>
 
       {label && singleFrame && <span className="sel-label" style={labelPosition(singleFrame)}>{label}</span>}
+
+      {table && tableFrame && tableGrid && (
+        <TableTools table={table} grid={tableGrid} frame={tableFrame} selection={cells}
+          onColumnDown={(i, e) => onTableLineDown(table, 'col', i, e)} onRowDown={(r, e) => onTableLineDown(table, 'row', r, e)} />
+      )}
 
       {handles?.specs.map((spec, i) => {
         const [x, y] = handlePosition(handles!.frame, spec);
@@ -316,6 +386,10 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
 
       {editing && editingObject && (editingObject.kind === 'text' || editingObject.kind === 'shape') && frames[editingRef!] && (
         <ObjectTextEditor key={editing.id} slide={slide} object={editingObject} frame={frames[editingRef!]} selectAll={editing.selectAll} />
+      )}
+      {editing?.cell && editingObject?.kind === 'table' && frames[editingRef!] && tableGrid && (
+        <TableCellEditor key={`${editing.id}:${editing.cell.join()}`} slide={slide} table={editingObject} cell={editing.cell}
+          grid={tableGrid} frame={frames[editingRef!]} caret={editing.caret} />
       )}
 
       {menu && <ContextMenu x={menu.x} y={menu.y} entries={stageMenu(store, currentSlide(), store.getState().selection)} onClose={() => setMenu(null)} />}

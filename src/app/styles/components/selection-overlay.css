@@ -60,3 +60,13 @@
 }
 
 .context-menu { position: fixed; right: auto; top: 0; }
+
+/* 表格：拖外框移动、选中的格子、拖列宽行高的手柄 */
+.sel-move-band { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; cursor: move; }
+.table-range { fill: var(--color-accent); fill-opacity: .16; stroke: var(--color-accent); stroke-width: 1.5; }
+.table-grip { position: absolute; pointer-events: auto; }
+.table-grip.col { cursor: col-resize; }
+.table-grip.row { cursor: row-resize; }
+.table-grip:hover::after { content: ""; position: absolute; background: var(--color-accent); opacity: .7; }
+.table-grip.col:hover::after { left: 50%; top: 0; bottom: 0; width: 1.5px; transform: translateX(-50%); }
+.table-grip.row:hover::after { top: 50%; left: 0; right: 0; height: 1.5px; transform: translateY(-50%); }

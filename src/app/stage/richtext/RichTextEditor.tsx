@@ -8,7 +8,7 @@ import {
 } from '../../../core/richtext';
 import { nextFontSize } from '../../actions/textFormat';
 import { isInTextTools, richEditing, type RichEditingController, type RichEditingState } from '../../state/richEditing';
-import { domMatches, readDom, readSelection, renderDom, writeSelection, type DomStyle } from './dom';
+import { domMatches, offsetAtPoint, readDom, readSelection, renderDom, writeSelection, type DomStyle } from './dom';
 
 /**
  * 画面上直接编辑富文本的输入框：和画面里的字同字体、同字号、同颜色、同角度，盖在文字的位置上。
@@ -42,9 +42,17 @@ export interface RichTextEditorProps {
   onFinish(): void;
   onUndo(): void;
   onRedo(): void;
+  /** 开始时把光标放在浏览器窗口里的这一点（鼠标点的位置）；没有 = 按 selectAll 全选或放在最后 */
+  caret?: [number, number];
   /** Tab / Shift+Tab：返回 true 表示调用方处理了（表格跳到下一格），否则用来调整缩进 */
   onTab?(dir: 1 | -1): boolean;
+  /** 光标在开头按 ↑ ←、在末尾按 ↓ →：返回 true 表示调用方处理了（表格跳到相邻的格子） */
+  onLeave?(dir: LeaveDirection): boolean;
+  /** 粘贴纯文字：返回 true 表示调用方处理了（表格把一块表格数据铺进格子里） */
+  onPasteText?(text: string): boolean;
 }
+
+export type LeaveDirection = 'up' | 'down' | 'left' | 'right';
 
 const LIST_MAX_LEVEL = LIST_LEVELS - 1;
 
@@ -200,7 +208,8 @@ export function RichTextEditor(props: RichTextEditorProps) {
     renderDom(el, model.current, domStyle());
     el.focus({ preventScroll: true });
     const end = textLength(model.current);
-    selection.current = props.selectAll ? [0, end] : [end, end];
+    const at = props.caret ? offsetAtPoint(el, ...props.caret) : null;
+    selection.current = at !== null ? [at, at] : props.selectAll ? [0, end] : [end, end];
     writeSelection(el, ...selection.current);
     // 遥控器的方法每次渲染都会换新（闭包里是最新的 props），登记一个转发的壳
     const proxy: RichEditingController = {
@@ -366,6 +375,12 @@ export function RichTextEditor(props: RichTextEditorProps) {
         if (!latest.current.onTab?.(dir)) c.indent(dir);
         return true;
       }
+      const leave = LEAVE_KEYS[e.key];
+      if (leave && !mod && !e.shiftKey && !e.altKey && latest.current.onLeave) {
+        const [a, b] = range();
+        const atEdge = a === b && (leave === 'up' || leave === 'left' ? a === 0 : a === textLength(model.current));
+        return atEdge && latest.current.onLeave(leave);
+      }
       if (!mod) return false;
       const key = e.key.toLowerCase();
       if (key === 'z') { (e.shiftKey ? latest.current.onRedo : latest.current.onUndo)(); return true; }
@@ -384,7 +399,7 @@ export function RichTextEditor(props: RichTextEditorProps) {
   const onPaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
     const text = e.clipboardData.getData('text/plain');
-    if (text) insert(text);
+    if (text && !latest.current.onPasteText?.(text)) insert(text);
   };
 
   const onBlur = (e: React.FocusEvent) => {
@@ -430,6 +445,9 @@ export function RichTextEditor(props: RichTextEditorProps) {
     </div>
   );
 }
+
+/** 哪些方向键可以离开编辑框（光标已经在开头 / 末尾时） */
+const LEAVE_KEYS: Record<string, LeaveDirection | undefined> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 const paragraphTextOf = (rt: RichText, p: number) => rt[p].runs.map((r) => r.text).join('');
 
