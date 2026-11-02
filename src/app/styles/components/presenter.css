@@ -75,3 +75,16 @@
   .console-main { grid-template-columns: minmax(0, 1fr); overflow: auto; }
   .console-bar { gap: var(--space-3); padding: var(--space-3); }
 }
+
+/* 离线放映文件的开始页 */
+.show-start {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: var(--space-6);
+  background: radial-gradient(120% 90% at 50% 0%, #1c2030 0%, var(--color-screen) 70%); color: rgb(255 255 255 / .92);
+}
+.show-card { width: min(560px, 100%); text-align: center; }
+.show-kicker { margin: 0 0 var(--space-3); font-size: var(--text-xs); letter-spacing: .2em; color: rgb(255 255 255 / .5); }
+.show-card h1 { margin: 0 0 var(--space-3); font-size: clamp(26px, 5vw, 40px); line-height: 1.25; font-weight: var(--weight-semibold); }
+.show-meta { margin: 0 0 var(--space-8); color: rgb(255 255 255 / .6); font-size: var(--text-sm); }
+.show-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: center; margin-bottom: var(--space-8); }
+.show-actions .btn { height: 44px; padding: 0 var(--space-6); font-size: var(--text-md); }
+.show-hint { margin: 0; font-size: var(--text-xs); line-height: 1.8; color: rgb(255 255 255 / .45); }

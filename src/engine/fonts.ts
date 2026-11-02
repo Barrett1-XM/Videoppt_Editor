@@ -36,6 +36,44 @@ export const GOOGLE_FONTS = css2Source('Google Fonts', 'https://fonts.googleapis
 
 let sources: readonly FontSource[] = [GOOGLE_FONTS];
 
+/** 字体样式表的 <link> 上的标记：导出离线放映文件时据此找出字体的 @font-face 规则 */
+const FONT_LINK_ATTR = 'data-vppt-font';
+
+/**
+ * 字体已经内嵌在页面里（离线放映文件里的 @font-face，字体文件是 data URL）：不再下载样式表，
+ * 直接让浏览器加载需要的字。
+ */
+let embedded = false;
+const EMBEDDED: FontSource = { name: '内嵌', css: () => null };
+
+export function preferEmbeddedFonts() {
+  embedded = true;
+  sheets.clear();
+}
+
+/** 正在记录哪些字体、字重被用到（family → 字重）；null = 没在记录 */
+let usage: Map<string, Set<number>> | null = null;
+
+/**
+ * 运行 run，同时记下这期间画面要求加载的字体和字重。导出离线放映文件时用：把每一页画一遍，
+ * 就知道这份演示真正用到哪些字体，只打包这些。
+ */
+export async function recordFontUse(run: () => Promise<unknown>): Promise<Map<string, Set<number>>> {
+  const used = new Map<string, Set<number>>();
+  usage = used;
+  try {
+    await run();
+  } finally {
+    usage = null;
+  }
+  return used;
+}
+
+/** 页面上已经加载的字体样式表（导出离线放映文件时读取里面的 @font-face） */
+export function loadedFontSheets(): CSSStyleSheet[] {
+  return Array.from(document.styleSheets).filter((s) => s.ownerNode instanceof HTMLLinkElement && s.ownerNode.hasAttribute(FONT_LINK_ATTR));
+}
+
 /** 换字体来源（按顺序试）。要在加载任何字体之前调用 */
 export function setFontSources(list: readonly FontSource[]) {
   sources = list.length ? list : [GOOGLE_FONTS];
@@ -60,6 +98,7 @@ function addSheet(href: string): Promise<boolean> {
     link.rel = 'stylesheet';
     link.href = href;
     link.crossOrigin = 'anonymous'; // 离线放映文件要读样式表里的规则，跨域的样式表必须这样加载
+    link.setAttribute(FONT_LINK_ATTR, '');
     let done = false;
     const finish = (ok: boolean) => {
       if (done) return;
@@ -78,7 +117,7 @@ function addSheet(href: string): Promise<boolean> {
 function loadSheet(def: FontDef): Promise<FontSource | null> {
   let p = sheets.get(def.id);
   if (!p) {
-    p = (async () => {
+    p = embedded ? Promise.resolve(EMBEDDED) : (async () => {
       for (const source of sources) {
         const href = source.css(def);
         if (href && (await addSheet(href))) return source;
@@ -102,6 +141,10 @@ export async function ensureFonts(fonts: { def: FontDef; weight: number }[], tex
   const jobs = fonts
     .filter((f) => f.def.family && f.def.source)
     .map(async ({ def, weight }) => {
+      if (usage && def.family) {
+        const weights = usage.get(def.family) ?? new Set<number>();
+        usage.set(def.family, weights.add(weight));
+      }
       if (!(await loadSheet(def))) return;
       if (document.fonts?.load) await document.fonts.load(`${weight} 64px "${def.family}"`, sample);
     });
