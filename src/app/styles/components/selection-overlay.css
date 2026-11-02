@@ -105,3 +105,11 @@
   border-radius: var(--radius-md); box-shadow: var(--shadow-md); pointer-events: auto; cursor: default; white-space: nowrap;
 }
 .crop-toolbar input[type="range"] { width: 120px; accent-color: var(--color-accent); }
+
+/* 拖线头时对准的元素：外框和四个接点，接上的那个高亮 */
+.sel-outline.connect { stroke: var(--color-guide); stroke-width: 1.5; }
+.sel-anchor {
+  position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; pointer-events: none;
+  border-radius: 50%; background: var(--color-surface); border: 1.5px solid var(--color-guide);
+}
+.sel-anchor.on { background: var(--color-guide); transform: scale(1.3); }

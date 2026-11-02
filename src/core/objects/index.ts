@@ -10,3 +10,4 @@ export * from './table';
 export * from './chart';
 export * from './image';
 export * from './diagram';
+export * from './connector';

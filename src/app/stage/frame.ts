@@ -33,6 +33,17 @@ export function frameOf(corners: readonly ScreenPoint[], size: { w: number; h: n
   };
 }
 
+/** 框某条边的中点（像素）：连接线的接点，跟着框旋转、透视 */
+export function sideMidpoint(f: Frame, side: 'n' | 'e' | 's' | 'w'): Px {
+  const [tl, tr, br, bl] = f.corners;
+  switch (side) {
+    case 'n': return mid(tl, tr);
+    case 'e': return mid(tr, br);
+    case 's': return mid(br, bl);
+    case 'w': return mid(bl, tl);
+  }
+}
+
 /** 几个框合在一起的外接框（不旋转），多选时整体缩放用 */
 export function unionFrame(frames: readonly Frame[]): Frame | null {
   const pts = frames.flatMap((f) => f.corners);

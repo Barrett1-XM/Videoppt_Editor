@@ -6,7 +6,7 @@ import {
 } from '../../core/commands';
 import { findSlide } from '../../core/model/queries';
 import {
-  alignRects, createImage, distributeRects, isMovable, isObjectRef, itemPosition, objectIdOf, objectRef, selectedObjects, slideItems,
+  alignRects, canConnect, createImage, createLine, distributeRects, isMovable, isObjectRef, itemPosition, objectIdOf, objectRef, selectedObjects, slideItems,
   type AlignMode, type DistributeAxis,
 } from '../../core/objects';
 import { readImageFile } from '../../services/platform/readImageFile';
@@ -187,6 +187,8 @@ export function selectionInfo(slide: Slide, selection: readonly string[]) {
   const objects = selectedObjects(slide, selection);
   const groups = new Set(objects.map((o) => o.group).filter(Boolean));
   return {
+    /** 正好选中两个能接连接线的元素 */
+    canConnect: objects.length === 2 && selection.length === 2 && objects.every(canConnect),
     count: selection.length,
     objects,
     hasElements: selection.some((r) => !isObjectRef(r)),
@@ -197,3 +199,15 @@ export function selectionInfo(slide: Slide, selection: readonly string[]) {
 }
 
 export { objectIdOf, objectRef };
+
+/**
+ * 用箭头把选中的两个元素连起来（先选的指向后选的）：箭头两端接在元素上，元素移动时跟着走。
+ * 插入后选中这条箭头。
+ */
+export function connectSelection(store: EditorStore) {
+  const { slide, selection } = current(store);
+  const [a, b] = selection.map((r) => objectIdOf(r));
+  if (!a || !b || !selectionInfo(slide, selection).canConnect) return;
+  const line: SlideObject = { ...createLine('arrow'), from: { id: a, side: 'auto' }, to: { id: b, side: 'auto' } };
+  store.dispatch(insertObjects(slide.id, [line], '用箭头连接'));
+}

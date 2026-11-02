@@ -24,7 +24,11 @@ export function setItemPositions(slideId: string, positions: Record<string, [num
       let next = s;
       const objects = (s.objects ?? []).map((o) => {
         const p = positions[objectRef(o.id)];
-        return p ? patchObject(o, { x: p[0], y: p[1] }) : o;
+        if (!p) return o;
+        // 单独拖动连接线：接的元素没有一起移动的那一端断开（否则线会被拉回原处）
+        const moved = (a?: { id: string }) => !!a && !!positions[objectRef(a.id)];
+        const detach = o.kind === 'line' ? { from: moved(o.from) ? o.from : undefined, to: moved(o.to) ? o.to : undefined } : {};
+        return patchObject(o, { x: p[0], y: p[1], ...detach });
       });
       next = withObjects(next, objects);
       for (const [ref, [dx, dy]] of Object.entries(positions)) {

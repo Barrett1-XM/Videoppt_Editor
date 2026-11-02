@@ -141,6 +141,14 @@ export function AppearanceSection({ slide, object }: { slide: Slide; object: Sli
               </label>
             ))}
           </div>
+          {object.from || object.to ? (
+            <p className="hint">
+              {object.from && object.to ? '两端' : object.from ? '起点' : '终点'}接在元素上，元素移动时线跟着走。
+              <button type="button" className="link" onClick={() => apply({ from: undefined, to: undefined }, '断开连接线')}>断开</button>
+            </p>
+          ) : (
+            <p className="hint">把线头拖到形状、图片上就接上了，之后线会跟着它们走（按住 Alt 不接）。</p>
+          )}
         </>
       );
       break;

@@ -1,4 +1,5 @@
 import type { Presentation, Slide, SlideObject } from '../model/types';
+import { routeConnectors } from '../objects/connector';
 
 /** 命令共用的小工具。都保持"没变化就返回原对象"，这样空操作不会进撤销历史。 */
 
@@ -26,8 +27,12 @@ export function withSlideMap<K extends SlideStyleField>(s: Slide, field: K, valu
   return next;
 }
 
-/** 换掉一页的自由元素；空数组 = 去掉字段。和原来完全一样时返回原页面 */
-export function withObjects(s: Slide, objects: SlideObject[]): Slide {
+/**
+ * 换掉一页的自由元素；空数组 = 去掉字段。和原来完全一样时返回原页面。
+ * 所有改自由元素的命令都经过这里，所以在这里重新摆连接线：形状怎么动，接在上面的线都跟着走。
+ */
+export function withObjects(s: Slide, list: SlideObject[]): Slide {
+  const objects = routeConnectors(list);
   const before = s.objects ?? [];
   if (objects.length === before.length && objects.every((o, i) => o === before[i])) return s;
   const next = { ...s };

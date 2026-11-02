@@ -8,6 +8,7 @@ import { normalizeCamera } from '../camera/camera';
 import { normalizeTransition } from '../transitions/catalog';
 import { normalizeMusic } from '../music/catalog';
 import { normalizeObjects } from '../objects/normalize';
+import { routeConnectors } from '../objects/connector';
 import { normalizeBackground } from '../background/background';
 import { normalizeNotes } from './notes';
 import { normalizeFooter } from '../footer/footer';
@@ -68,7 +69,7 @@ export function normalizePresentation(p: Presentation): Presentation {
     const transition = normalizeTransition(s.transition);
     if (transition) slide.transition = transition;
     const objects = normalizeObjects(s.objects);
-    if (objects) slide.objects = objects;
+    if (objects) slide.objects = routeConnectors(objects);
     const background = normalizeBackground(s.background);
     if (background) slide.background = background;
     const notes = normalizeNotes(s.notes);
