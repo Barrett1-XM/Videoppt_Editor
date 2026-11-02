@@ -104,17 +104,21 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   const tracked = [...new Set([...selection, ...groupMembers, ...(hover ? [hover] : []), ...(editingRef ? [editingRef] : [])])];
   const trackedKey = tracked.join('|');
 
-  // 选择框随画面（动画、拖动、改大小）实时更新
-  useEffect(() => controls.onFrame(() => {
-    const v = readyView();
-    if (!v) return;
-    const next: CornerMap = {};
-    for (const r of tracked) {
-      const c = v.itemCorners(r);
-      if (c) next[r] = c;
-    }
-    setCorners((prev) => (sameCorners(prev, next) ? prev : next));
-  }), [controls, trackedKey]);
+  // 选择框随画面（动画、拖动、改大小）实时更新；选择变了马上量一次（暂停时画面不一定重画）
+  useEffect(() => {
+    const measure = () => {
+      const v = readyView();
+      if (!v) return;
+      const next: CornerMap = {};
+      for (const r of tracked) {
+        const c = v.itemCorners(r);
+        if (c) next[r] = c;
+      }
+      setCorners((prev) => (sameCorners(prev, next) ? prev : next));
+    };
+    measure();
+    return controls.onFrame(measure);
+  }, [controls, trackedKey]);
 
   // 换页时收起悬停、菜单，结束直接打字
   useEffect(() => {
@@ -127,7 +131,8 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   useEffect(() => {
     const engine = controls.engine();
     engine?.view.suppressObject(editingRef ? editing!.id : null);
-    return () => engine?.view.suppressObject(null);
+    controls.invalidate();
+    return () => { engine?.view.suppressObject(null); controls.invalidate(); };
   }, [controls, editingRef]);
 
   function readyView(): SlideView | undefined {

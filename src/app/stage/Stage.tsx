@@ -12,11 +12,15 @@ import { AdvancedTimeline } from './AdvancedTimeline';
 import { Icon } from '../ui/Icon';
 import { useEditorStore } from '../state/EditorContext';
 import { insertImageFile } from '../actions/objects';
+import { RenderQuality } from './renderQuality';
 
 /** 时间轴展开状态记在本机（只是个人习惯，不属于文档） */
 const TIMELINE_KEY = 'vppt.timeline';
 const readTimelineOpen = () => { try { return localStorage.getItem(TIMELINE_KEY) === '1'; } catch { return false; } };
 const writeTimelineOpen = (open: boolean) => { try { localStorage.setItem(TIMELINE_KEY, open ? '1' : '0'); } catch { /* 忽略 */ } };
+
+/** 暂停时就算没有变化，也每隔这么久重画一次（兜底：字体、图片晚到这类没有通知的变化） */
+const IDLE_REDRAW_MS = 1000;
 
 /**
  * 编辑区中间的画布：循环播放当前这一页（含从上一页进来的转场），可拖动时间轴；
@@ -40,18 +44,25 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   docRef.current = { doc, index };
   /** 每画完一帧通知一次（选择框要跟着画面更新） */
   const frameListeners = useRef(new Set<() => void>());
+  /** 暂停时下一帧要不要重画。文档每次变化（这里每次渲染）都要 */
+  const redraw = useRef(true);
+  redraw.current = true;
 
   useEffect(() => {
     const canvas = canvasRef.current!;
     const engine = new Engine(canvas, 960, 540);
     engineRef.current = engine;
-    const ro = new ResizeObserver(() => {
+    const quality = new RenderQuality();
+    const resize = () => {
       const w = wrapRef.current!.clientWidth;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      engine.setSize(Math.round(w * dpr), Math.round((w * 9) / 16 * dpr));
-    });
+      const k = Math.min(window.devicePixelRatio || 1, 2) * quality.scale;
+      engine.setSize(Math.round(w * k), Math.round((w * 9) / 16 * k));
+      redraw.current = true;
+    };
+    const ro = new ResizeObserver(resize);
     ro.observe(wrapRef.current!);
     let raf = 0;
+    let lastDraw = 0;
     const loop = (now: number) => {
       const s = state.current;
       const dt = s.last ? (now - s.last) / 1000 : 0;
@@ -60,8 +71,14 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
         s.t += dt;
         if (s.t > s.duration + 0.6) s.t = 0; // 末尾留一点黑场再循环
         setTime(s.t);
+        // 播放时按帧间隔调整清晰度：普通笔记本带不动时先降分辨率保流畅，空闲了再升回来
+        if (quality.sample(dt)) resize();
       }
-      if (engine.ready) {
+      // 暂停编辑时画面不动，只在有变化（改了东西、拖时间轴、换大小）时重画，不白白占着显卡
+      const due = s.playing || redraw.current || now - lastDraw > IDLE_REDRAW_MS;
+      if (engine.ready && due) {
+        redraw.current = false;
+        lastDraw = now;
         engine.renderPlan(planSlideFrame(docRef.current.doc, docRef.current.index, s.t));
         frameListeners.current.forEach((fn) => fn());
       }
@@ -82,6 +99,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     const engine = engineRef.current;
     if (!engine) return;
     engine.prepare(plan0, doc.theme).then(() => {
+      redraw.current = true;
       if (lastContent.current !== contentKey && state.current.playing) state.current.t = 0;
       lastContent.current = contentKey;
       if (engine.view.slideId === slide.id) stageStatus.setOutOfFrame(slide.id, engine.view.elementsOutOfFrame(slide.duration));
@@ -95,7 +113,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     setPlaying(true);
   }), []);
 
-  const seek = (t: number) => { state.current.t = t; setTime(t); };
+  const seek = (t: number) => { state.current.t = t; setTime(t); redraw.current = true; };
 
   // 进入编辑：停在定格帧，并立刻画出来，保证接下来的点选用的就是这一帧的画面
   const freezeForEditing = useCallback(() => {
@@ -115,7 +133,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     const view = () => { const e = engineRef.current; return e?.view.ready ? e.view : undefined; };
     stageStatus.setApi({
       time: () => state.current.t,
-      seek: (t) => { state.current.playing = false; setPlaying(false); state.current.t = t; setTime(t); },
+      seek: (t) => { state.current.playing = false; setPlaying(false); seek(t); },
       cameraAt: (t) => view()?.cameraAt(t) ?? null,
       freeze: freezeForEditing,
       itemRect: (ref) => view()?.itemRect(ref) ?? null,
@@ -147,9 +165,10 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     return () => { frameListeners.current.delete(fn); };
   }, []);
 
+  const invalidate = useCallback(() => { redraw.current = true; }, []);
   const controls = useMemo<StageControls>(
-    () => ({ engine: () => engineRef.current, freezeForEditing, onFrame }),
-    [freezeForEditing, onFrame],
+    () => ({ engine: () => engineRef.current, freezeForEditing, onFrame, invalidate }),
+    [freezeForEditing, onFrame, invalidate],
   );
 
   return (

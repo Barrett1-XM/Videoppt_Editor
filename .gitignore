@@ -4,6 +4,8 @@ node_modules/
 # 构建产物
 dist/
 dist-single/
+# 自建字体（npm run fonts 生成，体积大，不进仓库）
+public/fonts/
 *.tsbuildinfo
 coverage/
 

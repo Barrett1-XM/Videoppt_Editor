@@ -12,7 +12,8 @@
     "test": "vitest run",
     "lint:layers": "node scripts/check-layers.mjs",
     "check": "npm run typecheck && npm run lint:layers && npm run test",
-    "icons": "node scripts/icons/build-icons.mjs"
+    "icons": "node scripts/icons/build-icons.mjs",
+    "fonts": "vite-node scripts/fonts/fetch-fonts.ts"
   },
   "dependencies": {
     "mp4-muxer": "^5.2.2",
