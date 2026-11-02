@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ColorValue, Theme } from '../core/model/types';
 import { resolveColor } from '../core/objects/colors';
 import { resolveLook, type LookColor, type LookDef } from '../core/looks/catalog';
+import { DESIGN_ASPECT, framePixels } from '../core/layout/aspect';
 import { fontStack, nearestWeight, requireFont, type FontDef } from '../core/fonts/catalog';
 import { TextBlock, TextLine, makeTextMaterial, wrapText, type TextOptions } from './kit/text';
 import { canvasTexture } from './kit/canvas';
@@ -111,8 +112,9 @@ export class LookStyle {
   }
 
   /** 背景贴图：上 → 下渐变，加一团中上方的柔光 */
-  backgroundTexture(): THREE.Texture {
-    const W = 512, H = 288;
+  /** 风格自带的背景（上下渐变 + 光晕），按画面比例 aspect 画，不会被拉伸 */
+  backgroundTexture(aspect: number): THREE.Texture {
+    const { width: W, height: H } = framePixels(aspect, 512 / 1920);
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d')!;
@@ -123,7 +125,9 @@ export class LookStyle {
     g.fillRect(0, 0, W, H);
     const glow = this.def.background.glow;
     if (glow) {
-      const rad = g.createRadialGradient(W / 2, H * 0.38, 0, W / 2, H * 0.38, W * 0.55);
+      // 光晕大小按 16:9 时的宽度算：超宽屏上不会被拉成一长条
+      const r = Math.min(W, H * DESIGN_ASPECT) * 0.55;
+      const rad = g.createRadialGradient(W / 2, H * 0.38, 0, W / 2, H * 0.38, r);
       const col = new THREE.Color(this.css(glow)).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
       const rgb = `${Math.round(col.r * 255)},${Math.round(col.g * 255)},${Math.round(col.b * 255)}`;
       rad.addColorStop(0, `rgba(${rgb},${this.additive ? 0.22 : 0.3})`);

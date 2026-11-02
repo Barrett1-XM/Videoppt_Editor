@@ -3,6 +3,15 @@
 版本号规则：大功能加第二位（1.1 → 1.2），修问题加第三位（1.1.0 → 1.1.1）。
 每次合进 main 并发版时，在 main 上打 `vX.Y.Z` 标签。
 
+## v1.11.0（2026-11-02）
+
+- 画面比例（`Presentation.aspect`，`core/layout/aspect.ts`）：16:9（缺省，不写进文档）、16:10、4:3、21:9、32:9。页面按 16:9 设计区排版，`stageFrame` 给出整个画面的大小（宽的比例加宽、窄的比例加高），`framePixels` 给出同样清晰度下的像素尺寸；`setAspect` 命令可撤销
+- 引擎：`camera/fit.ts` 的 `fitFov` 在比 16:9 窄时放大竖直视角（关键帧仍记 16:9 的视角）；`SlideView` 记下画面比例，比例变了整页按新比例重新加载；背景贴图按比例画（`backgroundTexture(bg, style, aspect)`、`LookStyle.backgroundTexture(aspect)`）；页码层贴整个画面的四角；效果上下文新增 `aspect`，`bleedSize(z, aspect)` 让全屏照片、标题页大图、图文铺满页铺满整个画面
+- 应用：`useSlideAspect` 把比例写成 CSS 变量（`--slide-aspect`、`--slide-ratio`），画布、缩略图、演讲者视图按它排版；编辑画布在窄比例下保持 16:9 时的高度；放映画布按比例居中、黑边（`fitEngine(engine, canvas, ratio)`）；缩略图按比例渲染；元素的 X、Y 从整个画面的左上角量；"风格"面板新增画面比例
+- 导出：PDF 页面按比例（16:9 仍是 960 × 540 点）；PowerPoint 的页面大小和坐标原点（`PptxPage`、`pptxPage`、`pagePoint`，`frame`/`xfrm`/`boundsOf` 带上页面），页码页脚贴整个页面，`PresentationFormat` 写比例名；视频尺寸按比例，码率按像素数加码，H.264 增加 5.1 级、VP9 增加 5.1 级（3840 × 1080 这类大画面）
+- 新增测试 6 个（比例规范化、设计区和画面、像素尺寸、镜头视角、打开文件和撤销、PowerPoint 页面），共 350 个
+- 文档结构仍是 v7，只多一个可选字段
+
 ## v1.10.0（2026-11-02）
 
 - 平滑切换（`core/morph`）：`matchObjects` 按名字 → id → 同种元素内容依次配对前后两页的自由元素，每个只配一次、种类不同不配；`lerpBox` 插值位置、大小，角度走最短方向；`morphEntry` 让配上对的元素不再播入场动画，镜头没设置时固定；`styledSlide` 自动对平滑进入的页面做这一步

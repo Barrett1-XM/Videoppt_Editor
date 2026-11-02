@@ -1,5 +1,5 @@
 import type { Presentation, RichText } from '../../../core/model/types';
-import { STAGE } from '../../../core/layout/stage';
+import { aspectInfo, deckAspect, framePixels } from '../../../core/layout/aspect';
 import { resolveLook, slideTheme } from '../../../core/looks/catalog';
 import { slideChrome, type SlideChrome } from '../../../core/footer';
 import { styledSlide } from '../../../core/templates';
@@ -22,7 +22,7 @@ import {
   presentationXml, relsXml, rootRels, slideLayoutRels, slideLayoutXml, slideMasterRels, slideMasterXml, SP_TREE_HEAD,
   tableStyles, themeXml, viewProps,
 } from './package';
-import { NS, REL, XML_HEAD, esc, fontSize, solidFill, xfrm } from './xml';
+import { NS, REL, XML_HEAD, esc, fontSize, pptxPage, solidFill, xfrm } from './xml';
 
 /**
  * 导出 PowerPoint（.pptx）。两种方式：
@@ -48,8 +48,10 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
   if (!doc.slides.length) throw new Error('演示里还没有页面');
   const editable = o.mode === 'editable';
   const total = doc.slides.length * 2;
+  const ratio = deckAspect(doc);
+  const page = pptxPage(ratio);
   const stills = await renderStills(doc, {
-    width: 1920, height: 1080, quality: 0.9, objects: !editable, chrome: !editable, signal: o.signal,
+    ...framePixels(ratio), quality: 0.9, objects: !editable, chrome: !editable, signal: o.signal,
     onProgress: (d) => o.onProgress?.(d, total),
   });
 
@@ -65,7 +67,7 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
     const theme = slideTheme(doc.theme, raw);
     const rels = new Rels();
     rels.add(REL.slideLayout, '../slideLayouts/slideLayout1.xml');
-    const ctx = slideContext({ look: resolveLook(theme), accent: doc.theme.accent, style: new LookStyle(theme), media, rels, charts });
+    const ctx = slideContext({ look: resolveLook(theme), accent: doc.theme.accent, style: new LookStyle(theme), media, rels, charts, page });
 
     const bgId = rels.image(media.add(stills[i].jpeg, 'jpeg'));
     let shapes = '';
@@ -118,8 +120,8 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
     { path: '[Content_Types].xml', data: contentTypes({ slides: doc.slides.length, notes, charts: charts.length, media: media.files.map((f) => f.path) }) },
     { path: '_rels/.rels', data: rootRels() },
     { path: 'docProps/core.xml', data: coreProps(doc.title, APP) },
-    { path: 'docProps/app.xml', data: appProps(doc.slides.length, APP) },
-    { path: 'ppt/presentation.xml', data: presentationXml(slideRels.map((r) => r.id)) },
+    { path: 'docProps/app.xml', data: appProps(doc.slides.length, APP, aspectInfo(doc.aspect).label) },
+    { path: 'ppt/presentation.xml', data: presentationXml(slideRels.map((r) => r.id), page) },
     { path: 'ppt/_rels/presentation.xml.rels', data: relsXml(presRels) },
     { path: 'ppt/presProps.xml', data: presProps() },
     { path: 'ppt/viewProps.xml', data: viewProps() },
@@ -172,16 +174,18 @@ async function chromeXml(chrome: SlideChrome | undefined, ctx: SlideContext): Pr
   const out: string[] = [];
   const base = { ...resolveTextStyle({ size: CHROME.text, color: 'muted', font: 'body' }, 'box'), lineHeight: 1.3 };
   const h = CHROME.text * 1.3;
-  const bottomY = -STAGE.h / 2 + CHROME.marginY + h / 2;
+  // 贴着整个页面的四角（画面比例不是 16:9 时页面比设计区大）
+  const { left, top } = ctx.page, right = -left, bottom = -top;
+  const bottomY = bottom + CHROME.marginY + h / 2;
   const box = (x: number, w: number) => ({ x, y: bottomY, w, h });
   const sp = (name: string, b: { x: number; y: number; w: number; h: number }, body: string) =>
     `<p:sp><p:nvSpPr><p:cNvPr id="${ctx.nextId()}" name="${esc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>`
-    + `<p:spPr>${xfrm(b)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>${body}</p:sp>`;
+    + `<p:spPr>${xfrm(b, ctx.page)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>${body}</p:sp>`;
 
   if (chrome.text) {
-    const w = STAGE.w / 2;
+    const w = (right - left) / 2;
     const rt: RichText = [{ runs: [{ text: chrome.text }] }];
-    out.push(sp('页脚', box(-STAGE.w / 2 + CHROME.marginX + w / 2, w), textBody(rt, base, ctx, { anchor: 'ctr', noWrap: true })));
+    out.push(sp('页脚', box(left + CHROME.marginX + w / 2, w), textBody(rt, base, ctx, { anchor: 'ctr', noWrap: true })));
   }
   if (chrome.number) {
     const w = 2.4;
@@ -193,22 +197,22 @@ async function chromeXml(chrome: SlideChrome | undefined, ctx: SlideContext): Pr
     const para = `<a:p><a:pPr algn="r"/><a:fld id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}" type="slidenum">${rPr}<a:t>${esc(num)}</a:t></a:fld>`
       + `${rest ? `<a:r>${rPr}<a:t>${esc(rest)}</a:t></a:r>` : ''}</a:p>`;
     const body = `<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>${para}</p:txBody>`;
-    out.push(sp('页码', box(STAGE.w / 2 - CHROME.marginX - w / 2, w), body));
+    out.push(sp('页码', box(right - CHROME.marginX - w / 2, w), body));
   }
   if (chrome.logo) {
     const img = await loadImage(chrome.logo);
     if (img?.naturalWidth && img.naturalHeight) {
       const ratio = img.naturalWidth / img.naturalHeight;
       const lh = Math.min(CHROME.logoH, CHROME.logoW / ratio), lw = lh * ratio;
-      const left = chrome.logoAt === 'top-left';
-      const b = { x: left ? -STAGE.w / 2 + CHROME.marginX + lw / 2 : STAGE.w / 2 - CHROME.marginX - lw / 2, y: STAGE.h / 2 - CHROME.marginY - lh / 2, w: lw, h: lh, rotation: 0 };
+      const atLeft = chrome.logoAt === 'top-left';
+      const b = { x: atLeft ? left + CHROME.marginX + lw / 2 : right - CHROME.marginX - lw / 2, y: top - CHROME.marginY - lh / 2, w: lw, h: lh, rotation: 0 };
       // Logo 统一存成 PNG（保留透明）
       const c = document.createElement('canvas');
       c.width = img.naturalWidth;
       c.height = img.naturalHeight;
       c.getContext('2d')!.drawImage(img, 0, 0);
       const rId = ctx.rels.image(ctx.media.add(await canvasPng(c), 'png', chrome.logo));
-      out.push(pictureXml({ nv: `<p:cNvPr id="${ctx.nextId()}" name="Logo"/>`, rId, box: b, geometry: geometry('rect', lw, lh) }));
+      out.push(pictureXml({ nv: `<p:cNvPr id="${ctx.nextId()}" name="Logo"/>`, rId, box: b, page: ctx.page, geometry: geometry('rect', lw, lh) }));
     }
   }
   return out.join('');

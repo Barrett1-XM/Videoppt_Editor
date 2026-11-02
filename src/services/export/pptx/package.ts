@@ -1,4 +1,4 @@
-import { NS, REL, SLIDE_H, SLIDE_W, XML_HEAD, esc, rgb } from './xml';
+import { NS, REL, XML_HEAD, esc, rgb, type PptxPage } from './xml';
 import type { Rels } from './context';
 
 /**
@@ -69,20 +69,21 @@ export function coreProps(title: string, creator: string): string {
     + '</cp:coreProperties>';
 }
 
-export function appProps(slides: number, app: string): string {
+/** format 是页面格式的名字（PowerPoint 的"幻灯片大小"），如"16:9 宽屏" */
+export function appProps(slides: number, app: string, format: string): string {
   return `${XML_HEAD}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" `
     + 'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
-    + `<Application>${esc(app)}</Application><Slides>${slides}</Slides><PresentationFormat>宽屏</PresentationFormat></Properties>`;
+    + `<Application>${esc(app)}</Application><Slides>${slides}</Slides><PresentationFormat>${esc(format)}</PresentationFormat></Properties>`;
 }
 
-/** presentation.xml：页面列表、16:9 尺寸 */
-export function presentationXml(slideRIds: string[]): string {
+/** presentation.xml：页面列表、页面尺寸 */
+export function presentationXml(slideRIds: string[], page: PptxPage): string {
   const ids = slideRIds.map((rId, i) => `<p:sldId id="${256 + i}" r:id="${rId}"/>`).join('');
   return `${XML_HEAD}<p:presentation xmlns:a="${NS.a}" xmlns:r="${NS.r}" xmlns:p="${NS.p}" saveSubsetFonts="1">`
     + '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
     + '<p:notesMasterIdLst><p:notesMasterId r:id="rId2"/></p:notesMasterIdLst>'
     + `<p:sldIdLst>${ids}</p:sldIdLst>`
-    + `<p:sldSz cx="${SLIDE_W}" cy="${SLIDE_H}"/><p:notesSz cx="6858000" cy="9144000"/>`
+    + `<p:sldSz cx="${page.cx}" cy="${page.cy}"/><p:notesSz cx="6858000" cy="9144000"/>`
     + '<p:defaultTextStyle><a:defPPr><a:defRPr lang="zh-CN"/></a:defPPr></p:defaultTextStyle></p:presentation>';
 }
 

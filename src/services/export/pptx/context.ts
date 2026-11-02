@@ -1,7 +1,7 @@
 import type { ColorValue } from '../../../core/model/types';
 import type { LookDef } from '../../../core/looks/catalog';
 import type { LookStyle } from '../../../engine/look';
-import { REL } from './xml';
+import { REL, type PptxPage } from './xml';
 import type { TextContext } from './text';
 
 /**
@@ -56,12 +56,14 @@ export interface SlideContext extends TextContext {
   media: MediaStore;
   rels: Rels;
   charts: ChartPart[];
+  /** 页面大小和坐标原点 */
+  page: PptxPage;
   /** 这一页里下一个形状 id（1 是整页的形状树） */
   nextId(): number;
 }
 
 export function slideContext(o: {
-  look: LookDef; accent: string; style: LookStyle; media: MediaStore; rels: Rels; charts: ChartPart[];
+  look: LookDef; accent: string; style: LookStyle; media: MediaStore; rels: Rels; charts: ChartPart[]; page: PptxPage;
 }): SlideContext {
   let id = 1;
   return {

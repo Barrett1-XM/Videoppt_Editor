@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHAPES, shapePath } from '../src/core/objects/shapes';
 import { arcToCubics, customGeometry, geometry, parseSvgPath, textInset } from '../src/services/export/pptx/geometry';
 import { workbook } from '../src/services/export/pptx/chart';
-import { EMU_PER_UNIT, SLIDE_H, SLIDE_W, angle, color, esc, fontSize, frame, rgb } from '../src/services/export/pptx/xml';
+import { EMU_PER_UNIT, SLIDE_H, SLIDE_W, angle, color, esc, fontSize, frame, pptxPage, rgb } from '../src/services/export/pptx/xml';
 import { crc32 } from '../src/services/export/zip';
 
 /** 按中央目录读出 ZIP 里的文本文件 */
@@ -33,10 +33,24 @@ describe('PPTX：单位和颜色', () => {
   });
 
   it('元素框从中心坐标、y 向上换成左上角、y 向下', () => {
-    expect(frame({ x: 0, y: 0, w: 11.2, h: 6.3 })).toEqual({ x: 0, y: 0, cx: SLIDE_W, cy: SLIDE_H });
-    const f = frame({ x: -5.6 + 0.5, y: 3.15 - 0.25, w: 1, h: 0.5 }); // 贴着左上角
+    const page = pptxPage(16 / 9);
+    expect(page).toEqual({ cx: SLIDE_W, cy: SLIDE_H, left: -5.6, top: 3.15 });
+    expect(frame({ x: 0, y: 0, w: 11.2, h: 6.3 }, page)).toEqual({ x: 0, y: 0, cx: SLIDE_W, cy: SLIDE_H });
+    const f = frame({ x: -5.6 + 0.5, y: 3.15 - 0.25, w: 1, h: 0.5 }, page); // 贴着左上角
     expect(f.x).toBe(0);
     expect(f.y).toBe(0);
+  });
+
+  it('画面比例不是 16:9 时页面变宽或变高，设计区在正中间', () => {
+    const wide = pptxPage(32 / 9);
+    expect(wide.cx).toBe(SLIDE_W * 2);
+    expect(wide.cy).toBe(SLIDE_H);
+    // 设计区的左上角在页面宽度的 1/4 处
+    expect(frame({ x: -5.6 + 0.5, y: 3.15 - 0.25, w: 1, h: 0.5 }, wide)).toMatchObject({ x: SLIDE_W / 2, y: 0 });
+    const tall = pptxPage(4 / 3);
+    expect(tall.cx).toBe(SLIDE_W);
+    expect(tall.cy).toBe(Math.round(8.4 * EMU_PER_UNIT));
+    expect(frame({ x: 0, y: 0, w: 11.2, h: 6.3 }, tall).y).toBe(Math.round(1.05 * EMU_PER_UNIT));
   });
 
   it('字号、角度换算', () => {

@@ -13,7 +13,7 @@ import { layoutRich, loadRichFonts } from '../../../engine/objects/text';
 import type { SlideContext } from './context';
 import { geometry, roundRectGeometry, textInset } from './geometry';
 import { anchorOf, textBody } from './text';
-import { angle, color, emu, esc, solidFill, xfrm } from './xml';
+import { angle, color, emu, esc, pagePoint, solidFill, xfrm, type PptxPage } from './xml';
 import { tableXml } from './table';
 import { chartXml } from './chart';
 import { diagramXml } from './diagram';
@@ -74,10 +74,10 @@ export function nonVisual(o: Pick<SlideObject, 'hidden' | 'name'> & Partial<Slid
 }
 
 /** 旋转后的框占的范围（EMU，左上角原点） */
-export function boundsOf(box: Box): Shape['bounds'] {
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => toWorld(box, [(sx * box.w) / 2, (sy * box.h) / 2]));
-  const xs = corners.map(([x]) => emu(x + STAGE.w / 2));
-  const ys = corners.map(([, y]) => emu(STAGE.h / 2 - y));
+export function boundsOf(box: Box, page: PptxPage): Shape['bounds'] {
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => pagePoint(page, ...toWorld(box, [(sx * box.w) / 2, (sy * box.h) / 2])));
+  const xs = corners.map(([x]) => x);
+  const ys = corners.map(([, y]) => y);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
@@ -114,8 +114,8 @@ async function textXml(o: TextObject, ctx: SlideContext): Promise<Shape> {
   const box = boxOf(o, h);
   const body = textBody(o.text, base, { ...ctx, opacity: o.opacity ?? 1 }, { anchor: anchorOf(base.valign), autoFit: !o.h || o.h <= fit });
   const xml = `<p:sp><p:nvSpPr>${nonVisual(o, ctx)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>`
-    + `<p:spPr>${xfrm(box, o.rotation)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>${body}</p:sp>`;
-  return { xml, bounds: boundsOf(box) };
+    + `<p:spPr>${xfrm(box, ctx.page, o.rotation)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>${body}</p:sp>`;
+  return { xml, bounds: boundsOf(box, ctx.page) };
 }
 
 // ---------- 形状 ----------
@@ -130,9 +130,9 @@ function shapeXml(o: ShapeObject, ctx: SlideContext): Shape {
   const text = o.text?.length ? o.text : [{ runs: [] }];
   const body = textBody(text, base, { ...ctx, opacity }, { anchor: anchorOf(base.valign), inset });
   const xml = `<p:sp><p:nvSpPr>${nonVisual(o, ctx)}<p:cNvSpPr/><p:nvPr/></p:nvSpPr>`
-    + `<p:spPr>${xfrm(box, o.rotation)}${geometry(o.shape, o.w, o.h, o.radius)}${fill}${lineProps(o.stroke, ctx, opacity)}${shadowEffect(o.shadow, ctx, opacity)}</p:spPr>`
+    + `<p:spPr>${xfrm(box, ctx.page, o.rotation)}${geometry(o.shape, o.w, o.h, o.radius)}${fill}${lineProps(o.stroke, ctx, opacity)}${shadowEffect(o.shadow, ctx, opacity)}</p:spPr>`
     + `${body}</p:sp>`;
-  return { xml, bounds: boundsOf(box) };
+  return { xml, bounds: boundsOf(box, ctx.page) };
 }
 
 // ---------- 线条 ----------
@@ -144,7 +144,7 @@ const capXml = (tag: 'a:headEnd' | 'a:tailEnd', cap: LineCap | undefined) =>
  * 线条：PowerPoint 的线是"框 + 翻转"，从框的左上角画到右下角；终点在起点左边或上边时翻转。
  */
 function lineXml(o: LineObject, ctx: SlideContext): Shape {
-  const [a, b] = lineEnds(o).map(([x, y]) => [emu(x + STAGE.w / 2), emu(STAGE.h / 2 - y)]);
+  const [a, b] = lineEnds(o).map(([x, y]) => pagePoint(ctx.page, x, y));
   const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]);
   const cx = Math.abs(b[0] - a[0]), cy = Math.abs(b[1] - a[1]);
   const flip = `${b[0] < a[0] ? ' flipH="1"' : ''}${b[1] < a[1] ? ' flipV="1"' : ''}`;
@@ -183,13 +183,13 @@ export async function canvasPng(c: HTMLCanvasElement): Promise<Uint8Array> {
 
 /** <p:pic>：图片放进框里（srcRect 是裁掉的比例，十万分之一） */
 export function pictureXml(o: {
-  nv: string; rId: string; box: Box; geometry: string; opacity?: number; srcRect?: [number, number, number, number]; extra?: string;
+  nv: string; rId: string; box: Box; page: PptxPage; geometry: string; opacity?: number; srcRect?: [number, number, number, number]; extra?: string;
 }): string {
   const alpha = o.opacity !== undefined && o.opacity < 1 ? `<a:alphaModFix amt="${Math.round(o.opacity * 100000)}"/>` : '';
   const crop = o.srcRect ? `<a:srcRect l="${o.srcRect[0]}" t="${o.srcRect[1]}" r="${o.srcRect[2]}" b="${o.srcRect[3]}"/>` : '<a:srcRect/>';
   return `<p:pic><p:nvPicPr>${o.nv}<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>`
     + `<p:blipFill><a:blip r:embed="${o.rId}">${alpha}</a:blip>${crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>`
-    + `<p:spPr>${xfrm(o.box, o.box.rotation)}${o.geometry}${o.extra ?? ''}</p:spPr></p:pic>`;
+    + `<p:spPr>${xfrm(o.box, o.page, o.box.rotation)}${o.geometry}${o.extra ?? ''}</p:spPr></p:pic>`;
 }
 
 async function imageXml(o: ImageObject, ctx: SlideContext): Promise<Shape | null> {
@@ -211,7 +211,7 @@ async function imageXml(o: ImageObject, ctx: SlideContext): Promise<Shape | null
   const opacity = o.opacity ?? 1;
   const geo = o.mask ? geometry(o.mask, box.w, box.h) : roundRectGeometry(box.w, box.h, o.radius);
   const extra = (o.stroke ? lineProps(o.stroke, ctx, opacity) : '') + shadowEffect(o.shadow, ctx, opacity);
-  return { xml: pictureXml({ nv: nonVisual(o, ctx), rId, box, geometry: geo, opacity, srcRect, extra }), bounds: boundsOf(box) };
+  return { xml: pictureXml({ nv: nonVisual(o, ctx), rId, box, page: ctx.page, geometry: geo, opacity, srcRect, extra }), bounds: boundsOf(box, ctx.page) };
 }
 
 // ---------- 图标 ----------
@@ -234,7 +234,7 @@ async function iconXml(o: IconObject, ctx: SlideContext): Promise<Shape | null> 
   for (const d of info.paths) g.stroke(new Path2D(d));
   const rId = ctx.rels.image(ctx.media.add(await canvasPng(c), 'png'));
   const box = boxOf(o, o.h);
-  return { xml: pictureXml({ nv: nonVisual(o, ctx), rId, box, geometry: geometry('rect', o.w, o.h), opacity: o.opacity }), bounds: boundsOf(box) };
+  return { xml: pictureXml({ nv: nonVisual(o, ctx), rId, box, page: ctx.page, geometry: geometry('rect', o.w, o.h), opacity: o.opacity }), bounds: boundsOf(box, ctx.page) };
 }
 
 // ---------- 组合 ----------

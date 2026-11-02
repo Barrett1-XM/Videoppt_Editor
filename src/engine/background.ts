@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SlideBackground } from '../core/model/types';
 import { gradientVector } from '../core/background/background';
+import { framePixels } from '../core/layout/aspect';
 import { loadImage } from './assets';
 import { blurCanvas } from './kit/blur';
 import type { LookStyle } from './look';
@@ -10,21 +11,20 @@ import type { LookStyle } from './look';
  * 图片背景在这里一次画好（铺满、模糊、压暗），播放时不再有额外开销。
  */
 
-/** 图片背景画布的大小：和导出的 1080p 一致，背景不会比成片糊 */
-const IMAGE_W = 1920;
-const IMAGE_H = 1080;
+/** 图片背景画布的大小：和导出的成片一致（16:9 时 1920 × 1080），背景不会比成片糊 */
+const IMAGE_SCALE = 1;
 /** 纯色、渐变用小一点的画布就够了（渐变是平滑的，放大不会看出来） */
-const FLAT_W = 512;
-const FLAT_H = 288;
+const FLAT_SCALE = 512 / 1920;
 /** 模糊在 1/4 大小的画布上做 */
 const BLUR_SCALE = 0.25;
 /** 模糊拉满时的半径（缩小后的像素；换算到 1080p 约 80 像素） */
 const BLUR_RADIUS = 20;
 
-export async function backgroundTexture(bg: SlideBackground | undefined, style: LookStyle): Promise<THREE.Texture> {
-  if (!bg) return style.backgroundTexture();
+/** aspect 是画面的宽高比：贴图按它画，铺满画面时不会被拉伸 */
+export async function backgroundTexture(bg: SlideBackground | undefined, style: LookStyle, aspect: number): Promise<THREE.Texture> {
+  if (!bg) return style.backgroundTexture(aspect);
   const image = bg.kind === 'image' ? await loadImage(bg.src) : undefined;
-  const [W, H] = image ? [IMAGE_W, IMAGE_H] : [FLAT_W, FLAT_H];
+  const { width: W, height: H } = framePixels(aspect, image ? IMAGE_SCALE : FLAT_SCALE);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;

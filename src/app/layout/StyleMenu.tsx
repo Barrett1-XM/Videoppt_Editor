@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { setAccent, setFont, setLook, setMotionLevel, setPace } from '../../core/commands';
+import { setAccent, setAspect, setFont, setLook, setMotionLevel, setPace } from '../../core/commands';
+import { ASPECTS, aspectInfo } from '../../core/layout/aspect';
 import { MOTION_LEVELS, PACE_MAX, PACE_MIN, resolveMotionLevel, resolvePace } from '../../core/motion';
 import { DEFAULT_LOOK, LOOKS, resolveLook, type LookDef } from '../../core/looks';
 import { FONTS, fontStack } from '../../core/fonts';
@@ -25,7 +26,7 @@ function LookTile({ look, accent, on, onPick }: { look: LookDef; accent: string;
   );
 }
 
-/** 工具栏的"风格"面板：整份演示的画面风格、标题字体、主题色、动效强度和整体节奏 */
+/** 工具栏的"风格"面板：整份演示的画面风格、标题字体、主题色、画面比例、动效强度和整体节奏 */
 export function StyleMenu() {
   const store = useEditorStore();
   const theme = useEditor((s) => s.doc.theme);
@@ -33,6 +34,7 @@ export function StyleMenu() {
   const look = resolveLook(theme);
   const lookId = theme.look ?? DEFAULT_LOOK;
   const level = resolveMotionLevel(theme.motion);
+  const aspect = aspectInfo(useEditor((s) => s.doc.aspect));
 
   // 面板里的风格样张和字体名用各自的字体显示，只下载这几个字
   useEffect(() => {
@@ -41,7 +43,7 @@ export function StyleMenu() {
   }, []);
 
   return (
-    <Popover label="画面风格、字体、主题色、动效强度和整体节奏" trigger={<><span className="accent-dot" style={{ background: theme.accent }} />风格<Icon name="chevronDown" size={14} /></>}>
+    <Popover label="画面风格、字体、主题色、画面比例、动效强度和整体节奏" trigger={<><span className="accent-dot" style={{ background: theme.accent }} />风格<Icon name="chevronDown" size={14} /></>}>
       <div className="popover-body wide">
         <div className="popover-title">画面风格</div>
         <div className="look-grid" role="radiogroup" aria-label="画面风格">
@@ -73,6 +75,16 @@ export function StyleMenu() {
             <input type="color" value={theme.accent} onChange={(e) => store.dispatch(setAccent(e.target.value))} onBlur={store.sealHistory} />
           </label>
         </div>
+        <div className="popover-title">画面比例</div>
+        <div className="chip-grid five" role="radiogroup" aria-label="画面比例">
+          {ASPECTS.map((a) => (
+            <button key={a.id} type="button" role="radio" aria-checked={aspect.id === a.id} className={'chip' + (aspect.id === a.id ? ' on' : '')}
+              title={`${a.label}：${a.note}`} onClick={() => store.dispatch(setAspect(a.id))}>
+              {a.id}
+            </button>
+          ))}
+        </div>
+        <p className="hint">{aspect.label}：{aspect.note}。页面内容都在中间，换比例不会切掉或挤乱任何东西。</p>
         <div className="popover-title">动效强度</div>
         <div className="chip-grid" role="radiogroup" aria-label="动效强度">
           {MOTION_LEVELS.map((l) => (

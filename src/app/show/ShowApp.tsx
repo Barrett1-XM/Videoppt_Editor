@@ -3,12 +3,14 @@ import type { Presentation } from '../../core/model/types';
 import { Presenter } from '../presenter/Presenter';
 import { PresenterConsole } from '../presenter/PresenterConsole';
 import { Icon } from '../ui/Icon';
+import { useSlideAspect } from '../state/useSlideAspect';
 
 /**
  * 离线放映文件的界面：一张开始页（标题、页数、开始放映 / 演讲者视图），放映结束或按 Esc 回到这里。
  * 一定要先点一下再放映：浏览器要求全屏和播放声音都由用户的点击触发。
  */
 export function ShowApp({ doc }: { doc: Presentation }) {
+  useSlideAspect(doc.aspect);
   const [mode, setMode] = useState<'idle' | 'show' | 'console'>('idle');
   const notes = doc.slides.filter((sl) => sl.notes?.trim()).length;
   const exit = () => setMode('idle');

@@ -24,7 +24,7 @@ export const render: EffectRenderer = {
     // ---- 照片：铺满（留出推镜头的余量）或放进画框 ----
     const frameW = SAFE_W, frameH = 4.45, frameY = SAFE.top - frameH / 2;
     const z = framed ? 0 : -1.5;
-    const size = framed ? { w: frameW, h: frameH } : bleedSize(z);
+    const size = framed ? { w: frameW, h: frameH } : bleedSize(z, ctx.aspect);
     const photo = style.imagePanel(ctx.images.image, size.w, size.h, {
       radius: framed ? 0.14 : 0, border: framed, hint: '在右侧上传照片',
       ...(framed ? {} : { dark: true, hintSize: 0.6, hintAt: center ? [0.5, 0.21] as [number, number] : [0.74, 0.34] as [number, number] }),

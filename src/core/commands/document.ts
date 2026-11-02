@@ -1,6 +1,7 @@
 import type { Command } from './types';
-import type { DeckFooter, MotionLevel, MusicSpec, Presentation } from '../model/types';
+import type { AspectId, DeckFooter, MotionLevel, MusicSpec, Presentation } from '../model/types';
 import { normalizeFooter } from '../footer/footer';
+import { normalizeAspect } from '../layout/aspect';
 import { mapSlide } from './helpers';
 import { normalizePace } from '../motion/motion';
 import { normalizeMotionLevel } from '../motion/intensity';
@@ -96,6 +97,19 @@ export function setFooter(footer: DeckFooter | undefined): Command {
       if (JSON.stringify(next) === JSON.stringify(doc.footer)) return doc;
       const { footer: _old, ...rest } = doc;
       return next ? { ...rest, footer: next } : rest;
+    },
+  };
+}
+
+/** 画面比例。页面按 16:9 设计区排版，换比例不改任何页面（见 core/layout/aspect.ts） */
+export function setAspect(aspect: AspectId): Command {
+  return {
+    label: '修改画面比例',
+    run: (doc) => {
+      const next = normalizeAspect(aspect);
+      if (next === doc.aspect) return doc;
+      const { aspect: _old, ...rest } = doc;
+      return next ? { ...rest, aspect: next } : rest;
     },
   };
 }

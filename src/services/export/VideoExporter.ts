@@ -29,9 +29,13 @@ export const isVideoExportSupported = () => typeof window !== 'undefined' && 'Vi
  * 逐帧离线渲染整份演示并编码成视频，全部在浏览器里完成。
  * 因为每个效果都是时间的纯函数，第 n 帧就是按画面计划画出的 n / fps 时刻，和预览完全一致。
  */
+/** 1080p 用 12 Mbps；更大的画面（超宽屏、4:3 高清）按像素数加码，画质不打折 */
+const BITRATE_1080P = 12_000_000;
+const defaultBitrate = (width: number, height: number) => Math.round(BITRATE_1080P * Math.max(1, (width * height) / (1920 * 1080)));
+
 export async function exportVideo(doc: Presentation, o: ExportOptions): Promise<ExportResult> {
   if (!isVideoExportSupported()) throw new Error('当前浏览器不支持视频编码（WebCodecs），请使用新版 Chrome 或 Edge。');
-  const picked = await pickFormat(o.width, o.height, o.fps, o.bitrate ?? 12_000_000);
+  const picked = await pickFormat(o.width, o.height, o.fps, o.bitrate ?? defaultBitrate(o.width, o.height));
   if (!picked) throw new Error('当前浏览器没有可用的视频编码器，请使用新版 Chrome 或 Edge。');
   const { format, config } = picked;
   const warnings: string[] = [];

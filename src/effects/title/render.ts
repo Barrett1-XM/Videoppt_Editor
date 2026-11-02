@@ -30,7 +30,7 @@ export const render: EffectRenderer = {
     let photo: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial } | null = null;
     let shade: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial } | null = null;
     if (onImage) {
-      const z = -1.5, size = bleedSize(z);
+      const z = -1.5, size = bleedSize(z, ctx.aspect);
       photo = style.imagePanel(ctx.images.image, size.w, size.h, { radius: 0, border: false, hint: '在右侧上传背景图', hintAt: [0.74, 0.34], hintSize: 0.6, dark: true });
       photo.mesh.position.z = z;
       root.add(photo.mesh);

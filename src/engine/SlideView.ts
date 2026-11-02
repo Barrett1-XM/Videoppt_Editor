@@ -19,6 +19,7 @@ import { ObjectLayer, type ObjectSize, type Suppression } from './objects/Object
 import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect } from './stageGeometry';
 import { objectIdOf, objectRef } from '../core/objects/items';
 import { cameraPose } from './camera/presets';
+import { fitFov } from './camera/fit';
 import { LookStyle } from './look';
 import { slideTheme } from '../core/looks/catalog';
 import { ensureFonts } from './fonts';
@@ -36,6 +37,9 @@ const OUT_OF_FRAME_STEP = 0.25;
  * 一页的三维场景：效果实例、元素槽位、镜头、后期管线。
  * Engine 持有两个 SlideView，转场时上一页和这一页各画在一个里面，再合成。
  */
+/** 画面比例相差超过这个比例才算"换了比例"（几种比例之间至少差 10%） */
+const ASPECT_TOLERANCE = 0.02;
+
 export class SlideView {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 200);
@@ -63,6 +67,17 @@ export class SlideView {
   private background?: THREE.Texture;
   /** 当前背景贴图对应的 [页面背景, 风格]，没变就不重画 */
   private backgroundKey = '';
+  /** 当前页面的背景设置 */
+  private backgroundSpec?: SlideBackground;
+  /**
+   * 画面比例：效果里铺满画面的东西、背景贴图按它画。只在比例真的变了（换了画面比例设置）时更新，
+   * 窗口缩放时像素取整带来的细小差别不算。
+   */
+  private frameAspect: number;
+  /** 最近一次加载的参数：画面比例变了时按新比例重新加载 */
+  private lastLoad?: Parameters<SlideView['load']>;
+  /** 镜头按 16:9 设计时的视角（画面比例换算之前），记关键帧用 */
+  private designFov = 35;
   /** 页码、页脚、Logo（挂在镜头上，见 chrome.ts） */
   private readonly chrome = new ChromeLayer();
   /** 当前页码层对应的 [内容, 风格]，没变就不重画 */
@@ -76,12 +91,24 @@ export class SlideView {
     this.scene.add(this.camera);
     this.camera.add(this.chrome.root);
     this.pipeline = createPipeline(renderer, this.scene, this.camera, width, height);
+    this.frameAspect = width / height;
   }
 
   setSize(w: number, h: number) {
     this.pipeline.composer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (Math.abs(w / h - this.frameAspect) / this.frameAspect > ASPECT_TOLERANCE) {
+      this.frameAspect = w / h;
+      // 换了画面比例：全屏照片、背景这些按比例画的东西要重画，整页按新比例重新加载
+      this.key = '';
+      if (this.lastLoad) void this.load(...this.lastLoad);
+    }
+  }
+
+  /** 背景贴图的缓存键：内容、风格和画面比例 */
+  private bgKey(bg: SlideBackground | undefined) {
+    return JSON.stringify([bg, this.styleKey, Math.round(this.frameAspect * 1000)]);
   }
 
   /**
@@ -91,6 +118,7 @@ export class SlideView {
    * chrome 是这一页要显示的页码、页脚、Logo（见 core/footer），没有就不画。
    */
   async load(slide: Slide, theme: Theme, chrome?: SlideChrome) {
+    this.lastLoad = [slide, theme, chrome];
     this.setPace(theme.pace);
     this.setMotionLevel(theme.motion);
     this.duration = slide.duration;
@@ -121,7 +149,7 @@ export class SlideView {
     const styleKey = JSON.stringify([slide.look, theme.accent, theme.look, theme.font]);
     const objects = new ObjectLayer();
     const [background, chromeParts] = await Promise.all([
-      backgroundTexture(slide.background, style),
+      backgroundTexture(slide.background, style, this.frameAspect),
       ChromeLayer.build(chrome, style),
       objects.sync(slide.objects, style, styleKey),
     ]);
@@ -133,7 +161,8 @@ export class SlideView {
     this.styleKey = styleKey;
     this.scene.add(objects.root);
     this.background = background;
-    this.backgroundKey = JSON.stringify([slide.background, styleKey]);
+    this.backgroundSpec = slide.background;
+    this.backgroundKey = this.bgKey(slide.background);
     this.scene.background = background;
     this.chrome.apply(chromeParts);
     this.chromeKey = JSON.stringify([chrome, styleKey]);
@@ -142,7 +171,7 @@ export class SlideView {
     const slots = new ElementSlots(elementsOf(meta, props, variant));
     this.instance = renderer.create(
       {
-        camera: this.camera, accent: style.accent, style, images, models, variant,
+        camera: this.camera, accent: style.accent, style, images, models, variant, aspect: this.frameAspect,
         environment: studioEnvironment(this.renderer),
         element: (k, a) => slots.create(k, a),
         entranceTime: (k, t) => slots.entranceTime(k, t),
@@ -170,10 +199,11 @@ export class SlideView {
    */
   private async setBackground(bg: SlideBackground | undefined, token: number) {
     if (!this.style) return;
-    const key = JSON.stringify([bg, this.styleKey]);
+    this.backgroundSpec = bg;
+    const key = this.bgKey(bg);
     if (key === this.backgroundKey) return;
-    const tex = await backgroundTexture(bg, this.style);
-    if (token !== this.loading) { tex.dispose(); return; }
+    const tex = await backgroundTexture(bg, this.style, this.frameAspect);
+    if (token !== this.loading || key !== this.bgKey(this.backgroundSpec)) { tex.dispose(); return; }
     this.background?.dispose();
     this.background = tex;
     this.backgroundKey = key;
@@ -240,6 +270,8 @@ export class SlideView {
       cam.quaternion.slerpQuaternions(rest.quaternion, cam.quaternion, amp);
       cam.fov = THREE.MathUtils.clamp(rest.fov + (cam.fov - rest.fov) * amp, 5, 120);
     }
+    this.designFov = cam.fov;
+    cam.fov = fitFov(cam.fov, cam.aspect);
     cam.updateProjectionMatrix();
     this.chrome.place(cam);
     const undoElements = this.slots?.applyMotions(at, amp);
@@ -367,7 +399,7 @@ export class SlideView {
       t: Math.round(t * this.pace * 100) / 100, // 关键帧和入场动画一样用动画时间（受整体节奏影响）
       pos: [r(cam.position.x), r(cam.position.y), r(cam.position.z)],
       target: [r(target.x), r(target.y), r(target.z)],
-      fov: Math.round(cam.fov * 100) / 100,
+      fov: Math.round(this.designFov * 100) / 100,
     };
   }
 

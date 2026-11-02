@@ -86,12 +86,12 @@ export async function tableXml(o: TableObject, ctx: SlideContext): Promise<Shape
   }).join('');
 
   const box = { x: o.x, y: o.y, w: o.w, h: H, rotation: o.rotation ?? 0 };
-  const f = frame(box);
+  const f = frame(box, ctx.page);
   const rot = box.rotation ? ` rot="${angle(box.rotation)}"` : '';
   const xml = `<p:graphicFrame><p:nvGraphicFramePr>${nonVisual(o, ctx)}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>`
     + `<p:xfrm${rot}><a:off x="${f.x}" y="${f.y}"/><a:ext cx="${f.cx}" cy="${f.cy}"/></p:xfrm>`
     + `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">`
     + `<a:tbl><a:tblPr firstRow="${cellRole(o, 0, 0).header ? 1 : 0}" bandRow="0"/><a:tblGrid>${cols}</a:tblGrid>${rows}</a:tbl>`
     + `</a:graphicData></a:graphic></p:graphicFrame>`;
-  return { xml, bounds: boundsOf(box) };
+  return { xml, bounds: boundsOf(box, ctx.page) };
 }

@@ -468,6 +468,21 @@ AI 分三段，每段只管一件事：
 
 一镜到底是转场而不是"整场演示的 3D 空间"：任意两页之间都能用，预览、放映、视频导出共用同一段着色器。
 
+### 画面比例（v1.11，`core/layout/aspect.ts`）
+
+所有效果、模板、版式只按 16:9 的设计区（舞台 11.2 × 6.3）排版。`Presentation.aspect` 只决定"整个画面"有多大：
+
+| 部分 | 怎么处理 |
+|---|---|
+| `core/layout/aspect.ts` | `stageFrame(ratio)`：比 16:9 宽 → 高 6.3、加宽；比 16:9 窄 → 宽 11.2、加高。`framePixels(ratio, scale)`：一个舞台单位的像素数在所有比例下一样（`PX_PER_UNIT`） |
+| `engine/camera/fit.ts` | 比 16:9 窄时放大竖直视角，让水平方向和 16:9 一样；在 `SlideView.pose` 的最后一步换算，效果和镜头预设都不用改 |
+| `engine/SlideView.ts` | 记下画面比例（像素取整的细小差别不算），变了就整页重新加载；背景贴图、效果上下文的 `aspect` 都用它 |
+| 效果 | 铺满画面的平面用 `bleedSize(z, ctx.aspect)`；其他内容不用管比例 |
+| `app` | `useSlideAspect` 写 CSS 变量；放映画布用 `fitEngine` 按比例放进窗口 |
+| 导出 | 尺寸都从 `framePixels` / `stageFrame` 来；PowerPoint 的坐标换算带上 `PptxPage`（页面左上角在舞台坐标里的位置） |
+
+新增全屏铺满的效果时记得用 `bleedSize(z, ctx.aspect)`，否则超宽屏两边会露底。
+
 ## 十二、这套架构为后续功能留好的位置
 
 | 以后要做的 | 落在哪里 |

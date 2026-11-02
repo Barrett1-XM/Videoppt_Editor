@@ -2,14 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { Engine } from '../../engine';
 import type { Presentation } from '../../core/model/types';
 import { Show, turnKey } from './show';
+import { deckAspect } from '../../core/layout/aspect';
 
 /** 放映画面按显示器的像素画，但最多 2 倍（再高看不出区别，只会更卡） */
 export const MAX_DPR = 2;
 
-/** 让引擎按画布在屏幕上的大小渲染 */
-export function fitEngine(engine: Engine, el: HTMLElement, win: Window = window) {
+/**
+ * 把放映画布按演示的画面比例放进它的容器（多出来的地方是黑边，和 PowerPoint 一样），
+ * 再让引擎按画布在屏幕上的大小渲染。
+ */
+export function fitEngine(engine: Engine, canvas: HTMLCanvasElement, ratio: number, win: Window = window) {
+  const box = canvas.parentElement;
+  if (!box) return;
+  const w = Math.max(1, Math.min(box.clientWidth, box.clientHeight * ratio));
+  const h = w / ratio;
+  canvas.style.width = `${w}px`;
+  canvas.style.height = `${h}px`;
   const dpr = Math.min(win.devicePixelRatio || 1, MAX_DPR);
-  engine.setSize(Math.max(1, Math.round(el.clientWidth * dpr)), Math.max(1, Math.round(el.clientHeight * dpr)));
+  engine.setSize(Math.max(1, Math.round(w * dpr)), Math.max(1, Math.round(h * dpr)));
 }
 
 /**
@@ -25,7 +35,7 @@ export function Presenter({ doc, start, onExit }: { doc: Presentation; start: nu
   useEffect(() => {
     const canvas = canvasRef.current!;
     const engine = new Engine(canvas, 1920, 1080);
-    const resize = () => fitEngine(engine, canvas);
+    const resize = () => fitEngine(engine, canvas, deckAspect(doc));
     resize();
     window.addEventListener('resize', resize);
     rootRef.current?.requestFullscreen?.().catch(() => {});
