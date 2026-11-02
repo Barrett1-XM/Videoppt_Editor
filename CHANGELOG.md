@@ -3,6 +3,18 @@
 版本号规则：大功能加第二位（1.1 → 1.2），修问题加第三位（1.1.0 → 1.1.1）。
 每次合进 main 并发版时，在 main 上打 `vX.Y.Z` 标签。
 
+## v1.8.0（2026-11-02）
+
+- 三种新页面：发布会大字（`effects/headline`：扫光、遮罩揭示、产品压字）、设备样机（`effects/device`：手机、平板、笔记本，居中、左、右、电脑加手机）、3D 产品（`effects/product`：上传 .glb，转台或 3/4 侧面停住）
+- 3D 模型字段（`FieldDef` 新增 `kind: 'model'`，`app/fields/ModelField.tsx`）：检查 glTF 文件头、50 MB 以内，存进本机素材库，文档只记 `asset:<id>`；规范化只认素材引用；换页面类型时不沿用；`assetRefs` 收集模型，工程文件和放映文件一起打包
+- 引擎：`assets.ts` 加 `loadModel`（GLTFLoader，缓存后每页克隆）和 `setAssetResolver`（素材引用交给应用层解析）；效果上下文加 `models`、`environment`（`engine/studio.ts`，RoomEnvironment 预滤波，按渲染器缓存、标记共用）
+- 积木：`kit/studio.ts`（棚拍光、接触阴影、环境反射、按面积测光 `meterExposure`）、`kit/devices.ts`（程序建模的设备样机）、`kit/cutout.ts`（抠图产品的扫光和倒影）、`kit/heroText.ts`（产品页文字，设备和产品页共用）
+- 文字着色器按世界坐标算扫光和遮罩：`TextLine.shine`（可指定颜色，不受风格扫光开关影响）、`TextLine.mask`；`TextBlock.shine`
+- 折行：多行输入框里用户自己换的行照用（`breakLines`）
+- 模板：新增"声学新品"（金色盛典风格，3D 产品页），旗舰发布、霓虹潮流、未来座驾、纯白新品和三套路演模板换上新页面；动效套件给新页面配了转场（镜头用页面自己设计的）
+- 新增测试 8 个（新页面的元素和字段、模型字段规范化和打包、换页面类型、测光、手动换行），共 311 个
+- 文档结构仍是 v7，没有新字段（`model` 的值就是素材引用字符串）；用了新页面的文件，v1.7 会提示不认识的效果
+
 ## v1.7.0（2026-11-02）
 
 - 导出对话框重做（`app/dialogs/ExportDialog.tsx`）：PDF、PowerPoint、放映文件、视频四种格式，各自的选项，共用进度、取消和结果；默认 PDF，顶栏按钮改名"导出"
