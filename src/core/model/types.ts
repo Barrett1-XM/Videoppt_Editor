@@ -4,7 +4,7 @@
  */
 
 /** 文档结构的版本号。改动结构时 +1，并在 migrate.ts 里补一步迁移。 */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** 列表里的一条（一条要点、一位成员、一个节点……），字段由效果元数据的 list 字段定义 */
 export type PropItem = Record<string, string | number>;
@@ -41,7 +41,33 @@ export interface Slide {
    * 数组顺序就是叠放顺序，后面的在上层。没有 = 这一页只有效果自己的内容。
    */
   objects?: SlideObject[];
+  /** 这一页自己的背景（v1.5 起）。没有 = 画面风格的背景 */
+  background?: SlideBackground;
 }
+
+/**
+ * 页面背景：纯色、渐变或图片，盖掉画面风格的背景。
+ * decor 为 false 时连风格的背景装饰（粒子、光斑、网格……）也不画。
+ */
+export type SlideBackground =
+  | { kind: 'color'; color: ColorValue; decor?: false }
+  | {
+      kind: 'gradient';
+      from: ColorValue;
+      to: ColorValue;
+      /** 渐变方向（度）：0 = 从上到下，90 = 从左到右。缺省 0 */
+      angle?: number;
+      decor?: false;
+    }
+  | {
+      kind: 'image';
+      src: string;
+      /** 压暗（或提亮）：盖一层风格底色，0～0.9。浅色风格上是提亮，保证文字看得清 */
+      dim?: number;
+      /** 模糊，0～1 */
+      blur?: number;
+      decor?: false;
+    };
 
 /** 三维向量 [x, y, z]（舞台单位） */
 export type Vec3 = [number, number, number];
@@ -125,6 +151,50 @@ export interface ElementLayout {
  */
 export type ColorValue = string;
 
+// ---------- 富文本（v7 起） ----------
+
+/**
+ * 一截格式相同的文字。格式字段都可选，缺省 = 跟随元素的文字样式（TextStyle）；
+ * bold、italic 这类开关写 false 表示"这一截明确不要"（例如标题字体本身是粗体，其中几个字不加粗）。
+ */
+export interface TextRun {
+  /** 文字，不含换行（换行就是分段） */
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  /** 删除线 */
+  strike?: boolean;
+  color?: ColorValue;
+  /** 字高（舞台单位） */
+  size?: number;
+  /** 字体：'heading' / 'body' 或字体目录里的 id */
+  font?: string;
+}
+
+/** 文字格式（一截文字除了内容以外的部分） */
+export type RunFormat = Omit<TextRun, 'text'>;
+
+/** 段落前面的项目符号：圆点或编号 */
+export type ListKind = 'bullet' | 'number';
+
+/** 一段文字 */
+export interface TextParagraph {
+  /**
+   * 这一段的文字。空段落可以留一截空文字，只为记住格式（在加粗的一行末尾回车，新的一行接着加粗）。
+   */
+  runs: TextRun[];
+  /** 项目符号。没有 = 普通段落 */
+  list?: ListKind;
+  /** 缩进级别 0～4（多级列表）。缺省 0 */
+  level?: number;
+  /** 这一段的对齐。缺省 = 跟随元素的文字样式 */
+  align?: 'left' | 'center' | 'right';
+}
+
+/** 富文本：若干段落。文本框、形状里的字、表格的单元格都用它 */
+export type RichText = TextParagraph[];
+
 /** 文字样式。字号等长度都是舞台单位（画面宽约 11.2） */
 export interface TextStyle {
   /** 字体：'heading' / 'body' 跟随画面风格的标题、正文字体，或字体目录里的 id。缺省 = 'body' */
@@ -139,10 +209,14 @@ export interface TextStyle {
   color?: ColorValue;
   /** 缺省：文本框靠左，形状里居中 */
   align?: 'left' | 'center' | 'right';
+  /** 竖直方向放在框的哪里（文本框拉高了、或者形状比字大时才看得出来）。缺省：文本框靠上，形状里居中 */
+  valign?: 'top' | 'middle' | 'bottom';
   /** 行距，以字号为单位。缺省 1.4 */
   lineHeight?: number;
   /** 字间距，以字号为单位。缺省 0 */
   spacing?: number;
+  /** 段后距（每段后面空多少），以字号为单位。缺省 0 */
+  paraSpacing?: number;
 }
 
 /** 描边（形状、图片）或线条本身 */
@@ -189,11 +263,13 @@ export interface ObjectBase {
   motion?: EnterMotion;
 }
 
-/** 文本框：宽度固定、高度随内容自动变化 */
+/** 文本框：宽度固定，高度缺省随内容自动变化 */
 export interface TextObject extends ObjectBase {
   kind: 'text';
-  text: string;
+  text: RichText;
   style: TextStyle;
+  /** 手动拉高后的框高。文字比它高时框跟着文字变高；没有 = 和文字一样高 */
+  h?: number;
 }
 
 /** 形状，可以在里面打字 */
@@ -208,7 +284,8 @@ export interface ShapeObject extends ObjectBase {
   /** 圆角半径（只对圆角矩形有效） */
   radius?: number;
   shadow?: ShadowStyle;
-  text?: string;
+  /** 形状里的字（v7 起是富文本） */
+  text?: RichText;
   textStyle?: TextStyle;
 }
 
@@ -231,9 +308,25 @@ export interface ImageObject extends ObjectBase {
   h: number;
   /** cover 裁满框（缺省），contain 完整放下 */
   fit?: 'cover' | 'contain';
+  /** 裁剪（只对 cover 有效）：框里显示图片的哪一块。没有 = 居中铺满 */
+  crop?: ImageCrop;
+  /** 形状蒙版：按这个形状（core/objects/shapes 的 id，见 IMAGE_MASKS）裁出图片。没有 = 矩形（可以有圆角） */
+  mask?: string;
   radius?: number;
   stroke?: StrokeStyle;
   shadow?: ShadowStyle;
+}
+
+/**
+ * 图片的裁剪：先像 cover 一样把图片放大到正好铺满框，再放大 zoom 倍，
+ * 框的中心对准图片上的 (x, y) 点（图片宽高的比例，左上角是 0,0）。
+ * 这样存与框的大小无关：拖手柄改框的大小，看到的还是图片的同一块中心区域。
+ */
+export interface ImageCrop {
+  x: number;
+  y: number;
+  /** ≥ 1 */
+  zoom: number;
 }
 
 /** 图标（线条图标库，见 core/icons） */
@@ -247,7 +340,97 @@ export interface IconObject extends ObjectBase {
   weight?: number;
 }
 
-export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject;
+/** 表格的一格 */
+export interface TableCell {
+  text: RichText;
+  /** 这一格单独的底色。没有 = 按表格样式（表头、隔行底色） */
+  fill?: ColorValue;
+}
+
+/** 表格样式：色带（表头整条主题色）、简洁（只有横线）、网格（全部框线）、卡片（圆角底板） */
+export type TablePreset = 'band' | 'clean' | 'grid' | 'card';
+
+/** 表格的样式选项，缺省值见 core/objects/table.ts */
+export interface TableDesign {
+  /** 缺省 'band' */
+  preset?: TablePreset;
+  /** 第一行是表头（加粗、上色）。缺省 true */
+  header?: boolean;
+  /** 隔行换底色。缺省 true */
+  banded?: boolean;
+  /** 第一列加粗（项目名称列） */
+  firstCol?: boolean;
+  /** 最后一行是汇总行（加粗、上面加一条线） */
+  total?: boolean;
+  /** 表格的主色（表头、强调线）。缺省 = 主题色 */
+  color?: ColorValue;
+}
+
+/**
+ * 表格：宽度固定，按列宽比例分给各列；每行有最小行高，字多了这一行自动变高，表格的高度随之变化。
+ * 单元格里是富文本，和文本框一样可以加粗、换色、分段、加项目符号。
+ */
+export interface TableObject extends ObjectBase {
+  kind: 'table';
+  /** 各列宽度占表格宽度的比例，加起来是 1 */
+  cols: number[];
+  /** 各行的最小行高（舞台单位） */
+  rows: number[];
+  /** cells[行][列] */
+  cells: TableCell[][];
+  design?: TableDesign;
+  /** 所有单元格的文字样式（表头、第一列在它的基础上加粗、上色） */
+  textStyle?: TextStyle;
+}
+
+/** 图表种类：柱状（竖）、条形（横）、折线、面积、饼图、环形图 */
+export type ChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut';
+
+/** 一组数据（一个系列），例如"营业收入"在各年的值。null = 这一项没有数据 */
+export interface ChartSeries {
+  name: string;
+  values: (number | null)[];
+  /** 这个系列的颜色。没有 = 按调色板（第一个是主题色） */
+  color?: ColorValue;
+}
+
+/** 图表的数据：分类（横轴上的 2023、2024……，饼图的各块）和若干系列 */
+export interface ChartData {
+  categories: string[];
+  series: ChartSeries[];
+}
+
+/** 图表的选项，缺省值见 core/objects/chart.ts */
+export interface ChartOptions {
+  title?: string;
+  /** 图例。缺省显示 */
+  legend?: boolean;
+  /** 数据标签（每根柱子、每个点上的数值）。缺省：饼图、环形图显示，其他不显示 */
+  labels?: boolean;
+  /** 网格线。缺省显示 */
+  grid?: boolean;
+  /** 堆叠（柱状、条形、面积） */
+  stacked?: boolean;
+  /** 平滑曲线（折线、面积） */
+  smooth?: boolean;
+  /** 数值后面的单位，例如 %、万元 */
+  unit?: string;
+  /** 入场时数据"长出来"的动画。缺省有 */
+  grow?: boolean;
+}
+
+/** 图表：数据和样式都可以改，画面上和成片里一样（不是图片） */
+export interface ChartObject extends ObjectBase {
+  kind: 'chart';
+  h: number;
+  chart: ChartType;
+  data: ChartData;
+  options?: ChartOptions;
+  /** 图表里文字（坐标轴、图例、标签）的字高。缺省见 core/objects/chart.ts */
+  textSize?: number;
+}
+
+export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject | TableObject | ChartObject;
 export type ObjectKind = SlideObject['kind'];
 
 export interface Theme {

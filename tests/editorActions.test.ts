@@ -9,6 +9,7 @@ import {
   deleteSelection, nudgeSelection, patchSelection, selectAll, selectionInfo, toggleLockSelection,
 } from '../src/app/actions/objects';
 import { nextFontSize, toggleTextFlag } from '../src/app/actions/textFormat';
+import { richFromPlain } from '../src/core/richtext';
 import { clipboard } from '../src/app/state/clipboard';
 import { matchShortcut } from '../src/app/shortcuts/keymap';
 
@@ -80,7 +81,7 @@ describe('界面操作', () => {
 describe('文字格式', () => {
   it('加粗：全部加粗了就全部取消，否则全部加上；文本框和形状里的字一起改', () => {
     const s = fresh();
-    const shape = { ...createShape('rect'), text: '形状里的字' };
+    const shape = { ...createShape('rect'), text: richFromPlain('形状里的字') };
     insert(s, createText('body'), shape);
     toggleTextFlag(s, 'bold');
     const [t, sh] = objectsOf(s);

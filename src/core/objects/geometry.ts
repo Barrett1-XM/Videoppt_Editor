@@ -1,5 +1,10 @@
-import type { SlideObject } from '../model/types';
+import type { RichText, SlideObject } from '../model/types';
 import { normalizeObject, normalizeRotation, SIZE_MIN } from './normalize';
+import { resolveTextStyle } from './text';
+import { CHART_TEXT_SIZE } from './chart';
+import { mapFormats } from '../richtext/rich';
+import { cropOf, imagePlacement, type Size } from './image';
+import type { ImageCrop } from '../model/types';
 
 /**
  * 自由元素的几何：坐标换算、拖手柄改大小、旋转、整体缩放。全部是纯函数，界面只负责把鼠标位置
@@ -25,6 +30,7 @@ export const EDGE_HANDLES: readonly Handle[] = ['n', 'e', 's', 'w'];
 export const isCorner = (h: Handle) => h.length === 2;
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** 舞台上的一点在 box 自身坐标系里的位置（原点在中心，跟着 box 一起转） */
 export function toLocal(box: Box, p: Vec2): Vec2 {
@@ -88,11 +94,23 @@ export function rotationAt(box: Box, pointer: Vec2, step?: number): number {
   return normalizeRotation(deg);
 }
 
-/** 自由元素的框：文本框和线条没有存高度，由调用方给出实际渲染的高度 */
+/**
+ * 自由元素的框。线条没有存高度，文本框、表格的实际高度取决于文字（拉高了的框也不会比文字矮），
+ * 这几种由调用方给出实际画出来的高度。
+ */
 export function objectBox(o: SlideObject, renderedHeight?: number): Box {
-  const h = 'h' in o ? o.h : renderedHeight ?? 0;
+  let h: number;
+  switch (o.kind) {
+    case 'text': h = renderedHeight ?? o.h ?? 0; break;
+    case 'line': h = renderedHeight ?? 0; break;
+    case 'table': h = renderedHeight ?? o.rows.reduce((a, b) => a + b, 0); break;
+    default: h = o.h;
+  }
   return { x: o.x, y: o.y, w: o.w, h, rotation: o.rotation ?? 0 };
 }
+
+/** 富文本里单独设了字号的字按同样的倍数缩放 */
+const scaleRuns = (rt: RichText, k: number): RichText => mapFormats(rt, (f) => (f.size ? { ...f, size: f.size * k } : f));
 
 /**
  * 以 origin 为中心把元素整体缩放 k 倍：位置、大小，以及跟大小有关的样式（字号、线宽、圆角、投影）一起缩放，
@@ -104,7 +122,16 @@ export function scaleObject(o: SlideObject, k: number, origin: Vec2): SlideObjec
   let next: SlideObject;
   switch (moved.kind) {
     case 'text':
-      next = { ...moved, style: { ...moved.style, size: s(moved.style.size) } };
+      next = { ...moved, style: { ...moved.style, size: s(moved.style.size) }, text: scaleRuns(moved.text, k) };
+      if (moved.h !== undefined) next.h = s(moved.h);
+      break;
+    case 'table':
+      next = {
+        ...moved,
+        rows: moved.rows.map(s),
+        textStyle: { ...moved.textStyle, size: s(resolveTextStyle(moved.textStyle, 'cell').size) },
+        cells: moved.cells.map((row) => row.map((cell) => ({ ...cell, text: scaleRuns(cell.text, k) }))),
+      };
       break;
     case 'line':
       next = { ...moved, stroke: { ...moved.stroke, width: s(moved.stroke.width) } };
@@ -112,13 +139,19 @@ export function scaleObject(o: SlideObject, k: number, origin: Vec2): SlideObjec
     case 'icon':
       next = { ...moved, h: s(moved.h) };
       break;
+    case 'chart':
+      next = { ...moved, h: s(moved.h), textSize: s(moved.textSize ?? CHART_TEXT_SIZE) };
+      break;
     case 'shape':
     case 'image': {
       const scaled = { ...moved, h: s(moved.h) };
       if (scaled.radius !== undefined) scaled.radius = s(scaled.radius);
       if (scaled.stroke) scaled.stroke = { ...scaled.stroke, width: s(scaled.stroke.width) };
       if (scaled.shadow) scaled.shadow = { ...scaled.shadow, blur: s(scaled.shadow.blur), dx: s(scaled.shadow.dx), dy: s(scaled.shadow.dy) };
-      if (scaled.kind === 'shape' && scaled.textStyle) scaled.textStyle = { ...scaled.textStyle, size: s(scaled.textStyle.size) };
+      if (scaled.kind === 'shape' && scaled.text) {
+        scaled.textStyle = { ...scaled.textStyle, size: s(resolveTextStyle(scaled.textStyle, 'shape').size) };
+        scaled.text = scaleRuns(scaled.text, k);
+      }
       next = scaled;
       break;
     }
@@ -176,4 +209,25 @@ export function groupScale(bounds: Box, handle: Handle, pointer: Vec2, minK = 0.
   if (len2 < 1e-9) return { origin, k: 1 };
   const k = ((pointer[0] - origin[0]) * v[0] + (pointer[1] - origin[1]) * v[1]) / len2;
   return { origin, k: Math.max(minK, k) };
+}
+
+/**
+ * 裁剪模式里拖框的手柄：图片不动，框的这条边（这个角）跟着鼠标走，不能拖出图片。
+ * 返回框的新位置、大小和新的裁剪设置。pointer 是舞台坐标。
+ */
+export function cropResize(box: Box, nat: Size, crop: ImageCrop | undefined, handle: Handle, pointer: Vec2) {
+  const p = imagePlacement(box, nat, crop);
+  const [sx, sy] = handleSign(handle);
+  const q = toLocal(box, pointer);
+  // 框的四条边（框坐标），被拖的边跟着鼠标，夹在图片范围里，也不越过对边
+  let x0 = -box.w / 2, x1 = box.w / 2, y0 = -box.h / 2, y1 = box.h / 2;
+  const ix0 = p.x - p.w / 2, ix1 = p.x + p.w / 2, iy0 = p.y - p.h / 2, iy1 = p.y + p.h / 2;
+  if (sx > 0) x1 = clamp(q[0], x0 + SIZE_MIN, ix1);
+  if (sx < 0) x0 = clamp(q[0], ix0, x1 - SIZE_MIN);
+  if (sy > 0) y1 = clamp(q[1], y0 + SIZE_MIN, iy1);
+  if (sy < 0) y0 = clamp(q[1], iy0, y1 - SIZE_MIN);
+  const c: Vec2 = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const frame = { w: x1 - x0, h: y1 - y0 };
+  const [x, y] = toWorld(box, c);
+  return { x, y, w: frame.w, h: frame.h, crop: cropOf(frame, nat, { ...p, x: p.x - c[0], y: p.y - c[1] }) };
 }

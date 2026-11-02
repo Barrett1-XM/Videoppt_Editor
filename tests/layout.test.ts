@@ -49,7 +49,7 @@ describe('拖动吸附', () => {
 
   it('离得远不吸附', () => {
     const r = snapRect({ x: 0.2, y: 0.2, w: 0.1, h: 0.1 }, STAGE_TARGETS, th);
-    expect(r).toEqual({ dx: 0, dy: 0, guides: { x: [], y: [] } });
+    expect(r).toEqual({ dx: 0, dy: 0, guides: { x: [], y: [] }, spacing: [] });
   });
 
   it('可以和其他元素的边对齐，且取最近的线', () => {
@@ -57,5 +57,32 @@ describe('拖动吸附', () => {
     const r = snapRect({ x: 0.305, y: 0.31, w: 0.1, h: 0.1 }, targets, th);
     expect(r.dx).toBeCloseTo(-0.005); // 左边对齐另一个元素的左边
     expect(r.guides.x).toContain(0.3);
+  });
+});
+
+describe('等距吸附', () => {
+  const th = { x: 0.01, y: 0.01 };
+  const row = [{ x: 0.1, y: 0.4, w: 0.1, h: 0.1 }, { x: 0.3, y: 0.4, w: 0.1, h: 0.1 }];
+
+  it('同一行里接着排，和已有的间距一样大', () => {
+    // 已有间距 0.1；拖到 0.505 附近，应吸到 0.5（和左边邻居也隔 0.1）
+    const r = snapRect({ x: 0.505, y: 0.4, w: 0.1, h: 0.1 }, { x: [], y: [] }, th, row);
+    expect(r.dx).toBeCloseTo(-0.005);
+    expect(r.spacing).toHaveLength(1);
+    expect(r.spacing[0].axis).toBe('x');
+    expect(r.spacing[0].gaps.map((g) => +(g.to - g.from).toFixed(6))).toEqual([0.1, 0.1]);
+  });
+
+  it('放在两个东西的正中间', () => {
+    const r = snapRect({ x: 0.253, y: 0.42, w: 0.06, h: 0.05 }, { x: [], y: [] }, th, [row[0], { x: 0.36, y: 0.4, w: 0.1, h: 0.1 }]);
+    expect(r.dx).toBeCloseTo(-0.003);
+    expect(r.spacing[0].gaps).toHaveLength(2);
+  });
+
+  it('不在同一行的东西不参与；离得远不吸附', () => {
+    const r = snapRect({ x: 0.505, y: 0.8, w: 0.1, h: 0.1 }, { x: [], y: [] }, th, row);
+    expect(r.spacing).toEqual([]);
+    const far = snapRect({ x: 0.55, y: 0.4, w: 0.1, h: 0.1 }, { x: [], y: [] }, th, row);
+    expect(far.dx).toBe(0);
   });
 });

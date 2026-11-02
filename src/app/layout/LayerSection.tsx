@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Slide } from '../../core/model/types';
 import { setElementHidden, updateObject } from '../../core/commands';
-import { NAME_MAX, expandGroups, slideItems, type SlideItem } from '../../core/objects';
+import { NAME_MAX, expandGroups, objectOfRef, slideItems, type SlideItem } from '../../core/objects';
 import { useEditor, useEditorStore } from '../state/EditorContext';
 import { Icon, type IconName } from '../ui/Icon';
 import { PanelSection } from '../ui/PanelSection';
@@ -19,13 +19,17 @@ const isHidden = (slide: Slide, item: SlideItem) => (item.kind === 'object' ? !!
 export function LayerSection({ slide }: { slide: Slide }) {
   const store = useEditorStore();
   const selection = useEditor((s) => s.selection);
+  const openGroup = useEditor((s) => s.openGroup);
   const [renaming, setRenaming] = useState<string | null>(null);
   const items = slideItems(slide);
 
+  // 列表里点组合中的一个只选它（进入组合），和在画面上再点一下一样
   const pick = (ref: string, add: boolean) => {
-    if (!add) return store.setSelection(selection.length === 1 && selection[0] === ref ? [] : [ref]);
-    const group = expandGroups(slide, [ref]);
-    store.setSelection(selection.includes(ref) ? selection.filter((r) => !group.includes(r)) : [...selection, ...group]);
+    const group = objectOfRef(slide, ref)?.group ?? null;
+    if (!add) return store.setSelection(selection.length === 1 && selection[0] === ref ? [] : [ref], group);
+    if (group && group === openGroup) return store.setSelection(selection.includes(ref) ? selection.filter((r) => r !== ref) : [...selection, ref], group);
+    const members = expandGroups(slide, [ref]);
+    store.setSelection(selection.includes(ref) ? selection.filter((r) => !members.includes(r)) : [...selection, ...members]);
   };
 
   const toggleHidden = (item: SlideItem) => {

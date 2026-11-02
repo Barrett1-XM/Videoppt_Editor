@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CameraKey, CameraSpec, Slide, Theme } from '../core/model/types';
+import type { CameraKey, CameraSpec, Slide, SlideBackground, Theme } from '../core/model/types';
 import type { ElementLayouts } from '../core/layout/layout';
 import { resolvePace, type EnterMotions } from '../core/motion/motion';
 import { resolveCamera, type ResolvedCamera } from '../core/camera/camera';
@@ -11,13 +11,15 @@ import { RendererRegistry } from './registry';
 import { createPipeline } from './postprocessing';
 import { loadImage } from './assets';
 import { ElementSlots } from './elements';
-import { ObjectLayer } from './objects/ObjectLayer';
+import { ObjectLayer, type ObjectSize, type Suppression } from './objects/ObjectLayer';
 import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect } from './stageGeometry';
 import { objectIdOf, objectRef } from '../core/objects/items';
 import { cameraPose } from './camera/presets';
 import { LookStyle } from './look';
 import { slideTheme } from '../core/looks/catalog';
 import { ensureFonts } from './fonts';
+import { backgroundTexture } from './background';
+import { DECOR_TAG } from './kit/backdrop';
 
 /** 元素超出画面多少（占画面的比例）才算"出画"，切掉一点点边缘不提示 */
 const FRAME_TOLERANCE = 0.02;
@@ -39,7 +41,7 @@ export class SlideView {
   /** 自由元素层（叠在效果之上）；换页时整层换新，同一页内的编辑在原层上增量更新 */
   private objects?: ObjectLayer;
   /** 正在画面上直接编辑文字的自由元素（换页、重建场景后照样不画它） */
-  private suppressed: string | null = null;
+  private suppressed: Suppression | null = null;
   /** 当前内容用的画面风格，自由元素按它画 */
   private style?: LookStyle;
   private styleKey = '';
@@ -48,6 +50,8 @@ export class SlideView {
   private key = '';
   private loading = 0;
   private background?: THREE.Texture;
+  /** 当前背景贴图对应的 [页面背景, 风格]，没变就不重画 */
+  private backgroundKey = '';
   /** 黑场转场淡向的颜色（跟随画面风格） */
   dipColor: [number, number, number] = [0, 0, 0];
 
@@ -72,10 +76,10 @@ export class SlideView {
     const key = JSON.stringify([slide.effect, slide.variant, slide.props, slide.look, theme.accent, theme.look, theme.font]);
     if (key === this.key && this.objects && this.style) {
       // 内容相同（同一页，或复制出来的页）：直接复用场景
-      this.loading++; // 作废还没完成的其他加载
+      const token = ++this.loading; // 作废还没完成的其他加载
       this.slideId = slide.id;
       this.applyStyle(slide);
-      await this.objects.sync(slide.objects, this.style, this.styleKey);
+      await Promise.all([this.objects.sync(slide.objects, this.style, this.styleKey), this.setBackground(slide.background, token)]);
       return;
     }
     const token = ++this.loading;
@@ -91,16 +95,17 @@ export class SlideView {
     // 自由元素先在场景外画好，再和效果一起换上，不会出现"新页面配旧元素"的一帧
     const styleKey = JSON.stringify([slide.look, theme.accent, theme.look, theme.font]);
     const objects = new ObjectLayer();
-    await objects.sync(slide.objects, style, styleKey);
-    if (token !== this.loading) { objects.clear(); return; }
+    const [background] = await Promise.all([backgroundTexture(slide.background, style), objects.sync(slide.objects, style, styleKey)]);
+    if (token !== this.loading) { objects.clear(); background.dispose(); return; }
     this.clear();
     this.objects = objects;
     objects.suppress(this.suppressed);
     this.style = style;
     this.styleKey = styleKey;
     this.scene.add(objects.root);
-    this.background = style.backgroundTexture();
-    this.scene.background = this.background;
+    this.background = background;
+    this.backgroundKey = JSON.stringify([slide.background, styleKey]);
+    this.scene.background = background;
     this.pipeline.setLook({ bloom: style.def.bloom, vignette: style.def.vignette, fadeColor: style.fadeColor() });
     this.dipColor = style.fadeColor();
     const slots = new ElementSlots(elementsOf(meta, props, variant));
@@ -124,6 +129,30 @@ export class SlideView {
     this.setLayout(slide.elements);
     this.setMotions(slide.motions);
     this.setCamera(slide.camera);
+    this.setDecor(slide.background?.decor !== false);
+  }
+
+  /**
+   * 换页面背景（不重建场景）。图片要先加载、画好再换上，期间又有新的加载就放弃这次。
+   * token 是发起时的加载序号。
+   */
+  private async setBackground(bg: SlideBackground | undefined, token: number) {
+    if (!this.style) return;
+    const key = JSON.stringify([bg, this.styleKey]);
+    if (key === this.backgroundKey) return;
+    const tex = await backgroundTexture(bg, this.style);
+    if (token !== this.loading) { tex.dispose(); return; }
+    this.background?.dispose();
+    this.background = tex;
+    this.backgroundKey = key;
+    this.scene.background = tex;
+  }
+
+  /** 显示或隐藏画面风格的背景装饰（粒子、光斑、网格……），见 kit/backdrop.ts */
+  private setDecor(visible: boolean) {
+    this.instance?.root.traverse((o) => {
+      if (o.userData[DECOR_TAG]) o.visible = visible;
+    });
   }
 
   get ready() { return !!this.instance; }
@@ -219,7 +248,7 @@ export class SlideView {
   }
 
   /** 自由元素框的实际大小（文本框的高度由内容决定） */
-  objectSize(id: string): { w: number; h: number } | null {
+  objectSize(id: string): ObjectSize | null {
     return this.objects?.size(id) ?? null;
   }
 
@@ -235,10 +264,13 @@ export class SlideView {
     return rectOfPoints(pts);
   }
 
-  /** 暂时不画某个自由元素（画面上直接编辑文字时，编辑框盖在它的位置上） */
-  suppressObject(id: string | null) {
-    this.suppressed = id;
-    this.objects?.suppress(id);
+  /**
+   * 暂时不画某个自由元素（画面上直接编辑文字时，编辑框盖在它的位置上）；编辑表格的一格时只不画那一格的字。
+   * 返回的 Promise 在画面准备好以后兑现（表格要重画）。
+   */
+  suppressObject(target: Suppression | null): Promise<void> {
+    this.suppressed = target;
+    return this.objects?.suppress(target) ?? Promise.resolve();
   }
 
   /**
@@ -303,6 +335,7 @@ export class SlideView {
     this.key = '';
     this.background?.dispose();
     this.background = undefined;
+    this.backgroundKey = '';
     this.scene.background = new THREE.Color(0x000000);
   }
 

@@ -16,11 +16,12 @@ import { LayerSection } from './LayerSection';
 import { ObjectInspector } from './objects/ObjectInspector';
 import { CameraSection } from './CameraSection';
 import { TransitionSection } from './TransitionSection';
+import { BackgroundSection } from './BackgroundSection';
 import { PanelSection } from '../ui/PanelSection';
 
 /**
  * 右侧属性面板。选中了自由元素时是格式面板（ObjectInspector）；否则是页面设置：
- * 换页面类型和版式、改内容、本页风格、选中的效果元素、图层、镜头、转场、时长。
+ * 换页面类型和版式、改内容、本页风格、背景、选中的效果元素、图层、镜头、转场、时长。
  */
 export function Inspector() {
   const store = useEditorStore();
@@ -93,6 +94,7 @@ export function Inspector() {
         <p className="hint">某一页想换个气氛（比如章节页用深色、其余用浅色）时，单独给这一页选一个风格。</p>
       </PanelSection>
 
+      <BackgroundSection slide={slide} />
       <LayerSection slide={slide} />
       <CameraSection slide={slide} styled={styled} />
       <TransitionSection slide={slide} styled={styled} first={index === 0} />

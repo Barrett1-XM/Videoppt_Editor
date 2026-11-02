@@ -7,7 +7,10 @@ import {
 } from '../actions/objects';
 import { clipboard } from '../state/clipboard';
 import { textEditing } from '../state/textEditing';
+import { chartEditing } from '../state/chartEditing';
+import { startImageCrop } from '../actions/image';
 import { copyFromMenu } from '../shortcuts/useClipboard';
+import { deleteTableCols, deleteTableRows, editTableCell, insertTableCols, insertTableRows } from '../actions/table';
 
 /**
  * 画布右键菜单的内容。菜单项和快捷键做的是同一件事（都调 actions/objects），这里只决定按当前选择显示哪些。
@@ -20,8 +23,23 @@ export function stageMenu(store: EditorStore, slide: Slide, selection: readonly 
   const objects = info.objects.length > 0;
   const single = info.count === 1 ? info.objects[0] : undefined;
   const editable = single && !single.locked && (single.kind === 'text' || single.kind === 'shape');
+  const table = single && !single.locked && single.kind === 'table' ? single : null;
+  const chart = single && !single.locked && single.kind === 'chart' ? single : null;
+  const image = single && !single.locked && single.kind === 'image' ? single : null;
   return [
+    ...(image ? [{ label: '裁剪', icon: 'crop', run: () => startImageCrop(store, slide.id, image) } as const, '-' as const] : []),
+    ...(chart ? [{ label: '编辑数据', icon: 'table', kbd: 'Enter', run: () => chartEditing.open(chart.id) } as const, '-' as const] : []),
     ...(editable ? [{ label: '编辑文字', icon: 'text', kbd: 'Enter', run: () => textEditing.start(single.id) } as const, '-' as const] : []),
+    ...(table ? [
+      { label: '编辑单元格', icon: 'text', kbd: 'Enter', run: () => editTableCell(table) },
+      { label: '在上方插入行', icon: 'rowAbove', run: () => insertTableRows(store, 'above') },
+      { label: '在下方插入行', icon: 'rowBelow', run: () => insertTableRows(store, 'below') },
+      { label: '在左侧插入列', icon: 'colLeft', run: () => insertTableCols(store, 'left') },
+      { label: '在右侧插入列', icon: 'colRight', run: () => insertTableCols(store, 'right') },
+      { label: '删除行', icon: 'rowDelete', disabled: table.cells.length < 2, run: () => deleteTableRows(store) },
+      { label: '删除列', icon: 'colDelete', disabled: table.cols.length < 2, run: () => deleteTableCols(store) },
+      '-',
+    ] satisfies MenuEntry[] : []),
     { label: '剪切', icon: 'cut', kbd: 'Ctrl+X', disabled: !objects, run: () => copyFromMenu(store, true) },
     { label: '复制', icon: 'copy', kbd: 'Ctrl+C', disabled: !objects, run: () => copyFromMenu(store, false) },
     paste,

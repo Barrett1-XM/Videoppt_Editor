@@ -26,7 +26,20 @@ const STEPS: Record<number, (d: Raw) => Raw> = {
   4: (d) => ({ ...d, schemaVersion: 5, slides: ((d.slides as Raw[]) ?? []).map(listsFromNumberedFields) }),
   // v5 → v6（2026-10 自由画布）：页面多了可选的 objects（自由元素），缺省即没有，旧数据不需要转换
   5: (d) => ({ ...d, schemaVersion: 6 }),
+  // v6 → v7（2026-11 富文本、表格、图表、背景）：文本框和形状里的字从纯文字改成富文本（每行一段）；
+  // 其他新增的字段都是可选的，缺省即原来的样子
+  6: (d) => ({ ...d, schemaVersion: 7, slides: ((d.slides as Raw[]) ?? []).map(richTextObjects) }),
 };
+
+/** 纯文字 → 富文本：每行一段，没有格式（和 core/richtext 的 richFromPlain 相同，迁移步骤不依赖会变的代码） */
+const plainToRich = (text: string) => text.split(/\r?\n/).map((line) => ({ runs: line ? [{ text: line }] : [] }));
+
+function richTextObjects(slide: Raw): Raw {
+  if (!Array.isArray(slide.objects)) return slide;
+  const objects = (slide.objects as Raw[]).map((o) =>
+    o && typeof o === 'object' && typeof o.text === 'string' && (o.kind === 'text' || o.kind === 'shape') ? { ...o, text: plainToRich(o.text) } : o);
+  return { ...slide, objects };
+}
 
 /** 编号字段 → 数组。末尾整条为空的条目去掉（旧的大纲导入会留下空的第 3 条），由校验补足最少条数 */
 function numbered(props: Raw, count: number, fields: Record<string, string>): Raw[] {

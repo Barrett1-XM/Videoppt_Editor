@@ -4,6 +4,8 @@ import { slideElements } from '../effects/catalog';
 import { resolveLayout } from '../layout/layout';
 import { findShape } from './shapes';
 import { findIcon } from '../icons/catalog';
+import { plainText } from '../richtext/rich';
+import { chartLabel } from './chart';
 
 /**
  * "页面里的东西"的统一视图。一页里有两类可以选中、拖动的东西：
@@ -40,11 +42,13 @@ export function objectLabel(o: SlideObject): string {
     return Array.from(t).length > 12 ? Array.from(t).slice(0, 12).join('') + '…' : t;
   };
   switch (o.kind) {
-    case 'text': return o.text.trim() ? clip(o.text) : '空文本框';
-    case 'shape': return o.text?.trim() ? clip(o.text) : findShape(o.shape)?.label ?? '形状';
+    case 'text': { const t = plainText(o.text); return t.trim() ? clip(t) : '空文本框'; }
+    case 'shape': { const t = o.text ? plainText(o.text) : ''; return t.trim() ? clip(t) : findShape(o.shape)?.label ?? '形状'; }
     case 'line': return o.end === 'arrow' || o.start === 'arrow' ? '箭头' : '线条';
     case 'image': return '图片';
     case 'icon': return `图标：${findIcon(o.icon)?.label ?? o.icon}`;
+    case 'table': return `表格 ${o.cells.length}×${o.cols.length}`;
+    case 'chart': return chartLabel(o);
   }
 }
 
@@ -88,9 +92,10 @@ export function isMovable(slide: Slide, ref: string): boolean {
 
 /**
  * 把同一组合里的其他成员也加进选择（点中组里任何一个，等于选中整组）。保持原有顺序，去重。
+ * open 是进入了的组合，它的成员按单个选中、不展开。
  */
-export function expandGroups(slide: Slide, refs: readonly string[]): string[] {
-  const groups = new Set(refs.map((r) => objectOfRef(slide, r)?.group).filter((g): g is string => !!g));
+export function expandGroups(slide: Slide, refs: readonly string[], open: string | null = null): string[] {
+  const groups = new Set(refs.map((r) => objectOfRef(slide, r)?.group).filter((g): g is string => !!g && g !== open));
   const out = [...refs];
   if (groups.size) for (const o of slide.objects ?? []) if (o.group && groups.has(o.group)) out.push(objectRef(o.id));
   return [...new Set(out)];

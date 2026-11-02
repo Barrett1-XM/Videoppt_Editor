@@ -61,7 +61,7 @@
 
 ```ts
 Presentation  { schemaVersion, id, title, theme: { accent, pace?, look?, font? }, slides: Slide[], templateId?, music? }
-Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition?, objects? }
+Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition?, objects?, background? }
 SlideProps    Record<string, string | number | PropItem[]>      // 列表字段的值是 PropItem[]
 PropItem      Record<string, string | number>                   // 列表里的一条
 ElementLayout { dx?, dy?, scale?, hidden? }                    // elements 的值，键是元素名
@@ -69,7 +69,8 @@ EnterMotion   { preset, easing?, delay?, duration? }           // motions 的值
 CameraSpec    { preset, intensity?, duration?, keys? }         // keys：高级模式的镜头关键帧
 TransitionSpec{ preset, duration? }                            // 进入这一页时的转场
 MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
-SlideObject   文字 | 形状 | 线条 | 图片 | 图标（v6 起，见"自由元素"一节）
+SlideObject   文字 | 形状 | 线条 | 图片 | 图标（v6 起）| 表格 | 图表（v7 起），见"自由元素"一节
+SlideBackground 纯色 | 渐变 | 图片（v7 起）                // 这一页自己的背景
 ```
 
 - `variant`：版式（v5 起），效果元数据 `variants` 里的 id。**默认版式（第一个）不写进文件**，不认识的 id 校验时去掉。
@@ -94,6 +95,10 @@ SlideObject   文字 | 形状 | 线条 | 图片 | 图标（v6 起，见"自由�
 - `music`：背景音乐。内置配乐由 `services/audio` 实时合成（无版权问题）；用户上传的存在本机素材库
   （IndexedDB，`services/storage/assetStore.ts`），文档里只记 `asset:<id>`，保存工程文件时打包进文件的 `assets` 字段。
 - `objects`：用户自己插入的自由元素（v6 起），数组顺序就是叠放顺序（后面的在上面）。没有 = 空。
+- `background`：这一页自己的背景（v7 起）：`{ kind: 'color', color }`、`{ kind: 'gradient', from, to, angle? }`、
+  `{ kind: 'image', src, dim?, blur? }`，都可以带 `decor: false`（连风格的粒子、光斑等装饰也不画）。没有 = 画面风格的背景。
+  规范化在 `core/background/background.ts`，贴图在 `engine/background.ts`（铺满画面、不跟镜头动）。
+  文字颜色仍然跟着风格；图片背景的"压暗"盖的是风格自己的底色，所以深色风格变暗、浅色风格变亮，字都看得清。
 - `templateId`：使用的模板。模板只提供**默认风格**，见第七节"模板"。
 
 - `schemaVersion`：结构版本。**改结构必须** +1，并在 `migrate.ts` 里加一步 `n → n+1`。旧步骤永远不改。
@@ -167,16 +172,18 @@ root.add(titleEl);
 
 ## 五、自由元素（`core/objects`、`core/icons`）
 
-v1.4 起，每一页在效果画面上面多了一层**自由元素**：用户自己插入的文字、形状（20 种）、线条和箭头、图片、图标（215 个）。
-效果画的是"智能页面"（标题、卡片会自动排版、自带动画），自由元素是"想放哪就放哪"，两者叠在一起。
+v1.4 起，每一页在效果画面上面多了一层**自由元素**：用户自己插入的文字、形状（20 种）、线条和箭头、图片、图标（215 个），
+v1.5 加了表格和图表。效果画的是"智能页面"（标题、卡片会自动排版、自带动画），自由元素是"想放哪就放哪"，两者叠在一起。
 
 ```ts
 ObjectBase  { id, x, y, w, rotation?, opacity?, locked?, hidden?, name?, group?, motion? }
-TextObject  { kind: 'text', text, style: TextStyle }                 // 没有 h：高度由文字决定
-ShapeObject { kind: 'shape', shape, h, fill?, stroke?, radius?, shadow?, text?, textStyle? }
+TextObject  { kind: 'text', text: RichText, style: TextStyle, h? }   // h：手动拉高的框高，没有 = 和文字一样高
+ShapeObject { kind: 'shape', shape, h, fill?, stroke?, radius?, shadow?, text?: RichText, textStyle? }
 LineObject  { kind: 'line', stroke, start?, end? }                    // w 是长度，端点：无 / 箭头 / 圆点
-ImageObject { kind: 'image', src, h, fit?, radius?, stroke?, shadow? }
+ImageObject { kind: 'image', src, h, fit?, crop?, mask?, radius?, stroke?, shadow? }
 IconObject  { kind: 'icon', icon, h, color?, weight? }
+TableObject { kind: 'table', cols, rows, cells: TableCell[][], design?, textStyle? }   // cols 是列宽比例，rows 是最小行高
+ChartObject { kind: 'chart', h, chart, data: { categories, series }, options?, textSize? }
 ```
 
 - **坐标**：舞台单位（画面宽 11.2、高 6.3，原点在中心，y 向上），`(x, y)` 是框的中心，`rotation` 是度、顺时针为正。
@@ -192,9 +199,33 @@ IconObject  { kind: 'icon', icon, h, color?, weight? }
   线条端点、整体缩放（字号、线宽、圆角、投影一起缩放）、对齐和等距分布。界面只负责把鼠标位置换算成舞台坐标。
 - **命令**（`core/commands/objects.ts`）：插入、修改（`updateObjects`，拖动和连续输入带 `mergeKey`）、整体替换、删除、
   再制、叠放顺序、组合和取消组合。组合用 `group` 字段标记，成员在数组里保持相邻；只剩一个成员的组合自动解散。
+  选中整组后再点组里的一个就"进入组合"（`EditorState.openGroup`），可以单独选中、单独改，Esc 或点组外退出。
 - **图标库**（`core/icons/`）：Lucide 图标（ISC 许可）转成的路径数据。增删图标改 `scripts/icons/icons.json`，
   再运行 `npm run icons` 重新生成 `data.generated.ts`（不要手改）。
 - **空白页**是一种效果（`effects/blank/`，分类 `free`）：只有风格背景，全部内容用自由元素摆。
+
+**富文本**（v7 起，`core/richtext`）。文本框、形状、表格格子里的字是 `RichText = TextParagraph[]`：每段是一串格式相同的
+文字截（`TextRun`：加粗、斜体、下划线、删除线、颜色、字号、字体），段落可以有项目符号或编号、5 级缩进、自己的对齐。
+`rich.ts` 是数据规则（规范化、合并相邻同格式的截），`edit.ts` 是"按字符位置"的编辑（插入、删除、给一段文字设格式），
+`lists.ts` 是编号规则（按 PowerPoint 的规则连续计数，1. → a. → i.）。画面上的编辑框（`app/stage/richtext`）只是输入设备：
+打字、删除、回车、粘贴都先改富文本再重画，内容以富文本为准；拼音输入法打完一个词再读回。
+渲染端（`engine/objects/text.ts`）按基线对齐排版，算法和网页排版一致，所以画面和编辑框对得上；每个字仍是独立面片，逐字入场照常有效。
+
+**表格**（`core/objects/table.ts`，纯函数）。列宽存比例（总宽 `w` 变了列宽按比例变），行高存最小值（字多了行自动变高，
+实际的网格由渲染端排完字后给出：`BuiltObject.grid`）。增删行列、合并粘贴（从 Excel 复制的 Tab 分隔文字）、
+改列宽（两列此消彼长）、选区（`CellRange`）都在这里。四种样式（`band` 色带、`clean` 简洁、`grid` 网格、`card` 卡片）
+加表头、隔行底色、第一列、汇总行开关；深色风格上的淡底按线性混合换算透明度（`tint`），不会发亮。
+
+**图表**（`core/objects/chart.ts`，纯函数）。柱状、条形、折线、面积、饼图、环形；数据是"分类 × 系列"，和 Excel 的表格互相转换
+（`chartToGrid`、`chartFromGrid`，认得千分位、货币、百分号）。刻度（`niceScale`）、柱子和折线的几何、饼图的扇区、平滑曲线
+（单调三次，不冲过数据）都是纯函数，带单元测试；渲染端（`engine/objects/chart.ts`）只负责画。
+"入场时数据长出来"是图表内容自己的动画（`BuiltObject.animate(t)`），和入场动画一样只取决于时间，所以导出的每一帧都一样。
+颜色：第一个系列是主题色，之后从调色板取，跳过和主题色太像的颜色。
+
+**图片裁剪和蒙版**（`core/objects/image.ts`）。裁剪存成"铺满框以后再放大 `zoom` 倍、框中心对准图片上的 `(x, y)`"，
+和框的大小无关：拖手柄改框的大小，看到的还是同一块。裁剪模式里拖图片（`panCrop`）、拖框边（`cropResize`，图片不动）、
+滚轮缩放（`zoomCrop`，鼠标下的点不动）都先换成"图片放在框的哪里"（`imagePlacement`）再换回去；渲染端用 `cropSource`
+从原图上取对应的一块。`mask` 是形状 id，图片按这个形状裁出来，描边和投影跟着形状走。
 
 ## 六、画面风格与字体（`core/looks`、`core/fonts`）
 
@@ -205,8 +236,9 @@ IconObject  { kind: 'icon', icon, h, color?, weight? }
 - 解释在 `engine/look.ts`（`LookStyle`），背景装饰在 `engine/kit/backdrop.ts`，背景贴图、辉光、暗角、淡入淡出的颜色由
   `SlideView` 和后期管线按风格设置。黑场转场在浅色风格上淡到底色。
 - 浅色风格的硬规则：后期辉光必须是 0（白底会整片发光），所有发光物体用普通混合。单元测试会检查。
-- 字体是 SIL OFL 开源字体，按 `FontDef.source` 从字体服务按字切片加载（`engine/fonts.ts`），只下载页面上用到的字。
-  默认来源是 Google Fonts；**上线国内前用 `setFontSource()` 换成自建或国内镜像**。最多等 5 秒，超时用系统字体。
+- 字体是 SIL OFL 开源字体，按字切片加载（`engine/fonts.ts`），只下载页面上用到的字。字体来源可以有好几个，按顺序试
+  （自建 → 镜像 → Google Fonts），失败或超时换下一个，都不行用系统字体。构建时用 `VITE_FONT_BASE` 等变量选择来源，
+  `npm run fonts` 把字体切片下载到 `public/fonts/` 自己部署，见 [FONTS.md](FONTS.md)。
   建场景前一定要等字体，因为文字只在建场景时画一次贴图。
 - 书法字体只有一个字重；数字、日期这类"展示文字"在标题是书法字体时改用正文字体（`LookStyle` 的 `display`）。
 - 新增风格：在 `LOOKS` 里加一项；新增字体：在 `FONTS` 里加一项。编辑器的"风格"面板自动列出。
@@ -242,12 +274,13 @@ IconObject  { kind: 'icon', icon, h, color?, weight? }
 | `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出；可画到屏幕或离屏贴图 |
 | `timeline.ts` | 帧数、定格时刻等时间纯函数（淡入淡出在 core/timeline） |
 | `elements.ts` | 元素槽位：应用用户布局和入场动画；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
-| `objects/` | 自由元素层（`ObjectLayer`）：每个元素一个槽位，位置、旋转、显示隐藏、入场动画设在槽位上，只有内容变了才重画（`build.ts` 按种类画进贴图，`text.ts` 排文字，`paint.ts` 描边投影）。总是画在效果内容上面（关掉深度测试，叠放只看 `renderOrder`）。换页时新层在场景外画好再换上 |
+| `objects/` | 自由元素层（`ObjectLayer`）：每个元素一个槽位，位置、旋转、显示隐藏、入场动画设在槽位上，只有内容变了才重画（`build.ts` 按种类画进贴图，`text.ts` 排富文本，`table.ts` 画表格，`chart.ts` 画图表，`paint.ts` 描边投影）。总是画在效果内容上面（关掉深度测试，叠放只看 `renderOrder`）。换页时新层在场景外画好再换上 |
 | `stageGeometry.ts` | 舞台和画面之间的换算（投影、画面点打到平面上、拖动位移），效果元素和自由元素共用 |
 | `motion/` | 入场动画：15 种预设、6 种曲线和自定义贝塞尔曲线的实现，以及叠加/还原 |
+| `background.ts` | 页面背景贴图：风格背景，或页面自己的纯色、渐变、图片（铺满、模糊、压暗） |
 | `assets.ts` | 图片加载与缓存 |
 | `registry.ts` | 效果类型 → 渲染器 |
-| `kit/` | 写效果用的积木：缓动、随机数、逐字文字和中文折行、构图（安全区、排行、分列）、数字格式、粒子、光晕、背景装饰、画布工具 |
+| `kit/` | 写效果用的积木：缓动、随机数、逐字文字和中文折行、构图（安全区、排行、分列）、数字格式、粒子、光晕、背景装饰、画布工具、画布模糊 |
 
 ## 九、服务（`services/`）
 
@@ -265,14 +298,18 @@ app/
   main.tsx  bootstrap.ts   启动：登记效果和模板 → 恢复草稿 → 建 store → 自动保存
   App.tsx                  外壳：布局 + 对话框开关
   state/                   EditorStore 接入 React；previewBus（请求重播）；stageStatus（画布 ↔ 属性面板：出画检查、当前时间、取机位、量位置）；
-                           textEditing（正在画面上打字的元素）；clipboard（复制的元素）；recentColors；useSlideLook（这一页的风格颜色和字体）
-  actions/                 界面操作，规则只写一处：objects.ts（插入、删除、复制粘贴、对齐分布、组合、锁定、层级）、textFormat.ts（加粗、对齐、字号档位）
-  layout/                  工具栏、页面列表、属性面板（效果元素、图层、入场动画、镜头、关键帧、转场）、状态栏、文件菜单
-    objects/               格式面板（选中自由元素时）：文字、外观、位置和大小、排列
+                           textEditing（正在画面上打字的元素或表格格子）；richEditing（编辑框里选中的字）；tableSelection（表格里选中的格子）；
+                           chartEditing（打开了数据表格的图表）；imageCropping（正在裁剪的图片）；clipboard（复制的元素）；recentColors；
+                           useSlideLook（这一页的风格颜色和字体）；useImageSize（图片原始大小）
+  actions/                 界面操作，规则只写一处：objects.ts（插入、删除、复制粘贴、对齐分布、组合、锁定、层级）、textFormat.ts（加粗、对齐、
+                           字号档位、列表、缩进，打字时改选中的字）、table.ts（插入删除行列、平均分布、格子底色）、image.ts（进入裁剪）
+  layout/                  工具栏、页面列表、属性面板（效果元素、背景、图层、入场动画、镜头、关键帧、转场）、状态栏、文件菜单
+    objects/               格式面板（选中自由元素时）：文字、表格、图表（含数据表格对话框）、外观（含图片裁剪和形状）、位置和大小、排列
   insert/                  "插入"菜单、图标库、形状和图标的小预览
   stage/                   中间画布 + 编辑层 + 高级模式时间轴：
                              SelectionOverlay（选择框、手柄、框选、右键菜单）、gestures.ts（移动吸附、改大小、旋转、端点、整体缩放、框选的规则）、
-                             frame.ts（选择框的像素几何）、TextEditor（画面上直接打字）、stageMenu.ts（右键菜单内容）
+                             frame.ts（选择框的像素几何）、stageMenu.ts（右键菜单内容）、
+                             richtext/（画面上直接打字的富文本编辑框）、table/（格子编辑、选格子、拖列宽行高）、image/（裁剪模式）
   dialogs/                 模板库、添加页、大纲生成、背景音乐、导出
   fields/                  按字段类型渲染输入控件
   presenter/               全屏放映
@@ -316,13 +353,16 @@ components/     每个区域一个文件：topbar、slides、stage、selection-o
 Ctrl+C / X / V 复制剪切粘贴（走系统剪贴板，能跨标签页，也能粘贴截图和文字），Ctrl+D 创建副本，
 Ctrl+G / Ctrl+Shift+G 组合和取消组合，Ctrl+] / Ctrl+[ 上移下移一层（加 Shift 到顶层、底层），
 Ctrl+B / I / U 加粗斜体下划线，Ctrl+L / E / R 对齐，Ctrl+Shift+> / < 字号放大缩小一档。
+表格里 Tab / Shift+Tab 到下一格、上一格（最后一格按 Tab 加一行），方向键在格子之间走，Esc 先取消选中的格子；
+图表按 Enter 打开数据表格；裁剪图片时 Esc 或 Enter 完成。
 同一个键可以有多条快捷键，靠 `when` 条件区分（见 `shortcuts/keymap.ts`）。
 
 ## 十一、质量关卡
 
 `npm run check` = 类型检查 + 分层检查 + 单元测试（`tests/`，Vitest）。`npm run build` 会先跑它，不通过不出包。
 单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、版式和列表内容、中文折行、大纲导入、时间函数、元素布局与吸附、
-自由元素（数据规则、命令、组合、几何、对齐分布、选择）、入场动画、
+自由元素（数据规则、命令、组合、几何、对齐分布、选择）、富文本（编辑、格式、编号）、表格、图表（数据、刻度、几何、配色）、
+图片裁剪、页面背景、入场动画、
 镜头和关键帧、转场与画面计划、背景音乐与素材打包、模板数据与换模板、画面风格和字体目录、图表数据；
 以及引擎的元素槽位和入场动画叠加（Three.js 的数学部分在 Node 里也能跑）。
 "目录 ↔ 实现"成对的地方（入场动画、镜头、转场、配乐）都有测试保证两边一一对应。
@@ -335,8 +375,8 @@ Ctrl+B / I / U 加粗斜体下划线，Ctrl+L / E / R 对齐，Ctrl+Shift+> / < 
 | 以后要做的 | 落在哪里 |
 |---|---|
 | AI 导演（自动挑效果、写文案） | 产出 `Presentation`，用 `replaceDocument` 命令放进编辑器；可在服务端跑 core 层 |
-| 智能页面拆成自由元素（v1.5） | 效果元素已经有统一的引用和屏幕位置；拆开 = 按当前画面生成对应的 `SlideObject`，再隐藏原元素 |
-| 平滑切换（v1.6，类似 PowerPoint 的"平滑"） | 自由元素有稳定的 id 和名字，前后两页同名元素之间插值位置、大小、颜色即可 |
+| 智能页面拆成自由元素 | 效果元素已经有统一的引用和屏幕位置；拆开 = 按当前画面生成对应的 `SlideObject`，再隐藏原元素 |
+| 平滑切换（类似 PowerPoint 的"平滑"） | 自由元素有稳定的 id 和名字，前后两页同名元素之间插值位置、大小、颜色即可 |
 | 用户自定义风格 | 自定义风格就是一份用户存下来的 `LookDef`；每页单独换风格（`Slide.look`）v1.3 已经有了 |
 | AI 自动挑版式 | 版式是纯数据（`variants` + 示意图 + 字段的版式归属），AI 只要输出 `variant` id |
 | 另存为模板 / 模板商店 | 从当前文档抽出 `TemplateDef`，`TemplateCatalog.register` |

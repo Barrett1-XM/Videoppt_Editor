@@ -7,4 +7,6 @@ export interface StageControls {
   freezeForEditing(): void;
   /** 订阅"画完一帧"，返回取消订阅的函数 */
   onFrame(listener: () => void): () => void;
+  /** 画面有了文档以外的变化（例如开始在画面上打字，原来的字要藏起来），暂停时也要重画一次 */
+  invalidate(): void;
 }

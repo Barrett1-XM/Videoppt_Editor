@@ -1,12 +1,19 @@
 import type {
-  IconObject, ImageObject, LineCap, LineObject, ObjectBase, ObjectKind, ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TextObject,
+  ChartObject, IconObject, ImageObject, LineCap, LineObject, ObjectBase, ObjectKind, ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TableCell,
+  TableObject, TextObject,
 } from '../model/types';
 import { createId } from '../model/ids';
 import { normalizeMotion } from '../motion/motion';
 import { normalizeColor } from './colors';
 import { findShape } from './shapes';
 import { findIcon } from '../icons/catalog';
-import { normalizeTextStyle } from './text';
+import { isFontChoice, normalizeTextStyle } from './text';
+import { isBlank, normalizeRich } from '../richtext/rich';
+import {
+  TABLE_COL_MIN, TABLE_MAX_COLS, TABLE_MAX_ROWS, TABLE_ROW_HEIGHT, TABLE_ROW_MAX, TABLE_ROW_MIN, normalizeFractions, normalizeTableDesign,
+} from './table';
+import { isImageMask, normalizeCrop } from './image';
+import { CHART_TEXT_MAX, CHART_TEXT_MIN, CHART_TEXT_SIZE, isChartType, normalizeChartData, normalizeChartOptions } from './chart';
 
 /**
  * 自由元素的数据规则：外部来的数据（文件、本地草稿、粘贴）和命令的结果都经过这里，
@@ -29,7 +36,7 @@ export const ICON_WEIGHT_MIN = 0.5;
 export const ICON_WEIGHT_MAX = 3;
 export const NAME_MAX = 40;
 
-export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon'];
+export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon', 'table', 'chart'];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** 保留 3 位小数：拖动产生的浮点噪声不进文件，精度对画面也足够 */
@@ -94,10 +101,12 @@ function base(r: Record<string, unknown>): ObjectBase {
 const height = (r: Record<string, unknown>) => num(r.h, SIZE_MIN, SIZE_MAX, 2);
 
 function text(r: Record<string, unknown>): TextObject | undefined {
-  if (typeof r.text !== 'string') return undefined;
+  if (typeof r.text !== 'string' && !Array.isArray(r.text)) return undefined;
   const style = normalizeTextStyle(r.style, 'box');
   if (!style) return undefined;
-  return { ...base(r), kind: 'text', text: r.text, style };
+  const out: TextObject = { ...base(r), kind: 'text', text: normalizeRich(r.text, isFontChoice), style };
+  if (finite(r.h)) out.h = height(r);
+  return out;
 }
 
 function shape(r: Record<string, unknown>): ShapeObject | undefined {
@@ -110,8 +119,10 @@ function shape(r: Record<string, unknown>): ShapeObject | undefined {
   if (finite(r.radius) && findShape(r.shape)?.rounded) out.radius = round3(clamp(r.radius, 0, Math.min(out.w, out.h) / 2));
   const shadow = normalizeShadow(r.shadow);
   if (shadow) out.shadow = shadow;
-  if (typeof r.text === 'string' && r.text) {
-    out.text = r.text;
+  const rich = typeof r.text === 'string' || Array.isArray(r.text) ? normalizeRich(r.text, isFontChoice) : undefined;
+  // 形状里没有字（或者只剩空白）时不存文字和文字样式
+  if (rich && !isBlank(rich)) {
+    out.text = rich;
     const ts = normalizeTextStyle(r.textStyle, 'shape');
     if (ts) out.textStyle = ts;
   }
@@ -132,7 +143,12 @@ function image(r: Record<string, unknown>): ImageObject | undefined {
   if (typeof r.src !== 'string' || !r.src) return undefined;
   const out: ImageObject = { ...base(r), kind: 'image', src: r.src, h: height(r) };
   if (r.fit === 'contain') out.fit = 'contain';
-  if (finite(r.radius) && r.radius > 0) out.radius = round3(clamp(r.radius, 0, Math.min(out.w, out.h) / 2));
+  else {
+    const crop = normalizeCrop(r.crop);
+    if (crop) out.crop = crop;
+  }
+  if (isImageMask(r.mask)) out.mask = r.mask;
+  else if (finite(r.radius) && r.radius > 0) out.radius = round3(clamp(r.radius, 0, Math.min(out.w, out.h) / 2));
   const stroke = normalizeStroke(r.stroke);
   if (stroke) out.stroke = stroke;
   const shadow = normalizeShadow(r.shadow);
@@ -149,6 +165,49 @@ function icon(r: Record<string, unknown>): IconObject | undefined {
   return out;
 }
 
+function tableCell(raw: unknown): TableCell {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const out: TableCell = { text: normalizeRich(r.text ?? '', isFontChoice) };
+  const fill = normalizeColor(r.fill);
+  if (fill) out.fill = fill;
+  return out;
+}
+
+/**
+ * 表格：行数以 cells 为准，列数取最长的一行（短的行补空格子），都不超过上限；
+ * 列宽比例个数不对时平均分，行高个数不对时补缺省行高。
+ */
+function table(r: Record<string, unknown>): TableObject | undefined {
+  if (!Array.isArray(r.cells) || !r.cells.length) return undefined;
+  const rowsIn = r.cells.slice(0, TABLE_MAX_ROWS).map((row) => (Array.isArray(row) ? row : []));
+  const colCount = Math.max(1, Math.min(TABLE_MAX_COLS, Math.max(...rowsIn.map((row) => row.length))));
+  const cells = rowsIn.map((row) => Array.from({ length: colCount }, (_, c) => tableCell(row[c])));
+  const out: TableObject = { ...base(r), kind: 'table', cols: [], rows: [], cells };
+  const cols = Array.isArray(r.cols) && r.cols.length === colCount ? r.cols.map((v) => (finite(v) ? v : 0)) : Array(colCount).fill(1);
+  out.cols = normalizeFractions(cols, Math.min(TABLE_COL_MIN / out.w, 1 / colCount));
+  out.rows = cells.map((_, i) => {
+    const v = Array.isArray(r.rows) ? r.rows[i] : undefined;
+    return num(v, TABLE_ROW_MIN, TABLE_ROW_MAX, TABLE_ROW_HEIGHT);
+  });
+  const design = normalizeTableDesign(r.design, normalizeColor);
+  if (design) out.design = design;
+  const ts = normalizeTextStyle(r.textStyle, 'cell');
+  if (ts) out.textStyle = ts;
+  return out;
+}
+
+/** 图表：种类不认识、没有数据时整个丢掉 */
+function chart(r: Record<string, unknown>): ChartObject | undefined {
+  if (!isChartType(r.chart)) return undefined;
+  const data = normalizeChartData(r.data, normalizeColor);
+  if (!data) return undefined;
+  const out: ChartObject = { ...base(r), kind: 'chart', h: height(r), chart: r.chart, data };
+  const options = normalizeChartOptions(r.options, r.chart);
+  if (options) out.options = options;
+  if (finite(r.textSize)) { const v = round3(clamp(r.textSize, CHART_TEXT_MIN, CHART_TEXT_MAX)); if (v !== CHART_TEXT_SIZE) out.textSize = v; }
+  return out;
+}
+
 /** 规范化一个自由元素；种类不认识或缺少必需的内容时返回 undefined（整个丢掉） */
 export function normalizeObject(raw: unknown): SlideObject | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -159,6 +218,8 @@ export function normalizeObject(raw: unknown): SlideObject | undefined {
     case 'line': return line(r);
     case 'image': return image(r);
     case 'icon': return icon(r);
+    case 'table': return table(r);
+    case 'chart': return chart(r);
     default: return undefined;
   }
 }

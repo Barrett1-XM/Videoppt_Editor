@@ -7,6 +7,7 @@ import type { LookStyle } from '../look';
 import { applyEnterMotion } from '../motion/apply';
 import { dragDeltaOf, projectToScreen, screenToPlane, type ScreenPoint, type ScreenRect, rectOfPoints } from '../stageGeometry';
 import { buildObject, type BuiltObject } from './build';
+import type { CellPos, TableGrid } from '../../core/objects/table';
 
 /**
  * 一页的自由元素层：叠在效果画面之上，每个元素一个"槽位"。
@@ -37,14 +38,30 @@ function contentKeyOf(o: SlideObject, styleKey: string): string {
   return styleKey + JSON.stringify(content);
 }
 
+/** 自由元素框的大小；fitH 是文本框里文字本身的高度（框拉高了时比 h 小，其他元素等于 h）；表格还有网格 */
+export interface ObjectSize {
+  w: number;
+  h: number;
+  fitH: number;
+  grid?: TableGrid;
+}
+
+/** 画面上直接编辑文字时暂时不画的东西：整个元素，或者表格的一格（只是不画那一格的字） */
+export interface Suppression {
+  id: string;
+  cell?: CellPos;
+}
+
 export class ObjectLayer {
   readonly root = new THREE.Group();
   private slots = new Map<string, Slot>();
   /** 从下到上的顺序 */
   private order: string[] = [];
   private hidden = new Set<string>();
-  /** 正在画面上直接编辑文字的元素：编辑框盖在上面，画面里先不画它 */
-  private suppressed: string | null = null;
+  /** 正在画面上直接编辑文字的元素（或表格的一格）：编辑框盖在上面，画面里先不画它 */
+  private suppressed: Suppression | null = null;
+  /** 最近一次同步的参数：暂停画某一格时要按它重画那个表格 */
+  private last: { objects: readonly SlideObject[] | undefined; style: LookStyle; styleKey: string } | null = null;
 
   constructor() {
     this.root.name = 'objects';
@@ -56,6 +73,7 @@ export class ObjectLayer {
    * styleKey 标识画面风格（风格、主题色、字体），风格变了所有元素都要重画。
    */
   sync(objects: readonly SlideObject[] | undefined, style: LookStyle, styleKey: string): Promise<void> {
+    this.last = { objects, style, styleKey };
     const list = objects ?? [];
     const alive = new Set(list.map((o) => o.id));
     for (const [id, slot] of this.slots) if (!alive.has(id)) this.drop(id, slot);
@@ -72,19 +90,24 @@ export class ObjectLayer {
       }
       slot.group.position.set(o.x, o.y, 0);
       slot.group.rotation.set(0, 0, (-(o.rotation ?? 0) * Math.PI) / 180);
-      slot.group.visible = !o.hidden && o.id !== this.suppressed;
+      slot.group.visible = !o.hidden && !this.hidesWhole(o.id);
       slot.motion = o.motion ? resolveMotion(o.motion, OBJECT_ENTER_AT) : undefined;
       drawOnTop(slot.group, RENDER_ORDER_BASE + i);
-      const key = contentKeyOf(o, styleKey);
-      if (key !== slot.contentKey) jobs.push(this.rebuild(slot, o, style, key, RENDER_ORDER_BASE + i));
+      const cell = this.suppressed?.id === o.id ? this.suppressed.cell ?? null : null;
+      const key = contentKeyOf(o, styleKey) + (cell ? `#cell:${cell.join(',')}` : '');
+      if (key !== slot.contentKey) jobs.push(this.rebuild(slot, o, style, key, RENDER_ORDER_BASE + i, cell));
     });
     return Promise.all(jobs).then(() => {});
   }
 
-  private async rebuild(slot: Slot, o: SlideObject, style: LookStyle, key: string, order: number) {
+  private hidesWhole(id: string) {
+    return this.suppressed?.id === id && !this.suppressed.cell;
+  }
+
+  private async rebuild(slot: Slot, o: SlideObject, style: LookStyle, key: string, order: number, hiddenCell: CellPos | null) {
     const token = ++slot.token;
     slot.contentKey = key;
-    const built = await buildObject(o, style);
+    const built = await buildObject(o, style, { hiddenCell });
     if (token !== slot.token || this.slots.get(o.id) !== slot) {
       disposeTree(built.object);
       return;
@@ -110,21 +133,30 @@ export class ObjectLayer {
     this.order = [];
   }
 
-  /** 暂时不画某个元素（null = 恢复），用于画面上直接编辑文字 */
-  suppress(id: string | null) {
-    if (this.suppressed === id) return;
+  /**
+   * 暂时不画某个元素（null = 恢复），用于画面上直接编辑文字。编辑表格的一格时只是不画那一格的字，
+   * 表格要重画，返回的 Promise 在重画完成后兑现。
+   */
+  suppress(target: Suppression | null): Promise<void> {
     const prev = this.suppressed;
-    this.suppressed = id;
-    for (const k of [prev, id]) {
+    if (prev?.id === target?.id && prev?.cell?.join() === target?.cell?.join()) return Promise.resolve();
+    this.suppressed = target;
+    for (const k of [prev?.id, target?.id]) {
       const slot = k ? this.slots.get(k) : undefined;
-      if (slot) slot.group.visible = !this.hidden.has(k!) && k !== id;
+      if (slot) slot.group.visible = !this.hidden.has(k!) && !this.hidesWhole(k!);
     }
+    const touchesCell = !!prev?.cell || !!target?.cell;
+    return touchesCell && this.last ? this.sync(this.last.objects, this.last.style, this.last.styleKey) : Promise.resolve();
   }
 
-  /** 在时间 t 把入场动画叠加上去；画完这一帧后调用返回的函数还原 */
+  /** 在时间 t 把入场动画叠加上去（图表的数据按时间长出来）；画完这一帧后调用返回的函数还原 */
   applyMotions(t: number): () => void {
     const undo: (() => void)[] = [];
-    for (const slot of this.slots.values()) if (slot.motion && slot.group.visible) undo.push(applyEnterMotion(slot.group, slot.motion, t));
+    for (const slot of this.slots.values()) {
+      if (!slot.group.visible) continue;
+      slot.content?.animate?.(t);
+      if (slot.motion) undo.push(applyEnterMotion(slot.group, slot.motion, t));
+    }
     return () => undo.forEach((u) => u());
   }
 
@@ -139,10 +171,10 @@ export class ObjectLayer {
     return [...this.order].reverse();
   }
 
-  /** 元素框的实际大小（文本框的高度由内容决定）；还没画好时返回 null */
-  size(id: string): { w: number; h: number } | null {
+  /** 元素框的实际大小（文本框的高度由内容决定）和文本框里文字本身的高度；还没画好时返回 null */
+  size(id: string): ObjectSize | null {
     const c = this.slots.get(id)?.content;
-    return c ? { w: c.w, h: c.h } : null;
+    return c ? { w: c.w, h: c.h, fitH: c.fitH ?? c.h, grid: c.grid } : null;
   }
 
   /**

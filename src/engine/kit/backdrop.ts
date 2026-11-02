@@ -244,5 +244,11 @@ const BUILDERS: Record<Backdrop, (o: BackdropOptions) => BackdropPart> = {
 };
 
 export function makeBackdrop(o: BackdropOptions): BackdropPart {
-  return BUILDERS[o.kind](o);
+  const part = BUILDERS[o.kind](o);
+  // 页面背景可以关掉风格装饰（见 SlideView.setDecor），靠这个标记找到它
+  part.object.userData[DECOR_TAG] = true;
+  return part;
 }
+
+/** 背景装饰对象上的标记 */
+export const DECOR_TAG = 'backdropDecor';

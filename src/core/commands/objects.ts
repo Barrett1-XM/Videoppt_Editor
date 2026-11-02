@@ -1,10 +1,13 @@
 import type { Command } from './types';
-import type { IconObject, ImageObject, LineObject, ShapeObject, Slide, SlideObject, TextObject, TextStyle } from '../model/types';
+import type {
+  ChartObject, ChartOptions, IconObject, ImageObject, LineObject, ShapeObject, Slide, SlideObject, TableDesign, TableObject, TextObject, TextStyle,
+} from '../model/types';
 import { createId } from '../model/ids';
 import { mapSlide, withObjects } from './helpers';
 import { cloneObjects } from '../objects/factory';
 import { MAX_OBJECTS, dissolveLoneGroups, normalizeObject } from '../objects/normalize';
 import { SHAPE_TEXT_SIZE } from '../objects/text';
+import { TABLE_TEXT_SIZE } from '../objects/table';
 import { objectRef } from '../objects/items';
 
 /**
@@ -13,18 +16,28 @@ import { objectRef } from '../objects/items';
  */
 
 /** 所有种类的字段合在一起（kind、id 不能改）；文字样式只需要给出要改的那几项 */
-type Fields<T> = Omit<T, 'kind' | 'id' | 'style' | 'textStyle'>;
-type AllFields = Fields<TextObject> & Fields<ShapeObject> & Fields<LineObject> & Fields<ImageObject> & Fields<IconObject>;
-export type ObjectPatch = Partial<AllFields> & { style?: Partial<TextStyle>; textStyle?: Partial<TextStyle> };
+type Fields<T> = Omit<T, 'kind' | 'id' | 'style' | 'textStyle' | 'design' | 'options'>;
+type AllFields = Fields<TextObject> & Fields<ShapeObject> & Fields<LineObject> & Fields<ImageObject> & Fields<IconObject> & Fields<TableObject>
+  & Fields<ChartObject>;
+/** 文字样式、表格样式、图表选项只需要给出要改的那几项（值为 undefined 的恢复缺省） */
+export type ObjectPatch = Partial<AllFields> & {
+  style?: Partial<TextStyle>;
+  textStyle?: Partial<TextStyle>;
+  design?: Partial<TableDesign>;
+  options?: Partial<ChartOptions>;
+};
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** 把修改应用到一个元素上：不属于这种元素的字段会被规范化丢掉；值为 undefined 的字段恢复缺省 */
 export function patchObject(o: SlideObject, patch: ObjectPatch): SlideObject {
-  const { style, textStyle, ...rest } = patch;
+  const { style, textStyle, design, options, ...rest } = patch;
   const merged: Record<string, unknown> = { ...o, ...rest };
   if (style && o.kind === 'text') merged.style = { ...o.style, ...style };
   if (textStyle && o.kind === 'shape') merged.textStyle = { size: SHAPE_TEXT_SIZE, ...o.textStyle, ...textStyle };
+  if (textStyle && o.kind === 'table') merged.textStyle = { size: TABLE_TEXT_SIZE, ...o.textStyle, ...textStyle };
+  if (design && o.kind === 'table') merged.design = { ...o.design, ...design };
+  if (options && o.kind === 'chart') merged.options = { ...o.options, ...options };
   const next = normalizeObject(merged);
   return next && !same(next, o) ? next : o;
 }

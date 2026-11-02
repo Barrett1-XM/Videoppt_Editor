@@ -6,3 +6,6 @@ export * from './items';
 export * from './factory';
 export * from './geometry';
 export * from './arrange';
+export * from './table';
+export * from './chart';
+export * from './image';

@@ -2,10 +2,10 @@ import type { ScreenPoint, ScreenRect, SlideView } from '../../engine';
 import type { Slide, SlideObject } from '../../core/model/types';
 import type { EditorStore } from '../../core/store/EditorStore';
 import { replaceObjects, setElementLayout, setItemPositions, updateObject } from '../../core/commands';
-import { collectTargets, resolveLayout, snapRect, type SnapTargets } from '../../core/layout';
+import { collectTargets, resolveLayout, snapRect, type SnapTargets, type SpacingHint } from '../../core/layout';
 import {
   CORNER_HANDLES, boundsOf, boxCorners, findObject, groupScale, isCorner, isMovable, itemPosition, lineEnds, lineFromEnds, objectBox, resizeBox,
-  rotationAt, scaleObject, type Handle, type Vec2,
+  rotationAt, scaleObject, type Box, type Handle, type Vec2,
 } from '../../core/objects';
 
 /**
@@ -25,6 +25,8 @@ export interface Modifiers {
 /** 手势要显示的辅助信息 */
 export interface GestureFeedback {
   guides?: SnapTargets | null;
+  /** 等距吸附时一样大的间距 */
+  spacing?: SpacingHint[];
   marquee?: ScreenRect | null;
 }
 
@@ -80,11 +82,15 @@ export function moveGesture(ctx: GestureContext, refs: readonly string[], start:
         else dx = 0;
       }
       let guides: SnapTargets | null = null;
+      let spacing: SpacingHint[] = [];
       if (!mods.alt) {
-        const snap = snapRect({ ...startRect, x: startRect.x + dx, y: startRect.y + dy }, targets, { x: SNAP_PX / ctx.px.w, y: SNAP_PX / ctx.px.h });
-        if (!mods.shift || dx) dx += snap.dx;
-        if (!mods.shift || dy) dy += snap.dy;
-        guides = { x: !mods.shift || dx ? snap.guides.x : [], y: !mods.shift || dy ? snap.guides.y : [] };
+        const snap = snapRect({ ...startRect, x: startRect.x + dx, y: startRect.y + dy }, targets, { x: SNAP_PX / ctx.px.w, y: SNAP_PX / ctx.px.h }, others);
+        // 按住 Shift 只沿一个方向移动时，另一个方向不吸附
+        const freeX = !mods.shift || !!dx, freeY = !mods.shift || !!dy;
+        if (freeX) dx += snap.dx;
+        if (freeY) dy += snap.dy;
+        guides = { x: freeX ? snap.guides.x : [], y: freeY ? snap.guides.y : [] };
+        spacing = snap.spacing.filter((h) => (h.axis === 'x' ? freeX : freeY));
       }
       const to: ScreenPoint = [start[0] + dx, start[1] + dy];
       const positions: Record<string, [number, number]> = {};
@@ -96,7 +102,7 @@ export function moveGesture(ctx: GestureContext, refs: readonly string[], start:
         positions[ref] = [o[0] + wx, o[1] + wy];
       }
       ctx.store.dispatch(setItemPositions(ctx.slide.id, positions, '移动', 'drag'));
-      return { guides };
+      return { guides, spacing };
     },
     end: () => ctx.store.sealHistory(),
   };
@@ -106,12 +112,14 @@ export function moveGesture(ctx: GestureContext, refs: readonly string[], start:
 const keepsAspect = (o: SlideObject) => o.kind === 'image' || o.kind === 'icon';
 
 /**
- * 拖一个自由元素的手柄改大小。文本框：左右手柄改宽度（字号不变，重新折行），拖角整体缩放（字号一起变）；
- * 其他元素：对边固定改宽高。
+ * 拖一个自由元素的手柄改大小。文本框：左右手柄改宽度（字号不变，重新折行），上下手柄把框拉高
+ * （不会比文字矮，拉到和文字一样高就恢复"高度随文字"），拖角整体缩放（字号一起变）；
+ * 表格：改宽高，字号不变（行高按比例变，放不下字的行不会比字矮）；其他元素：对边固定改宽高。
  */
 export function resizeGesture(ctx: GestureContext, id: string, handle: Handle): Gesture {
   const o = findObject(ctx.slide, id)!;
-  const box = objectBox(o, ctx.view.objectSize(id)?.h);
+  const size = ctx.view.objectSize(id);
+  const box = objectBox(o, size?.h);
   const label = '调整大小';
   return {
     update(p, mods) {
@@ -122,6 +130,17 @@ export function resizeGesture(ctx: GestureContext, id: string, handle: Handle): 
         ctx.store.dispatch(replaceObjects(ctx.slide.id, [scaleObject(o, r.w / box.w, fixed)], label, 'resize'));
         return;
       }
+      if (o.kind === 'text' && (handle === 'n' || handle === 's')) {
+        ctx.store.dispatch(updateObject(ctx.slide.id, id, textBoxHeight(box, handle, pointer, size?.fitH ?? box.h), label, 'resize'));
+        return;
+      }
+      if (o.kind === 'table') {
+        // 表格：宽度改列宽（按比例），高度按比例改各行的最小行高，字号不变
+        const r = resizeBox(box, handle, pointer, { keepAspect: isCorner(handle) && mods.shift });
+        const k = r.h / box.h;
+        ctx.store.dispatch(updateObject(ctx.slide.id, id, { x: r.x, y: r.y, w: r.w, rows: o.rows.map((v) => v * k) }, label, 'resize'));
+        return;
+      }
       const keepAspect = isCorner(handle) && keepsAspect(o) !== mods.shift;
       const r = resizeBox(box, handle, pointer, { keepAspect });
       const patch = o.kind === 'text' ? { x: r.x, y: r.y, w: r.w } : r;
@@ -130,6 +149,15 @@ export function resizeGesture(ctx: GestureContext, id: string, handle: Handle): 
     end: () => ctx.store.sealHistory(),
   };
 }
+
+/** 文本框拉高：对边固定，不比文字矮；和文字差不多高时恢复"高度随文字"（h 去掉） */
+function textBoxHeight(box: Box, handle: 'n' | 's', pointer: Vec2, fitH: number) {
+  const r = resizeBox(box, handle, pointer, { minSize: fitH });
+  return { x: r.x, y: r.y, h: r.h - fitH < TEXT_FIT_SLOP ? undefined : r.h };
+}
+
+/** 文本框拉到离文字高度这么近（舞台单位）就算"和文字一样高" */
+const TEXT_FIT_SLOP = 0.03;
 
 function opposite(h: Handle): Handle {
   const flip: Record<string, string> = { n: 's', s: 'n', e: 'w', w: 'e' };

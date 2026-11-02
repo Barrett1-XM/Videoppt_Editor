@@ -13,6 +13,7 @@ import {
   normalizeObject, normalizeObjects, objectRef, scaleObject, shapePath, slideItems,
 } from '../src/core/objects';
 import { ICONS, ICON_GROUPS, findIcon, searchIcons } from '../src/core/icons';
+import { richFromPlain } from '../src/core/richtext';
 
 const fresh = () => new EditorStore(samplePresentation());
 const slideOf = (s: EditorStore) => s.getState().doc.slides[0];
@@ -81,13 +82,22 @@ describe('自由元素：命令', () => {
     expect(slideOf(s).objects).toBeUndefined();
   });
 
+  it('文本框可以拉高（h），拉回和文字一样高时去掉 h', () => {
+    const s = fresh();
+    const [t] = withObjects(s, createText('body'));
+    s.dispatch(updateObject(slideOf(s).id, t.id, { h: 2 }));
+    expect((objectsOf(s)[0] as TextObject).h).toBe(2);
+    s.dispatch(updateObject(slideOf(s).id, t.id, { h: undefined }));
+    expect(objectsOf(s)[0]).not.toHaveProperty('h');
+  });
+
   it('修改：合并文字样式；不属于这种元素的字段丢掉；没变化不进历史', () => {
     const s = fresh();
     const [t] = withObjects(s, createText('body'));
-    s.dispatch(updateObject(slideOf(s).id, t.id, { style: { color: 'accent' }, h: 3 }));
+    s.dispatch(updateObject(slideOf(s).id, t.id, { style: { color: 'accent' }, fill: '#ff0000' }));
     const after = objectsOf(s)[0] as TextObject;
     expect(after.style).toEqual({ size: 0.24, color: 'accent' });
-    expect(after).not.toHaveProperty('h');
+    expect(after).not.toHaveProperty('fill');
     const rev = s.getState().revision;
     s.dispatch(updateObject(slideOf(s).id, t.id, { style: { color: 'accent' } }));
     expect(s.getState().revision).toBe(rev);
@@ -150,6 +160,26 @@ describe('自由元素：命令', () => {
     expect([...s.getState().selection].sort()).toEqual([objectRef(a.id), objectRef(c.id)].sort());
     s.dispatch(ungroupObjects(id, [a.id]));
     expect(objectsOf(s).every((o) => !o.group)).toBe(true);
+  });
+
+  it('进入组合：组里的元素可以单独选中；选了组外的东西或取消选择就退出', () => {
+    const s = fresh();
+    const [a, b, c] = withObjects(s, createShape('rect'), createShape('rect'), createShape('rect'));
+    const id = slideOf(s).id;
+    s.dispatch(groupObjects(id, [a.id, b.id]));
+    const group = objectsOf(s).find((o) => o.id === a.id)!.group!;
+    s.setSelection([objectRef(a.id)], group);
+    expect(s.getState().selection).toEqual([objectRef(a.id)]);
+    expect(s.getState().openGroup).toBe(group);
+    // 在组合里改东西不会退出组合
+    s.dispatch(updateObject(id, a.id, { x: 1 }));
+    expect(s.getState().openGroup).toBe(group);
+    s.setSelection([objectRef(a.id), objectRef(c.id)], group);
+    expect(s.getState().openGroup).toBeNull();
+    expect([...s.getState().selection].sort()).toEqual([a.id, b.id, c.id].map(objectRef).sort());
+    s.setSelection([objectRef(b.id)], group);
+    s.setSelection([]);
+    expect(s.getState().openGroup).toBeNull();
   });
 
   it('再制：副本在上层、错开、选中副本；组合换成新的组', () => {
@@ -217,7 +247,7 @@ describe('自由元素：复制和缩放', () => {
   });
 
   it('scaleObject 同时缩放位置、大小、字号、线宽、圆角和投影', () => {
-    const shape: ShapeObject = { ...createShape('round-rect'), x: 1, y: 1, stroke: { color: 'accent', width: 0.05 }, shadow: { color: '#000000', opacity: 0.3, blur: 0.2, dx: 0, dy: 0.1 }, text: '字', textStyle: { size: 0.3 } };
+    const shape: ShapeObject = { ...createShape('round-rect'), x: 1, y: 1, stroke: { color: 'accent', width: 0.05 }, shadow: { color: '#000000', opacity: 0.3, blur: 0.2, dx: 0, dy: 0.1 }, text: richFromPlain('字'), textStyle: { size: 0.3 } };
     const big = scaleObject(shape, 2, [0, 0]) as ShapeObject;
     expect([big.x, big.y, big.w, big.h]).toEqual([2, 2, 6, 3.2]);
     expect(big.radius).toBeCloseTo(shape.radius! * 2, 3);
