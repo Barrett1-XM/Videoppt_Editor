@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { EditorStore } from '../../core/store/EditorStore';
 import { createText, objectLabel } from '../../core/objects';
+import { plainText } from '../../core/richtext';
 import { useEditorStore } from '../state/EditorContext';
 import { CLIPBOARD_MIME, clipboard } from '../state/clipboard';
 import { copySelection, cutSelection, insertAtCenter, insertImageFile, pasteObjects } from '../actions/objects';
@@ -22,7 +23,7 @@ export function useClipboard(enabled = true) {
       if (!objects.length) return;
       e.preventDefault();
       e.clipboardData.setData(CLIPBOARD_MIME, clipboard.serialize(objects));
-      e.clipboardData.setData('text/plain', objects.map((o) => ('text' in o && o.text ? o.text : objectLabel(o))).join('\n'));
+      e.clipboardData.setData('text/plain', objects.map((o) => ('text' in o && o.text ? plainText(o.text) : objectLabel(o))).join('\n'));
     };
     const onCopy = (e: ClipboardEvent) => write(e, false);
     const onCut = (e: ClipboardEvent) => write(e, true);

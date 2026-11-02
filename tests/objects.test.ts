@@ -13,6 +13,7 @@ import {
   normalizeObject, normalizeObjects, objectRef, scaleObject, shapePath, slideItems,
 } from '../src/core/objects';
 import { ICONS, ICON_GROUPS, findIcon, searchIcons } from '../src/core/icons';
+import { richFromPlain } from '../src/core/richtext';
 
 const fresh = () => new EditorStore(samplePresentation());
 const slideOf = (s: EditorStore) => s.getState().doc.slides[0];
@@ -246,7 +247,7 @@ describe('自由元素：复制和缩放', () => {
   });
 
   it('scaleObject 同时缩放位置、大小、字号、线宽、圆角和投影', () => {
-    const shape: ShapeObject = { ...createShape('round-rect'), x: 1, y: 1, stroke: { color: 'accent', width: 0.05 }, shadow: { color: '#000000', opacity: 0.3, blur: 0.2, dx: 0, dy: 0.1 }, text: '字', textStyle: { size: 0.3 } };
+    const shape: ShapeObject = { ...createShape('round-rect'), x: 1, y: 1, stroke: { color: 'accent', width: 0.05 }, shadow: { color: '#000000', opacity: 0.3, blur: 0.2, dx: 0, dy: 0.1 }, text: richFromPlain('字'), textStyle: { size: 0.3 } };
     const big = scaleObject(shape, 2, [0, 0]) as ShapeObject;
     expect([big.x, big.y, big.w, big.h]).toEqual([2, 2, 6, 3.2]);
     expect(big.radius).toBeCloseTo(shape.radius! * 2, 3);

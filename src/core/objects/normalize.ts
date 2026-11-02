@@ -6,7 +6,8 @@ import { normalizeMotion } from '../motion/motion';
 import { normalizeColor } from './colors';
 import { findShape } from './shapes';
 import { findIcon } from '../icons/catalog';
-import { normalizeTextStyle } from './text';
+import { isFontChoice, normalizeTextStyle } from './text';
+import { isBlank, normalizeRich } from '../richtext/rich';
 
 /**
  * 自由元素的数据规则：外部来的数据（文件、本地草稿、粘贴）和命令的结果都经过这里，
@@ -94,10 +95,10 @@ function base(r: Record<string, unknown>): ObjectBase {
 const height = (r: Record<string, unknown>) => num(r.h, SIZE_MIN, SIZE_MAX, 2);
 
 function text(r: Record<string, unknown>): TextObject | undefined {
-  if (typeof r.text !== 'string') return undefined;
+  if (typeof r.text !== 'string' && !Array.isArray(r.text)) return undefined;
   const style = normalizeTextStyle(r.style, 'box');
   if (!style) return undefined;
-  const out: TextObject = { ...base(r), kind: 'text', text: r.text, style };
+  const out: TextObject = { ...base(r), kind: 'text', text: normalizeRich(r.text, isFontChoice), style };
   if (finite(r.h)) out.h = height(r);
   return out;
 }
@@ -112,8 +113,10 @@ function shape(r: Record<string, unknown>): ShapeObject | undefined {
   if (finite(r.radius) && findShape(r.shape)?.rounded) out.radius = round3(clamp(r.radius, 0, Math.min(out.w, out.h) / 2));
   const shadow = normalizeShadow(r.shadow);
   if (shadow) out.shadow = shadow;
-  if (typeof r.text === 'string' && r.text) {
-    out.text = r.text;
+  const rich = typeof r.text === 'string' || Array.isArray(r.text) ? normalizeRich(r.text, isFontChoice) : undefined;
+  // 形状里没有字（或者只剩空白）时不存文字和文字样式
+  if (rich && !isBlank(rich)) {
+    out.text = rich;
     const ts = normalizeTextStyle(r.textStyle, 'shape');
     if (ts) out.textStyle = ts;
   }

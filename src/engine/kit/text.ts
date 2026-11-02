@@ -193,6 +193,29 @@ export function wrapBy(text: string, maxW: number, measure: (s: string) => numbe
   return lines;
 }
 
+/**
+ * 按字宽折行（宽度已经量好，例如富文本里每个字的字号、字体都可能不同）。规则同 wrapBy：
+ * 不能放在行首的标点挂在上一行末尾，英文单词和数字不从中间拆开（单词比一整行还长时才拆）。
+ * 返回每一行第一个字的序号（第一行总是 0）；行末的空格不占宽度，由调用方去掉。
+ */
+export function wrapGlyphs(chars: readonly string[], widths: readonly number[], maxW: number): number[] {
+  const starts = [0];
+  let lineStart = 0, lineW = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i], w = widths[i];
+    if (lineW + w <= maxW || i === lineStart || ch === ' ' || NO_LINE_START.test(ch)) { lineW += w; continue; }
+    // 放不下：往前找单词的开头，整个单词挪到下一行
+    let cut = i;
+    if (WORD.test(ch)) while (cut > lineStart && WORD.test(chars[cut - 1])) cut--;
+    if (cut === lineStart) cut = i;
+    starts.push(cut);
+    lineStart = cut;
+    lineW = 0;
+    for (let k = cut; k <= i; k++) lineW += widths[k];
+  }
+  return starts;
+}
+
 // ---------- 多行文字：自动折行，每行一个 TextLine ----------
 
 let measureCtx: CanvasRenderingContext2D | null = null;

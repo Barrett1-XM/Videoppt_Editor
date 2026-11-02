@@ -4,6 +4,7 @@ import { useEditor, useEditorStore } from '../../state/EditorContext';
 import { showsText, textTargets } from '../../actions/textFormat';
 import { deleteSelection, duplicateSelection } from '../../actions/objects';
 import { Icon } from '../../ui/Icon';
+import { TEXT_TOOLS_ATTR } from '../../state/richEditing';
 import { ItemMotionPanel } from '../ItemMotionPanel';
 import { LayerSection } from '../LayerSection';
 import { TextFormatSection } from './TextFormatSection';
@@ -25,7 +26,7 @@ export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide
   const item = single && slideItems(slide).find((i) => i.ref === selection[0]);
 
   return (
-    <div className="inspector">
+    <div className="inspector" {...{ [TEXT_TOOLS_ATTR]: '' }}>
       <div className="panel-head">
         <span className="panel-head-title">{single ? objectLabel(single) : `已选中 ${selection.length} 个`}</span>
         <span className="panel-head-actions">

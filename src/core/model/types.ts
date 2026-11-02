@@ -4,7 +4,7 @@
  */
 
 /** 文档结构的版本号。改动结构时 +1，并在 migrate.ts 里补一步迁移。 */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** 列表里的一条（一条要点、一位成员、一个节点……），字段由效果元数据的 list 字段定义 */
 export type PropItem = Record<string, string | number>;
@@ -125,6 +125,50 @@ export interface ElementLayout {
  */
 export type ColorValue = string;
 
+// ---------- 富文本（v7 起） ----------
+
+/**
+ * 一截格式相同的文字。格式字段都可选，缺省 = 跟随元素的文字样式（TextStyle）；
+ * bold、italic 这类开关写 false 表示"这一截明确不要"（例如标题字体本身是粗体，其中几个字不加粗）。
+ */
+export interface TextRun {
+  /** 文字，不含换行（换行就是分段） */
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  /** 删除线 */
+  strike?: boolean;
+  color?: ColorValue;
+  /** 字高（舞台单位） */
+  size?: number;
+  /** 字体：'heading' / 'body' 或字体目录里的 id */
+  font?: string;
+}
+
+/** 文字格式（一截文字除了内容以外的部分） */
+export type RunFormat = Omit<TextRun, 'text'>;
+
+/** 段落前面的项目符号：圆点或编号 */
+export type ListKind = 'bullet' | 'number';
+
+/** 一段文字 */
+export interface TextParagraph {
+  /**
+   * 这一段的文字。空段落可以留一截空文字，只为记住格式（在加粗的一行末尾回车，新的一行接着加粗）。
+   */
+  runs: TextRun[];
+  /** 项目符号。没有 = 普通段落 */
+  list?: ListKind;
+  /** 缩进级别 0～4（多级列表）。缺省 0 */
+  level?: number;
+  /** 这一段的对齐。缺省 = 跟随元素的文字样式 */
+  align?: 'left' | 'center' | 'right';
+}
+
+/** 富文本：若干段落。文本框、形状里的字、表格的单元格都用它 */
+export type RichText = TextParagraph[];
+
 /** 文字样式。字号等长度都是舞台单位（画面宽约 11.2） */
 export interface TextStyle {
   /** 字体：'heading' / 'body' 跟随画面风格的标题、正文字体，或字体目录里的 id。缺省 = 'body' */
@@ -145,6 +189,8 @@ export interface TextStyle {
   lineHeight?: number;
   /** 字间距，以字号为单位。缺省 0 */
   spacing?: number;
+  /** 段后距（每段后面空多少），以字号为单位。缺省 0 */
+  paraSpacing?: number;
 }
 
 /** 描边（形状、图片）或线条本身 */
@@ -194,7 +240,7 @@ export interface ObjectBase {
 /** 文本框：宽度固定，高度缺省随内容自动变化 */
 export interface TextObject extends ObjectBase {
   kind: 'text';
-  text: string;
+  text: RichText;
   style: TextStyle;
   /** 手动拉高后的框高。文字比它高时框跟着文字变高；没有 = 和文字一样高 */
   h?: number;
@@ -212,7 +258,8 @@ export interface ShapeObject extends ObjectBase {
   /** 圆角半径（只对圆角矩形有效） */
   radius?: number;
   shadow?: ShadowStyle;
-  text?: string;
+  /** 形状里的字（v7 起是富文本） */
+  text?: RichText;
   textStyle?: TextStyle;
 }
 

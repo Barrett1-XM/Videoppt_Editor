@@ -7,7 +7,7 @@ import { roundRect } from '../kit/canvas';
 import { loadImage } from '../assets';
 import type { LookStyle } from '../look';
 import { makeSheet, paddingFor, sheetMesh, useShadow, useStroke } from './paint';
-import { buildTextBlock, loadTextFonts } from './text';
+import { buildRichText, layoutRich, loadRichFonts } from './text';
 
 /**
  * 每种自由元素怎么画。build 返回元素的内容（原点在元素中心、没有旋转）和实际大小；
@@ -32,8 +32,8 @@ const opacityOf = (o: SlideObject) => o.opacity ?? 1;
 
 async function text(o: TextObject, style: LookStyle): Promise<BuiltObject> {
   const s = resolveTextStyle(o.style, 'box');
-  await loadTextFonts(o.text, s, style);
-  const block = buildTextBlock(o.text, s, o.w, style, opacityOf(o));
+  await loadRichFonts(o.text, s, style);
+  const block = buildRichText(layoutRich(o.text, s, o.w, style), opacityOf(o));
   const h = Math.max(block.height, o.h ?? 0);
   block.group.position.y = valignOffset(s.valign, h, block.height);
   const group = new THREE.Group();
@@ -62,9 +62,9 @@ async function shape(o: ShapeObject, style: LookStyle): Promise<BuiltObject> {
   group.add(sheetMesh(sheet, opacityOf(o)));
   if (o.text) {
     const s = resolveTextStyle(o.textStyle, 'shape');
-    await loadTextFonts(o.text, s, style);
+    await loadRichFonts(o.text, s, style);
     const box = shapeTextBox(o.shape);
-    const block = buildTextBlock(o.text, s, o.w * box.w, style, opacityOf(o));
+    const block = buildRichText(layoutRich(o.text, s, o.w * box.w, style), opacityOf(o));
     const offset = valignOffset(s.valign, box.h * o.h, block.height);
     block.group.position.set((box.x + box.w / 2 - 0.5) * o.w, (0.5 - (box.y + box.h / 2)) * o.h + offset, 0.001);
     group.add(block.group);

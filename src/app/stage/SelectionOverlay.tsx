@@ -14,7 +14,7 @@ import {
   type Gesture, type GestureContext, type GestureFeedback, type Modifiers,
 } from './gestures';
 import { stageMenu } from './stageMenu';
-import { TextEditor } from './TextEditor';
+import { ObjectTextEditor } from './richtext/ObjectTextEditor';
 
 /**
  * 画布上的编辑层：悬停高亮、点选（Shift 加选）、框选、拖动（带吸附参考线和等距提示）、拖手柄改大小、旋转、
@@ -315,7 +315,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
       )}
 
       {editing && editingObject && (editingObject.kind === 'text' || editingObject.kind === 'shape') && frames[editingRef!] && (
-        <TextEditor key={editing.id} slide={slide} object={editingObject} frame={frames[editingRef!]} selectAll={editing.selectAll} />
+        <ObjectTextEditor key={editing.id} slide={slide} object={editingObject} frame={frames[editingRef!]} selectAll={editing.selectAll} />
       )}
 
       {menu && <ContextMenu x={menu.x} y={menu.y} entries={stageMenu(store, currentSlide(), store.getState().selection)} onClose={() => setMenu(null)} />}

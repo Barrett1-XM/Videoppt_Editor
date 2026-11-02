@@ -3,6 +3,7 @@ import { createId } from '../model/ids';
 import { STAGE } from '../layout/stage';
 import { normalizeObject } from './normalize';
 import { defaultRadius } from './shapes';
+import { richFromPlain } from '../richtext/rich';
 
 /**
  * 新建自由元素。缺省都放在画面中心；具体样式是"插入后马上好看"的样子，用户再改。
@@ -20,7 +21,7 @@ export const TEXT_PRESETS: readonly { id: TextPreset; label: string; sample: str
 
 export function createText(preset: TextPreset = 'body', text?: string): TextObject {
   const sample = TEXT_PRESETS.find((p) => p.id === preset)!.sample;
-  const base = { id: createId(), kind: 'text' as const, x: 0, y: 0, text: text ?? sample };
+  const base = { id: createId(), kind: 'text' as const, x: 0, y: 0, text: richFromPlain(text ?? sample) };
   switch (preset) {
     case 'title': return { ...base, w: 7.2, style: { font: 'heading', size: 0.62, color: 'heading', align: 'center' } };
     case 'subtitle': return { ...base, w: 6, style: { size: 0.34, color: 'muted', align: 'center' } };

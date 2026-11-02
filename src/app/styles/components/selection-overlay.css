@@ -44,11 +44,19 @@
   border: 1px solid var(--color-accent); background: var(--color-selection-wash); border-radius: 2px;
 }
 
-.text-editor {
-  position: absolute; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden;
-  background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: text;
-  outline: 1.5px dashed var(--color-accent); outline-offset: 4px; caret-color: var(--color-accent);
-  transform-origin: center;
+.rich-area {
+  position: absolute; display: flex; flex-direction: column; transform-origin: center;
+  outline: 1.5px dashed var(--color-accent); outline-offset: 4px; pointer-events: none;
+}
+/* 和画面里的排版一致：段落、行距、缩进都按富文本的规则，项目符号挂在段首左边 */
+.rich-editor {
+  pointer-events: auto; margin: 0; padding: 0; border: 0; outline: none; background: transparent; cursor: text; user-select: text;
+  white-space: pre-wrap; overflow-wrap: anywhere; line-break: strict; caret-color: var(--color-accent);
+}
+.rich-editor p { margin: 0; position: relative; }
+.rich-editor p[data-marker]::before {
+  content: attr(data-marker); display: inline-block; width: var(--marker-w); margin-left: calc(-1 * var(--marker-w));
+  text-decoration: none; font-style: normal;
 }
 
 .context-menu { position: fixed; right: auto; top: 0; }

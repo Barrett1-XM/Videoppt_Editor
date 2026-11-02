@@ -1,4 +1,4 @@
-import type { ColorValue, TextStyle } from '../model/types';
+import type { ColorValue, RunFormat, TextStyle } from '../model/types';
 import { findFont, nearestWeight, requireFont, type FontDef } from '../fonts/catalog';
 import type { LookDef } from '../looks/catalog';
 import { normalizeColor } from './colors';
@@ -19,6 +19,7 @@ export const LINE_HEIGHT_MIN = 0.8;
 export const LINE_HEIGHT_MAX = 3;
 export const SPACING_MIN = -0.2;
 export const SPACING_MAX = 1;
+export const PARA_SPACING_MAX = 3;
 
 export type TextAlign = 'left' | 'center' | 'right';
 export type TextVAlign = 'top' | 'middle' | 'bottom';
@@ -35,14 +36,16 @@ export interface ResolvedTextStyle {
   valign: TextVAlign;
   lineHeight: number;
   spacing: number;
+  paraSpacing: number;
 }
 
-/** 文字放在哪：文本框，还是形状里（缺省颜色、对齐不同） */
-export type TextContext = 'box' | 'shape';
+/** 文字放在哪：文本框、形状里、表格的单元格里（缺省颜色、对齐不同） */
+export type TextContext = 'box' | 'shape' | 'cell';
 
 const DEFAULTS: Record<TextContext, Omit<ResolvedTextStyle, 'size'>> = {
-  box: { font: 'body', italic: false, underline: false, color: 'body', align: 'left', valign: 'top', lineHeight: 1.4, spacing: 0 },
-  shape: { font: 'body', italic: false, underline: false, color: '#ffffff', align: 'center', valign: 'middle', lineHeight: 1.3, spacing: 0 },
+  box: { font: 'body', italic: false, underline: false, color: 'body', align: 'left', valign: 'top', lineHeight: 1.4, spacing: 0, paraSpacing: 0 },
+  shape: { font: 'body', italic: false, underline: false, color: '#ffffff', align: 'center', valign: 'middle', lineHeight: 1.3, spacing: 0, paraSpacing: 0 },
+  cell: { font: 'body', italic: false, underline: false, color: 'body', align: 'left', valign: 'middle', lineHeight: 1.3, spacing: 0, paraSpacing: 0 },
 };
 
 /** 形状里的字缺省多大（和形状的大小无关，用户自己调） */
@@ -63,6 +66,7 @@ export function resolveTextStyle(s: TextStyle | undefined, context: TextContext)
     valign: s?.valign ?? d.valign,
     lineHeight: s?.lineHeight ?? d.lineHeight,
     spacing: s?.spacing ?? d.spacing,
+    paraSpacing: s?.paraSpacing ?? d.paraSpacing,
   };
 }
 
@@ -89,6 +93,7 @@ export function normalizeTextStyle(raw: unknown, context: TextContext): TextStyl
   if (r.valign === 'top' || r.valign === 'middle' || r.valign === 'bottom') { if (r.valign !== d.valign) out.valign = r.valign; }
   if (finite(r.lineHeight)) { const v = round3(clamp(r.lineHeight, LINE_HEIGHT_MIN, LINE_HEIGHT_MAX)); if (v !== d.lineHeight) out.lineHeight = v; }
   if (finite(r.spacing)) { const v = round3(clamp(r.spacing, SPACING_MIN, SPACING_MAX)); if (v !== d.spacing) out.spacing = v; }
+  if (finite(r.paraSpacing)) { const v = round3(clamp(r.paraSpacing, 0, PARA_SPACING_MAX)); if (v !== d.paraSpacing) out.paraSpacing = v; }
   return out;
 }
 
@@ -102,6 +107,7 @@ export function effectiveWeight(s: ResolvedTextStyle, look: LookDef): number {
 
 /** 字重 600 及以上算粗体 */
 export const BOLD_WEIGHT = 700;
+export const REGULAR_WEIGHT = 400;
 export const isBoldWeight = (w: number) => w >= 600;
 
 /**
@@ -111,4 +117,41 @@ export const isBoldWeight = (w: number) => w >= 600;
 export function resolveFont(s: ResolvedTextStyle, look: LookDef): { def: FontDef; weight: number } {
   const def = requireFont(s.font === 'heading' ? look.fonts.heading : s.font === 'body' ? look.fonts.body : s.font);
   return { def, weight: nearestWeight(def, effectiveWeight(s, look)) };
+}
+
+/** 一截文字实际的样式：元素的文字样式，再盖上这一截自己的格式 */
+export interface RunStyle {
+  font: string;
+  size: number;
+  weight: number;
+  italic: boolean;
+  underline: boolean;
+  strike: boolean;
+  color: ColorValue;
+}
+
+/**
+ * 一截文字实际的样式。字重：这一截写了加粗 / 不加粗就用粗体 / 常规，否则跟随元素
+ * （元素也没写时跟随字体在画面风格里的默认字重）。字体换了时，跟随的字重按新字体算。
+ */
+export function runStyle(base: ResolvedTextStyle, f: RunFormat, look: LookDef): RunStyle {
+  const font = f.font ?? base.font;
+  const weight = f.bold === undefined ? effectiveWeight({ ...base, font }, look) : f.bold ? BOLD_WEIGHT : REGULAR_WEIGHT;
+  return {
+    font, weight,
+    size: f.size ?? base.size,
+    italic: f.italic ?? base.italic,
+    underline: f.underline ?? base.underline,
+    strike: f.strike ?? false,
+    color: f.color ?? base.color,
+  };
+}
+
+/** 一截文字是否显示为粗体 */
+export const runIsBold = (base: ResolvedTextStyle, f: RunFormat, look: LookDef) => isBoldWeight(runStyle(base, f, look).weight);
+
+/** 一截文字实际用的字体和字重（换成字体最接近的可用字重） */
+export function resolveRunFont(s: RunStyle, look: LookDef): { def: FontDef; weight: number } {
+  const def = requireFont(s.font === 'heading' ? look.fonts.heading : s.font === 'body' ? look.fonts.body : s.font);
+  return { def, weight: nearestWeight(def, s.weight) };
 }
