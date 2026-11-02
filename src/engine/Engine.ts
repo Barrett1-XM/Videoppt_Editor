@@ -3,6 +3,7 @@ import type { Slide, Theme } from '../core/model/types';
 import type { FramePlan } from '../core/timeline/plan';
 import { SlideView } from './SlideView';
 import { TransitionCompositor } from './transitions/compositor';
+import { noChrome, type ChromeLookup } from '../core/footer';
 
 /**
  * 渲染引擎。一个 Engine 绑定一个 canvas。
@@ -52,8 +53,9 @@ export class Engine {
   /**
    * 准备好画面计划需要的页面：当前页进主视图，转场的上一页进副视图。
    * 已经装着的页面不会重建（只同步布局、动画等），所以每次画之前都可以放心调用。
+   * chrome 查每一页的页码、页脚、Logo（core/footer 的 deckChrome），缺省都不画。
    */
-  async prepare(plan: FramePlan, theme: Theme) {
+  async prepare(plan: FramePlan, theme: Theme, chrome: ChromeLookup = noChrome) {
     const [main, other] = this.views;
     // 已经装着的页面换到它该在的视图里，免得重建：
     // 转场刚结束（副视图里正是当前页），或者刚开始（主视图里正是要退场的上一页）
@@ -61,8 +63,8 @@ export class Engine {
       (other.slideId === plan.main.slide.id && main.slideId !== plan.main.slide.id) ||
       (!!plan.from && main.slideId === plan.from.slide.id && other.slideId !== plan.from.slide.id);
     if (wantsSwap) this.views.reverse();
-    const jobs = [this.views[0].load(plan.main.slide, theme)];
-    if (plan.from) jobs.push(this.views[1].load(plan.from.slide, theme));
+    const jobs = [this.views[0].load(plan.main.slide, theme, chrome(plan.main.slide.id))];
+    if (plan.from) jobs.push(this.views[1].load(plan.from.slide, theme, chrome(plan.from.slide.id)));
     await Promise.all(jobs);
   }
 

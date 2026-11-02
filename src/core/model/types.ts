@@ -45,6 +45,8 @@ export interface Slide {
   background?: SlideBackground;
   /** 演讲备注（纯文字，v1.6 起）：只在演讲者视图里看得到，不出现在画面和视频里 */
   notes?: string;
+  /** 这一页不显示页码、页脚和 Logo（v1.6 起），例如过渡页、全屏图片页 */
+  hideFooter?: true;
 }
 
 /**
@@ -457,4 +459,27 @@ export interface Presentation {
   templateId?: string;
   /** 背景音乐 */
   music?: MusicSpec;
+  /** 页码、页脚文字、Logo（v1.6 起），每页都显示在画面固定的角落。没有 = 都不显示 */
+  footer?: DeckFooter;
+}
+
+/** Logo 放在画面的哪个角 */
+export type LogoCorner = 'top-left' | 'top-right';
+
+/**
+ * 页码、页脚、Logo：贴在画面四角，不跟镜头运动，也不参与入场动画。规则见 core/footer。
+ */
+export interface DeckFooter {
+  /** 显示页码（右下角） */
+  number?: true;
+  /** 页码带总页数："3 / 12" */
+  total?: true;
+  /** 页脚文字（左下角），例如公司名、活动名称 */
+  text?: string;
+  /** Logo 图片（data URL） */
+  logo?: string;
+  /** Logo 放在哪个角。缺省右上角 */
+  logoAt?: LogoCorner;
+  /** 第一页（封面）也显示。缺省不显示 */
+  onCover?: true;
 }

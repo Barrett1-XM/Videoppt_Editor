@@ -20,6 +20,8 @@ import { slideTheme } from '../core/looks/catalog';
 import { ensureFonts } from './fonts';
 import { backgroundTexture } from './background';
 import { DECOR_TAG } from './kit/backdrop';
+import { ChromeLayer } from './chrome';
+import type { SlideChrome } from '../core/footer';
 
 /** 元素超出画面多少（占画面的比例）才算"出画"，切掉一点点边缘不提示 */
 const FRAME_TOLERANCE = 0.02;
@@ -52,11 +54,18 @@ export class SlideView {
   private background?: THREE.Texture;
   /** 当前背景贴图对应的 [页面背景, 风格]，没变就不重画 */
   private backgroundKey = '';
+  /** 页码、页脚、Logo（挂在镜头上，见 chrome.ts） */
+  private readonly chrome = new ChromeLayer();
+  /** 当前页码层对应的 [内容, 风格]，没变就不重画 */
+  private chromeKey = '';
   /** 黑场转场淡向的颜色（跟随画面风格） */
   dipColor: [number, number, number] = [0, 0, 0];
 
   constructor(renderer: THREE.WebGLRenderer, width: number, height: number) {
     this.scene.background = new THREE.Color(0x000000);
+    // 镜头放进场景，挂在它上面的页码层才会被画出来
+    this.scene.add(this.camera);
+    this.camera.add(this.chrome.root);
     this.pipeline = createPipeline(renderer, this.scene, this.camera, width, height);
   }
 
@@ -69,9 +78,10 @@ export class SlideView {
   /**
    * 加载一页。效果的内容（效果、文字、图片、主题色）没变时只更新布局、入场动画、镜头和节奏，
    * 自由元素也只重画改过的那几个，不重建场景，所以拖动、试动画、改格式都很轻。
-   * 返回时这一页（包括自由元素的文字、图片）已经全部画好。
+   * 返回时这一页（包括自由元素的文字、图片，页码、页脚、Logo）已经全部画好。
+   * chrome 是这一页要显示的页码、页脚、Logo（见 core/footer），没有就不画。
    */
-  async load(slide: Slide, theme: Theme) {
+  async load(slide: Slide, theme: Theme, chrome?: SlideChrome) {
     this.setPace(theme.pace);
     const key = JSON.stringify([slide.effect, slide.variant, slide.props, slide.look, theme.accent, theme.look, theme.font]);
     if (key === this.key && this.objects && this.style) {
@@ -79,7 +89,11 @@ export class SlideView {
       const token = ++this.loading; // 作废还没完成的其他加载
       this.slideId = slide.id;
       this.applyStyle(slide);
-      await Promise.all([this.objects.sync(slide.objects, this.style, this.styleKey), this.setBackground(slide.background, token)]);
+      await Promise.all([
+        this.objects.sync(slide.objects, this.style, this.styleKey),
+        this.setBackground(slide.background, token),
+        this.setChrome(chrome, token),
+      ]);
       return;
     }
     const token = ++this.loading;
@@ -95,8 +109,12 @@ export class SlideView {
     // 自由元素先在场景外画好，再和效果一起换上，不会出现"新页面配旧元素"的一帧
     const styleKey = JSON.stringify([slide.look, theme.accent, theme.look, theme.font]);
     const objects = new ObjectLayer();
-    const [background] = await Promise.all([backgroundTexture(slide.background, style), objects.sync(slide.objects, style, styleKey)]);
-    if (token !== this.loading) { objects.clear(); background.dispose(); return; }
+    const [background, chromeParts] = await Promise.all([
+      backgroundTexture(slide.background, style),
+      ChromeLayer.build(chrome, style),
+      objects.sync(slide.objects, style, styleKey),
+    ]);
+    if (token !== this.loading) { objects.clear(); background.dispose(); ChromeLayer.discard(chromeParts); return; }
     this.clear();
     this.objects = objects;
     objects.suppress(this.suppressed);
@@ -106,6 +124,8 @@ export class SlideView {
     this.background = background;
     this.backgroundKey = JSON.stringify([slide.background, styleKey]);
     this.scene.background = background;
+    this.chrome.apply(chromeParts);
+    this.chromeKey = JSON.stringify([chrome, styleKey]);
     this.pipeline.setLook({ bloom: style.def.bloom, vignette: style.def.vignette, fadeColor: style.fadeColor() });
     this.dipColor = style.fadeColor();
     const slots = new ElementSlots(elementsOf(meta, props, variant));
@@ -146,6 +166,17 @@ export class SlideView {
     this.background = tex;
     this.backgroundKey = key;
     this.scene.background = tex;
+  }
+
+  /** 换页码、页脚、Logo（不重建场景），规则同 setBackground */
+  private async setChrome(chrome: SlideChrome | undefined, token: number) {
+    if (!this.style) return;
+    const key = JSON.stringify([chrome, this.styleKey]);
+    if (key === this.chromeKey) return;
+    const parts = await ChromeLayer.build(chrome, this.style);
+    if (token !== this.loading) { ChromeLayer.discard(parts); return; }
+    this.chrome.apply(parts);
+    this.chromeKey = key;
   }
 
   /** 显示或隐藏画面风格的背景装饰（粒子、光斑、网格……），见 kit/backdrop.ts */
@@ -191,6 +222,7 @@ export class SlideView {
       cam.lookAt(...p.target);
     }
     cam.updateProjectionMatrix();
+    this.chrome.place(cam);
     const undoElements = this.slots?.applyMotions(at);
     const undoObjects = this.objects?.applyMotions(at);
     return () => { undoObjects?.(); undoElements?.(); };
@@ -336,6 +368,8 @@ export class SlideView {
     this.background?.dispose();
     this.background = undefined;
     this.backgroundKey = '';
+    this.chrome.clear();
+    this.chromeKey = '';
     this.scene.background = new THREE.Color(0x000000);
   }
 

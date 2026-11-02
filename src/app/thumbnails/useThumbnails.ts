@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Engine, holdTime } from '../../engine';
 import type { Presentation, Slide } from '../../core/model/types';
 import { styledSlide } from '../../core/templates';
+import { deckChrome, type SlideChrome } from '../../core/footer';
 
 let shared: Engine | undefined;
 function engine() {
@@ -16,11 +17,14 @@ function engine() {
 let queue: Promise<unknown> = Promise.resolve();
 const cache = new Map<string, string>();
 
-/** 一页的缩略图（定格帧，即入场动画结束后的画面），按内容和风格缓存 */
-export function renderThumbnail(doc: Presentation, raw: Slide): Promise<string> {
+/**
+ * 一页的缩略图（定格帧，即入场动画结束后的画面），按内容和风格缓存。
+ * chrome 是这一页的页码、页脚、Logo（缩略图和放映画面一样带着它们）。
+ */
+export function renderThumbnail(doc: Presentation, raw: Slide, chrome?: SlideChrome): Promise<string> {
   const s = styledSlide(doc, raw);
   const { id: _id, transition: _tr, notes: _notes, ...look } = s; // 转场、备注不影响定格帧
-  const key = JSON.stringify([look, doc.theme]);
+  const key = JSON.stringify([look, doc.theme, chrome]);
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
   const job = queue.then(async () => {
@@ -28,7 +32,7 @@ export function renderThumbnail(doc: Presentation, raw: Slide): Promise<string> 
     if (again) return again;
     const e = engine();
     const plan = { main: { slide: s, t: holdTime(s.duration), fade: 1 } };
-    await e.prepare(plan, doc.theme);
+    await e.prepare(plan, doc.theme, () => chrome);
     e.renderPlan(plan);
     const url = e.canvas.toDataURL('image/jpeg', 0.8);
     cache.set(key, url);
@@ -45,9 +49,10 @@ export function useThumbnails(doc: Presentation) {
     let cancelled = false;
     const timer = setTimeout(async () => {
       const next: Record<string, string> = {};
+      const chrome = deckChrome(doc);
       for (const s of doc.slides) {
         if (cancelled) return;
-        next[s.id] = await renderThumbnail(doc, s);
+        next[s.id] = await renderThumbnail(doc, s, chrome(s.id));
       }
       if (!cancelled) setThumbs(next);
     }, 400);

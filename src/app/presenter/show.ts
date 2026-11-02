@@ -2,6 +2,7 @@ import type { Engine } from '../../engine';
 import type { Presentation, Slide, TransitionSpec } from '../../core/model/types';
 import { fadeAt, manualEntryTime, planManualTransition, type FramePlan } from '../../core/timeline';
 import { styledSlide } from '../../core/templates';
+import { deckChrome, type ChromeLookup } from '../../core/footer';
 import { MusicPlayer } from '../../services/audio/soundtrack';
 
 /** 一次翻页：从哪页、在页内第几秒离开，到哪页，用什么转场 */
@@ -28,6 +29,8 @@ export type ShowListener = (index: number) => void;
  */
 export class Show {
   readonly slides: Slide[];
+  /** 每一页的页码、页脚、Logo */
+  private readonly chrome: ChromeLookup;
   private engines: Engine[] = [];
   private index: number;
   /** 当前页开始播放的时刻（performance.now） */
@@ -41,6 +44,7 @@ export class Show {
 
   constructor(private readonly doc: Presentation, start: number) {
     this.slides = doc.slides.map((s) => styledSlide(doc, s));
+    this.chrome = deckChrome(doc);
     this.index = Math.max(0, Math.min(this.slides.length - 1, start));
   }
 
@@ -55,7 +59,7 @@ export class Show {
   /** 开始放映：准备第一页，准备好以后开始计时、播放背景音乐 */
   async begin(engines: Engine[]) {
     this.engines = [...engines];
-    await Promise.all(this.engines.map((e) => e.prepare(this.single(this.index, 0), this.doc.theme)));
+    await Promise.all(this.engines.map((e) => e.prepare(this.single(this.index, 0), this.doc.theme, this.chrome)));
     this.t0 = performance.now();
     this.loaded = true;
     if (this.doc.music) this.music.play(this.doc.music).catch(() => {}); // 音乐出错不影响放映
@@ -67,7 +71,7 @@ export class Show {
    */
   async attach(engine: Engine) {
     const plan = this.turn ? planManualTransition(this.turn.from, this.turn.fromT, this.turn.to, 0, this.turn.spec)! : this.single(this.index, 0);
-    await engine.prepare(plan, this.doc.theme);
+    await engine.prepare(plan, this.doc.theme, this.chrome);
     if (!this.engines.includes(engine)) this.engines.push(engine);
   }
 
@@ -87,7 +91,7 @@ export class Show {
     const turn: Turn = { from: this.slides[this.index], fromT: (now - this.t0) / 1000, to: this.slides[next], toIndex: next, spec, start: 0 };
     this.turn = turn;
     const plan = planManualTransition(turn.from, turn.fromT, turn.to, 0, spec)!;
-    void Promise.all(this.engines.map((e) => e.prepare(plan, this.doc.theme))).then(() => {
+    void Promise.all(this.engines.map((e) => e.prepare(plan, this.doc.theme, this.chrome))).then(() => {
       // 准备场景期间上一页一直在播，转场从它此刻的画面接上
       const ready = performance.now();
       turn.fromT += (ready - now) / 1000;

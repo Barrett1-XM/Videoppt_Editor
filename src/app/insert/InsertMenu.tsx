@@ -5,6 +5,7 @@ import {
 } from '../../core/objects';
 import { useEditorStore } from '../state/EditorContext';
 import { textEditing } from '../state/textEditing';
+import { dialogs } from '../state/dialogs';
 import { insertAtCenter, insertImageFile } from '../actions/objects';
 import { Popover } from '../ui/Popover';
 import { Icon } from '../ui/Icon';
@@ -92,6 +93,11 @@ export function InsertMenu() {
             <button className="btn small" onClick={() => { setOpen(false); setLibrary(true); }}><Icon name="icons" size={14} />图标库</button>
           </div>
           <p className="hint">图片也可以直接拖进画面，或者复制后按 Ctrl+V 粘贴。</p>
+
+          <p className="popover-title">每一页</p>
+          <div className="insert-actions">
+            <button className="btn small" onClick={() => { setOpen(false); dialogs.open('footer'); }}><Icon name="hash" size={14} />页码和页脚…</button>
+          </div>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = '';

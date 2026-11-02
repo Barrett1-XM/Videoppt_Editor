@@ -1,5 +1,7 @@
 import type { Command } from './types';
-import type { MusicSpec, Presentation } from '../model/types';
+import type { DeckFooter, MusicSpec, Presentation } from '../model/types';
+import { normalizeFooter } from '../footer/footer';
+import { mapSlide } from './helpers';
 import { normalizePace } from '../motion/motion';
 import { normalizeMusic } from '../music/catalog';
 import { normalizeFontId, normalizeLookId } from '../looks/catalog';
@@ -67,6 +69,33 @@ export function setMusic(music: MusicSpec | undefined): Command {
       const { music: _old, ...rest } = doc;
       return next ? { ...rest, music: next } : rest;
     },
+  };
+}
+
+/** 页码、页脚、Logo（undefined = 都不显示）。输入页脚文字时连续修改合并为一步撤销 */
+export function setFooter(footer: DeckFooter | undefined): Command {
+  return {
+    label: '修改页码页脚',
+    mergeKey: 'footer',
+    run: (doc) => {
+      const next = normalizeFooter(footer);
+      if (JSON.stringify(next) === JSON.stringify(doc.footer)) return doc;
+      const { footer: _old, ...rest } = doc;
+      return next ? { ...rest, footer: next } : rest;
+    },
+  };
+}
+
+/** 这几页显示或不显示页码、页脚、Logo */
+export function setFooterHidden(ids: readonly string[], hidden: boolean): Command {
+  return {
+    label: hidden ? '这页不显示页脚' : '这页显示页脚',
+    run: (doc) =>
+      ids.reduce((d, id) => mapSlide(d, id, (s) => {
+        if (!!s.hideFooter === hidden) return s;
+        const { hideFooter: _old, ...rest } = s;
+        return hidden ? { ...rest, hideFooter: true } : rest;
+      }), doc),
   };
 }
 

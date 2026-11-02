@@ -9,6 +9,7 @@ import { normalizeMusic } from '../music/catalog';
 import { normalizeObjects } from '../objects/normalize';
 import { normalizeBackground } from '../background/background';
 import { normalizeNotes } from './notes';
+import { normalizeFooter } from '../footer/footer';
 import { TemplateCatalog } from '../templates/catalog';
 import { normalizeFontId, normalizeLookId } from '../looks/catalog';
 import type { Presentation, Slide, Theme } from './types';
@@ -69,6 +70,7 @@ export function normalizePresentation(p: Presentation): Presentation {
     if (background) slide.background = background;
     const notes = normalizeNotes(s.notes);
     if (notes) slide.notes = notes;
+    if (s.hideFooter === true) slide.hideFooter = true;
     return slide;
   });
   const doc: Presentation = {
@@ -82,5 +84,7 @@ export function normalizePresentation(p: Presentation): Presentation {
   if (TemplateCatalog.get(p.templateId)) doc.templateId = p.templateId;
   const music = normalizeMusic(p.music);
   if (music) doc.music = music;
+  const footer = normalizeFooter(p.footer);
+  if (footer) doc.footer = footer;
   return doc;
 }

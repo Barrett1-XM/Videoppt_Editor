@@ -1,6 +1,7 @@
 import type { Presentation } from '../../core/model/types';
 import { Engine, frameCount } from '../../engine';
 import { planSlideFrame } from '../../core/timeline';
+import { deckChrome } from '../../core/footer';
 import { totalDuration } from '../../core/model/queries';
 import { pickAudioConfig, pickFormat } from './encoders';
 import { encodeAudio } from './audioEncoding';
@@ -62,6 +63,7 @@ export async function exportVideo(doc: Presentation, o: ExportOptions): Promise<
   canvas.width = o.width;
   canvas.height = o.height;
   const engine = new Engine(canvas, o.width, o.height, { preserveDrawingBuffer: true });
+  const chrome = deckChrome(doc);
   const total = doc.slides.reduce((n, s) => n + frameCount(s.duration, o.fps), 0);
   let frame = 0;
   try {
@@ -75,7 +77,7 @@ export async function exportVideo(doc: Presentation, o: ExportOptions): Promise<
         // 只在画面里的页面变了（翻页、转场开始/结束）时准备场景
         const want = `${plan.main.slide.id}|${plan.from?.slide.id ?? ''}`;
         if (want !== prepared) {
-          await engine.prepare(plan, doc.theme);
+          await engine.prepare(plan, doc.theme, chrome);
           prepared = want;
         }
         engine.renderPlan(plan);

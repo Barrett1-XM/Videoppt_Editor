@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { insertSlide, replaceDocument } from '../core/commands';
 import { indexOfSlide } from '../core/model/queries';
 import { useDocument, useEditorStore, useSelectedSlide } from './state/EditorContext';
@@ -16,18 +16,19 @@ import { OutlineDialog } from './dialogs/OutlineDialog';
 import { ExportDialog } from './dialogs/ExportDialog';
 import { MusicDialog } from './dialogs/MusicDialog';
 import { TemplateGallery } from './dialogs/TemplateGallery';
+import { FooterDialog } from './dialogs/FooterDialog';
+import { dialogs, type DialogName } from './state/dialogs';
 import { Presenter } from './presenter/Presenter';
 import { PresenterConsole } from './presenter/PresenterConsole';
 import type { PresentMode } from './layout/PresentButton';
-
-type Dialog = null | 'templates' | 'add' | 'outline' | 'music' | 'export';
 
 /** 应用外壳：只负责布局和对话框开关，具体功能都在各自的组件里 */
 export function App() {
   const store = useEditorStore();
   const doc = useDocument();
   const slide = useSelectedSlide();
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [dialog, setDialog] = useState<DialogName | null>(null);
+  useEffect(() => dialogs.onOpen(setDialog), []);
   const [show, setShow] = useState<{ start: number; console: boolean } | null>(null);
 
   const present = useCallback((mode: PresentMode = 'current') => {
@@ -60,6 +61,7 @@ export function App() {
       {dialog === 'templates' && <TemplateGallery onClose={() => setDialog(null)} />}
       {dialog === 'music' && <MusicDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog doc={doc} onClose={() => setDialog(null)} />}
+      {dialog === 'footer' && <FooterDialog onClose={() => setDialog(null)} />}
       {show && !show.console && <Presenter doc={doc} start={show.start} onExit={() => setShow(null)} />}
       {show?.console && <PresenterConsole doc={doc} start={show.start} onExit={() => setShow(null)} />}
     </div>
