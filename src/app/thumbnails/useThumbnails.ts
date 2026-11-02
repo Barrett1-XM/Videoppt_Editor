@@ -3,6 +3,10 @@ import { Engine, holdTime } from '../../engine';
 import type { Presentation, Slide } from '../../core/model/types';
 import { styledSlide } from '../../core/templates';
 import { deckChrome, type SlideChrome } from '../../core/footer';
+import { deckAspect, framePixels } from '../../core/layout/aspect';
+
+/** 缩略图是成片的 1/5（16:9 时 384 × 216） */
+const THUMB_SCALE = 0.2;
 
 let shared: Engine | undefined;
 function engine() {
@@ -24,13 +28,16 @@ const cache = new Map<string, string>();
 export function renderThumbnail(doc: Presentation, raw: Slide, chrome?: SlideChrome): Promise<string> {
   const s = styledSlide(doc, raw);
   const { id: _id, transition: _tr, notes: _notes, ...look } = s; // 转场、备注不影响定格帧
-  const key = JSON.stringify([look, doc.theme, chrome]);
+  const aspect = deckAspect(doc);
+  const key = JSON.stringify([look, doc.theme, chrome, aspect]);
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
   const job = queue.then(async () => {
     const again = cache.get(key);
     if (again) return again;
     const e = engine();
+    const { width, height } = framePixels(aspect, THUMB_SCALE);
+    if (e.canvas.width !== width || e.canvas.height !== height) e.setSize(width, height);
     const plan = { main: { slide: s, t: holdTime(s.duration), fade: 1 } };
     await e.prepare(plan, doc.theme, () => chrome);
     e.renderPlan(plan);

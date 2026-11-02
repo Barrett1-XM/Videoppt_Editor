@@ -1,4 +1,5 @@
 import { STAGE } from '../../../core/layout/stage';
+import { stageFrame } from '../../../core/layout/aspect';
 import { parseCss } from '../../../core/objects/table';
 
 /**
@@ -67,6 +68,25 @@ export const EMU_PER_UNIT = SLIDE_W / STAGE.w;
 export const PT_PER_UNIT = 540 / STAGE.h;
 
 export const emu = (units: number) => Math.round(units * EMU_PER_UNIT);
+
+/**
+ * PowerPoint 的页面：大小（EMU）和页面左上角在舞台坐标里的位置。
+ * 画面比例不是 16:9 时页面相应变宽或变高，16:9 的设计区在正中间（见 core/layout/aspect.ts）。
+ */
+export interface PptxPage {
+  cx: number;
+  cy: number;
+  left: number;
+  top: number;
+}
+
+export function pptxPage(ratio: number): PptxPage {
+  const f = stageFrame(ratio);
+  return { cx: emu(f.w), cy: emu(f.h), left: -f.w / 2, top: f.h / 2 };
+}
+
+/** 舞台上的点（中心原点、y 向上）→ 页面上的 EMU（左上角原点、y 向下） */
+export const pagePoint = (page: PptxPage, x: number, y: number): [number, number] => [emu(x - page.left), emu(page.top - y)];
 /** 字号（DrawingML 用百分之一磅） */
 export const fontSize = (units: number) => Math.max(100, Math.round(units * PT_PER_UNIT * 100));
 /** 角度（DrawingML 用六万分之一度，顺时针为正，和舞台的 rotation 一致） */
@@ -76,18 +96,19 @@ export const angle = (deg: number) => Math.round((((deg % 360) + 360) % 360) * 6
  * 元素框（舞台坐标：中心点、y 向上）→ PowerPoint 的位置和大小（左上角、y 向下）。
  * 旋转绕框的中心，两边一致，所以旋转的元素直接带上 rot 就行。
  */
-export function frame(o: { x: number; y: number; w: number; h: number }) {
+export function frame(o: { x: number; y: number; w: number; h: number }, page: PptxPage) {
+  const [x, y] = pagePoint(page, o.x - o.w / 2, o.y + o.h / 2);
   return {
-    x: emu(o.x - o.w / 2 + STAGE.w / 2),
-    y: emu(STAGE.h / 2 - (o.y + o.h / 2)),
+    x,
+    y,
     cx: Math.max(1, emu(o.w)),
     cy: Math.max(1, emu(o.h)),
   };
 }
 
 /** <a:xfrm>：位置、大小、旋转、翻转 */
-export function xfrm(o: { x: number; y: number; w: number; h: number }, rotation = 0, flip: { h?: boolean; v?: boolean } = {}, tag = 'a:xfrm') {
-  const f = frame(o);
+export function xfrm(o: { x: number; y: number; w: number; h: number }, page: PptxPage, rotation = 0, flip: { h?: boolean; v?: boolean } = {}, tag = 'a:xfrm') {
+  const f = frame(o, page);
   const attrs = [rotation ? ` rot="${angle(rotation)}"` : '', flip.h ? ' flipH="1"' : '', flip.v ? ' flipV="1"' : ''].join('');
   return `<${tag}${attrs}><a:off x="${f.x}" y="${f.y}"/><a:ext cx="${f.cx}" cy="${f.cy}"/></${tag}>`;
 }

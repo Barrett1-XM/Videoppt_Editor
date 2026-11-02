@@ -77,11 +77,11 @@ export async function diagramXml(o: DiagramObject, ctx: SlideContext): Promise<S
     const line = translucent ? `<a:ln w="${emu(0.025)}">${solidFill(fill, opacity)}</a:ln>` : '<a:ln><a:noFill/></a:ln>';
     const name = item?.text?.trim() || `第 ${node.index + 1} 项`;
     const xml = `<p:sp><p:nvSpPr>${nonVisual({ name }, ctx)}<p:cNvSpPr/><p:nvPr/></p:nvSpPr>`
-      + `<p:spPr>${xfrm(box, box.rotation)}${geom}${shapeFill}${line}</p:spPr>`
+      + `<p:spPr>${xfrm(box, ctx.page, box.rotation)}${geom}${shapeFill}${line}</p:spPr>`
       + `${textBody(rt, base, { ...ctx, opacity }, { anchor: 'ctr', inset })}</p:sp>`;
-    shapes.push({ xml, bounds: boundsOf(box) });
+    shapes.push({ xml, bounds: boundsOf(box, ctx.page) });
   }
-  if (!shapes.length) return { xml: '', bounds: boundsOf({ x: o.x, y: o.y, w: o.w, h: o.h, rotation: 0 }) };
+  if (!shapes.length) return { xml: '', bounds: boundsOf({ x: o.x, y: o.y, w: o.w, h: o.h, rotation: 0 }, ctx.page) };
   return groupXml(shapes, ctx, o.name ?? '智能图示');
 }
 
@@ -116,7 +116,7 @@ function linkXml(o: DiagramObject, link: DiagramLink, color: string, size: numbe
   const width = Math.max(0.01, size * 0.1);
   const tail = link.arrow ? '<a:tailEnd type="triangle" w="med" len="med"/>' : '';
   const xml = `<p:sp><p:nvSpPr>${nonVisual({ name: '连接线' }, ctx)}<p:cNvSpPr/><p:nvPr/></p:nvSpPr>`
-    + `<p:spPr>${xfrm(box, box.rotation)}${customGeometry([{ d: d(rect.x, rect.y), fill: false }], rect.w, rect.h)}<a:noFill/>`
+    + `<p:spPr>${xfrm(box, ctx.page, box.rotation)}${customGeometry([{ d: d(rect.x, rect.y), fill: false }], rect.w, rect.h)}<a:noFill/>`
     + `<a:ln w="${emu(width)}" cap="rnd">${solidFill(color, opacity)}<a:round/>${tail}</a:ln></p:spPr></p:sp>`;
-  return { xml, bounds: boundsOf(box) };
+  return { xml, bounds: boundsOf(box, ctx.page) };
 }

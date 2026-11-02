@@ -5,6 +5,7 @@ import { useThumbnails } from '../thumbnails/useThumbnails';
 import { Icon } from '../ui/Icon';
 import { Show, turnKey } from './show';
 import { fitEngine } from './Presenter';
+import { deckAspect } from '../../core/layout/aspect';
 
 /** 观众窗口的状态：开着；被浏览器拦截了；被关掉了 */
 type Audience = 'open' | 'blocked' | 'closed';
@@ -74,10 +75,11 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
 
   useEffect(() => {
     const canvas = canvasRef.current!;
+    const ratio = deckAspect(doc);
     const engine = new Engine(canvas, 1280, 720);
-    const resize = () => fitEngine(engine, canvas);
+    const resize = () => fitEngine(engine, canvas, ratio);
     const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
+    ro.observe(canvas.parentElement!);
     resize();
 
     const show = new Show(doc, start);
@@ -107,14 +109,14 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
       d.title = `${doc.title} · 放映`;
       d.body.replaceChildren();
       const style = d.createElement('style');
-      style.textContent = 'html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%;cursor:pointer}';
+      style.textContent = 'html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:grid;place-items:center}canvas{display:block;cursor:pointer}';
       d.head.append(style);
       const c = d.createElement('canvas');
       d.body.append(c);
       const e = new Engine(c, 1280, 720);
       audienceEngine = e;
-      fitEngine(e, c, w);
-      w.addEventListener('resize', () => fitEngine(e, c, w));
+      fitEngine(e, c, ratio, w);
+      w.addEventListener('resize', () => fitEngine(e, c, ratio, w));
       w.addEventListener('keydown', onKey);
       // 观众窗口里单击翻页，双击全屏（拖到投影仪上以后双击一下就行）
       c.addEventListener('click', (ev) => go(ev.clientX < w.innerWidth * 0.2 ? -1 : 1));

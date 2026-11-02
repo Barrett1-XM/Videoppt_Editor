@@ -1,6 +1,7 @@
 /* 全屏放映（永远是黑底） */
-.presenter { position: fixed; inset: 0; z-index: var(--z-presenter); background: var(--color-screen); cursor: pointer; }
-.presenter canvas { width: 100%; height: 100%; display: block; }
+.presenter { position: fixed; inset: 0; z-index: var(--z-presenter); display: grid; place-items: center; background: var(--color-screen); cursor: pointer; }
+/* 画布的大小由 fitEngine 按演示的画面比例设置（多出来的地方是黑边） */
+.presenter canvas { display: block; }
 .presenter-hint {
   position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); pointer-events: none;
   padding: 6px 14px; border-radius: var(--radius-full); font-size: var(--text-xs);
@@ -43,8 +44,8 @@
 
 .console-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: var(--space-6); padding: var(--space-6); }
 .console-current { display: flex; flex-direction: column; min-height: 0; gap: var(--space-4); }
-.console-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100% - 64px); margin: auto 0; border-radius: var(--radius-md); overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / .1); }
-.console-screen canvas { width: 100%; height: 100%; display: block; }
+.console-screen { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: var(--slide-aspect, 16 / 9); max-height: calc(100% - 64px); margin: auto 0; border-radius: var(--radius-md); overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / .1); }
+.console-screen canvas { display: block; }
 .console-nav { display: flex; align-items: center; justify-content: center; gap: var(--space-6); }
 .console-nav button {
   display: inline-flex; align-items: center; gap: var(--space-2); height: 44px; padding: 0 var(--space-6); border-radius: var(--radius-full);
@@ -59,7 +60,7 @@
 .console-side { display: flex; flex-direction: column; gap: var(--space-5); min-height: 0; }
 .console-label { margin: 0 0 var(--space-2); font-size: var(--text-xs); letter-spacing: .08em; color: rgb(255 255 255 / .5); }
 .console-next img, .console-thumb-empty {
-  display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm);
+  display: grid; place-items: center; width: 100%; aspect-ratio: var(--slide-aspect, 16 / 9); border-radius: var(--radius-sm);
   background: rgb(255 255 255 / .04); box-shadow: 0 0 0 1px rgb(255 255 255 / .1); color: rgb(255 255 255 / .4);
 }
 .console-notes { flex: 1; min-height: 0; display: flex; flex-direction: column; }

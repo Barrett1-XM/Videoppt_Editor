@@ -1,11 +1,13 @@
 import type { Presentation } from '../../core/model/types';
+import { deckAspect, framePixels, stageFrame } from '../../core/layout/aspect';
+import { STAGE } from '../../core/layout/stage';
 import { wrapText } from '../../engine/kit/text';
 import { buildPdf, type PdfPage } from './pdf';
 import { canvasJpeg, renderStills } from './stills';
 
 /**
  * 导出 PDF：
- * - slides：一页一张幻灯片（16:9），适合发给评委、打印、在没有本软件的电脑上翻看；
+ * - slides：一页一张幻灯片（按演示的画面比例），适合发给评委、打印、在没有本软件的电脑上翻看；
  * - notes：备注页（A4 竖版），上面是幻灯片、下面是演讲备注，适合排练和打印讲稿。
  *
  * 画面是在浏览器里渲染好的图片，所以和放映时停住的画面完全一样（字体、光效、图示都在）；
@@ -15,7 +17,7 @@ export type PdfLayout = 'slides' | 'notes';
 
 export interface PdfOptions {
   layout: PdfLayout;
-  /** 幻灯片画面的像素宽度（高度按 16:9） */
+  /** 画面的清晰度：16:9 时的像素宽度（缺省 1920），其他画面比例按同样的清晰度换算 */
   width?: number;
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
@@ -23,8 +25,8 @@ export interface PdfOptions {
 
 const CREATOR = '发布会级演示编辑器';
 
-/** 16:9 页面：13.333 × 7.5 英寸，和 PowerPoint 的宽屏一样 */
-const SLIDE_PAGE = { w: 960, h: 540 };
+/** 每个舞台单位多少点：16:9 的页面是 960 × 540 点（13.333 × 7.5 英寸），和 PowerPoint 的宽屏一样 */
+const PT_PER_UNIT = 960 / STAGE.w;
 /** A4 竖版（点） */
 const A4 = { w: 595.28, h: 841.89 };
 /** 备注页的边距（点） */
@@ -34,8 +36,10 @@ const NOTE_SCALE = 200 / 72;
 
 export async function exportPdf(doc: Presentation, o: PdfOptions): Promise<Blob> {
   if (!doc.slides.length) throw new Error('演示里还没有页面');
-  const width = o.width ?? 1920;
-  const height = Math.round((width * 9) / 16);
+  const ratio = deckAspect(doc);
+  const { width, height } = framePixels(ratio, (o.width ?? 1920) / 1920);
+  const frame = stageFrame(ratio);
+  const page = { w: frame.w * PT_PER_UNIT, h: frame.h * PT_PER_UNIT };
   // 渲染画面占进度的大头；备注页排版很快
   const stills = await renderStills(doc, {
     width, height, signal: o.signal,
@@ -45,8 +49,8 @@ export async function exportPdf(doc: Presentation, o: PdfOptions): Promise<Blob>
   let pages: PdfPage[];
   if (o.layout === 'slides') {
     pages = stills.map((s) => ({
-      width: SLIDE_PAGE.w, height: SLIDE_PAGE.h,
-      images: [{ jpeg: s.jpeg, pxW: width, pxH: height, x: 0, y: 0, w: SLIDE_PAGE.w, h: SLIDE_PAGE.h }],
+      width: page.w, height: page.h,
+      images: [{ jpeg: s.jpeg, pxW: width, pxH: height, x: 0, y: 0, w: page.w, h: page.h }],
     }));
   } else {
     pages = [];
@@ -72,7 +76,7 @@ const NOTE_LINE = 1.65;
  */
 async function notesPages(jpeg: Uint8Array, pxW: number, pxH: number, n: number, count: number, notes: string): Promise<PdfPage[]> {
   const slideW = A4.w - MARGIN * 2;
-  const slideH = (slideW * 9) / 16;
+  const slideH = (slideW * pxH) / pxW;
   const textTop = MARGIN + slideH + 30;
 
   const canvas = document.createElement('canvas');

@@ -25,12 +25,12 @@ export async function chartXml(o: ChartObject, ctx: SlideContext): Promise<Shape
   ctx.charts.push({ path, xml: chartSpace(o, ctx), workbook: workbook(o) });
   const rId = ctx.rels.add(REL.chart, `../charts/chart${index}.xml`);
   const box = { x: o.x, y: o.y, w: o.w, h: o.h, rotation: o.rotation ?? 0 };
-  const f = frame(box);
+  const f = frame(box, ctx.page);
   const rot = box.rotation ? ` rot="${angle(box.rotation)}"` : '';
   const xml = `<p:graphicFrame><p:nvGraphicFramePr>${nonVisual(o, ctx)}<p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>`
     + `<p:xfrm${rot}><a:off x="${f.x}" y="${f.y}"/><a:ext cx="${f.cx}" cy="${f.cy}"/></p:xfrm>`
     + `<a:graphic><a:graphicData uri="${NS.c}"><c:chart xmlns:c="${NS.c}" r:id="${rId}"/></a:graphicData></a:graphic></p:graphicFrame>`;
-  return { xml, bounds: boundsOf(box) };
+  return { xml, bounds: boundsOf(box, ctx.page) };
 }
 
 /** 图表部件 ppt/charts/chartN.xml 的关系：只有嵌入的工作簿 */

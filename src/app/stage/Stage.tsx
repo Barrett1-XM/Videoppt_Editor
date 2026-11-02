@@ -14,6 +14,7 @@ import { Icon } from '../ui/Icon';
 import { useEditorStore } from '../state/EditorContext';
 import { insertImageFile } from '../actions/objects';
 import { RenderQuality } from './renderQuality';
+import { deckAspect } from '../../core/layout/aspect';
 
 /** 时间轴展开状态记在本机（只是个人习惯，不属于文档） */
 const TIMELINE_KEY = 'vppt.timeline';
@@ -49,6 +50,10 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   const redraw = useRef(true);
   redraw.current = true;
 
+  /** 按画布宽度和画面比例重设渲染尺寸 */
+  const resizeRef = useRef<() => void>(() => {});
+  const aspect = deckAspect(doc);
+
   useEffect(() => {
     const canvas = canvasRef.current!;
     const engine = new Engine(canvas, 960, 540);
@@ -57,9 +62,10 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     const resize = () => {
       const w = wrapRef.current!.clientWidth;
       const k = Math.min(window.devicePixelRatio || 1, 2) * quality.scale;
-      engine.setSize(Math.round(w * k), Math.round((w * 9) / 16 * k));
+      engine.setSize(Math.round(w * k), Math.round((w / deckAspect(docRef.current.doc)) * k));
       redraw.current = true;
     };
+    resizeRef.current = resize;
     const ro = new ResizeObserver(resize);
     ro.observe(wrapRef.current!);
     let raf = 0;
@@ -88,6 +94,9 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); engine.dispose(); };
   }, []);
+
+  // 换了画面比例：画布的形状由 CSS 变量改好了，渲染尺寸跟着改
+  useEffect(() => resizeRef.current(), [aspect]);
 
   // 这一页（和转场的上一页）的实际内容与风格。只有它变了才需要重新准备场景；
   // 引擎会判断是重建场景，还是只同步布局、动画、镜头（拖动元素时很轻）

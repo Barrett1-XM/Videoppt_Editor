@@ -14,7 +14,7 @@
 .scene-card.on .scene-num { color: var(--color-accent-text); }
 .scene-body { position: relative; flex: 1; min-width: 0; }
 .thumb {
-  aspect-ratio: 16/9; border-radius: var(--radius-md); overflow: hidden; background: var(--color-screen);
+  aspect-ratio: var(--slide-aspect, 16 / 9); border-radius: var(--radius-md); overflow: hidden; background: var(--color-screen);
   box-shadow: 0 0 0 1px var(--color-border), var(--shadow-xs);
   transition: box-shadow var(--duration-fast) var(--ease);
 }

@@ -21,6 +21,7 @@ import { AiDeckDialog } from './ai/AiDeckDialog';
 import { AiChartDialog } from './ai/AiChartDialog';
 import { AiSettingsDialog } from './ai/AiSettingsDialog';
 import { dialogs, type DialogName } from './state/dialogs';
+import { useSlideAspect } from './state/useSlideAspect';
 import { Presenter } from './presenter/Presenter';
 import { PresenterConsole } from './presenter/PresenterConsole';
 import type { PresentMode } from './layout/PresentButton';
@@ -30,6 +31,7 @@ export function App() {
   const store = useEditorStore();
   const doc = useDocument();
   const slide = useSelectedSlide();
+  useSlideAspect(doc.aspect);
   const [dialog, setDialog] = useState<DialogName | null>(null);
   // 从别的对话框里打开"AI 设置"时，设置完回到原来的对话框
   const current = useRef<DialogName | null>(null);

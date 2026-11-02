@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Presentation } from '../../core/model/types';
 import { totalDuration } from '../../core/model/queries';
+import { deckAspect, framePixels } from '../../core/layout/aspect';
 import { exportVideo, isVideoExportSupported } from '../../services/export/VideoExporter';
 import { exportPdf, type PdfLayout } from '../../services/export/PdfExporter';
 import { exportPptx, type PptxMode } from '../../services/export/pptx/PptxExporter';
@@ -22,8 +23,9 @@ const FORMATS: { id: Format; label: string; note: string }[] = [
   { id: 'video', label: '视频', note: 'MP4，带动画和转场，发朋友圈、自动播放' },
 ];
 
-const VIDEO_SIZES = { '1080': [1920, 1080], '720': [1280, 720] } as const;
-type VideoSize = keyof typeof VIDEO_SIZES;
+/** 视频清晰度：相对 1080p 成片的倍数（画面比例不是 16:9 时按同样的清晰度换算尺寸） */
+const VIDEO_SCALES = { '1080': 1, '720': 2 / 3 } as const;
+type VideoSize = keyof typeof VIDEO_SCALES;
 
 interface Result {
   blob: Blob;
@@ -47,6 +49,10 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
   const abort = useRef<AbortController>();
   const busy = progress !== null;
   const name = doc.title || '演示';
+  const videoPx = (size: VideoSize) => {
+    const { width, height } = framePixels(deckAspect(doc), VIDEO_SCALES[size]);
+    return `${width}×${height}`;
+  };
   const hasNotes = doc.slides.some((s) => s.notes?.trim());
 
   const supported = format === 'video' ? isVideoExportSupported() : format === 'show' ? isShowFileSupported() : true;
@@ -66,8 +72,7 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
       let r: Result;
       switch (format) {
         case 'video': {
-          const [width, height] = VIDEO_SIZES[videoSize];
-          const v = await exportVideo(doc, { width, height, fps: 30, ...common });
+          const v = await exportVideo(doc, { ...framePixels(deckAspect(doc), VIDEO_SCALES[videoSize]), fps: 30, ...common });
           r = { blob: v.blob, filename: `${name}.${v.extension}`, url: URL.createObjectURL(v.blob), warnings: v.warnings };
           if (v.extension === 'webm') r.warnings.push('这个浏览器没有 H.264 编码器，已导出为 WebM。用 Chrome 或 Edge 可以导出 MP4。');
           break;
@@ -109,8 +114,8 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
           {!isVideoExportSupported() && <p className="warn">当前浏览器不支持视频编码（WebCodecs），请用新版 Chrome 或 Edge 打开再导出。</p>}
           <p className="hint">共 {doc.slides.length} 页、{Math.round(totalDuration(doc))} 秒，30 帧/秒。</p>
           <Choice<VideoSize> label="清晰度" value={videoSize} disabled={busy} onChange={setVideoSize} options={[
-            { id: '1080', label: '1080p 高清', note: '1920×1080，适合投屏和发布' },
-            { id: '720', label: '720p', note: '1280×720，导出更快' },
+            { id: '1080', label: '1080p 高清', note: `${videoPx('1080')}，适合投屏和发布` },
+            { id: '720', label: '720p', note: `${videoPx('720')}，导出更快` },
           ]} />
         </>
       )}

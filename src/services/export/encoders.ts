@@ -29,7 +29,8 @@ export interface VideoFormat {
 const mp4: VideoFormat = {
   id: 'mp4',
   extension: 'mp4',
-  codecs: ['avc1.640028', 'avc1.4d0028', 'avc1.42002a'],
+  // 先用 4.0 级（1080p，兼容性最好）；超宽屏、4:3 高清的画面比 1080p 大，4.0 级放不下时用 5.1 级
+  codecs: ['avc1.640028', 'avc1.4d0028', 'avc1.42002a', 'avc1.640033', 'avc1.4d0033'],
   audioCodec: 'mp4a.40.2', // AAC-LC
   createSink(_codec, width, height, fps, audio) {
     const target = new Mp4Target();
@@ -51,7 +52,7 @@ const mp4: VideoFormat = {
 const webm: VideoFormat = {
   id: 'webm',
   extension: 'webm',
-  codecs: ['vp09.00.40.08', 'vp8'],
+  codecs: ['vp09.00.40.08', 'vp09.00.51.08', 'vp8'],
   audioCodec: 'opus',
   createSink(codec, width, height, fps, audio) {
     const target = new WebMTarget();
