@@ -62,6 +62,16 @@ export const STEADY: StyleKit = {
   outro: { camera: { preset: 'drift' }, transition: { preset: 'crossfade', duration: 1.2 } },
 };
 
+/**
+ * 答辩：在沉稳的基础上，章节页不用黑场、空白页（自己摆的图示、表格）也用叠化，
+ * 整场衔接平顺，评委的注意力始终在内容上。
+ */
+export const BRIEFING: StyleKit = {
+  ...STEADY,
+  section: { camera: { preset: 'drift', intensity: 0.5 }, transition: { preset: 'crossfade' } },
+  blank: { transition: { preset: 'crossfade' } },
+};
+
 /** 动感：甩镜、横移、弹出，转场用甩镜和穿越。适合潮流新品和冲刺汇报 */
 export const ENERGETIC: StyleKit = {
   title: {

@@ -17,9 +17,9 @@ import { LOOKS, findLook } from '../src/core/looks';
 describe('内置模板', () => {
   const all = TemplateCatalog.list();
 
-  it('42 套模板：发布会、路演、汇报各 8 套，活动、品牌、分享各 6 套，id 不重复', () => {
-    expect(all).toHaveLength(42);
-    const expected: Record<string, number> = { launch: 8, pitch: 8, review: 8, event: 6, brand: 6, course: 6 };
+  it('44 套模板：发布会、路演、汇报各 8 套，活动、品牌、分享各 6 套，答辩 2 套，id 不重复', () => {
+    expect(all).toHaveLength(44);
+    const expected: Record<string, number> = { launch: 8, pitch: 8, review: 8, event: 6, brand: 6, course: 6, defense: 2 };
     for (const c of TEMPLATE_CATEGORIES) expect(all.filter((t) => t.category === c.id), c.id).toHaveLength(expected[c.id]);
     expect(new Set(all.map((t) => t.id)).size).toBe(all.length);
   });
@@ -78,6 +78,43 @@ describe('内置模板', () => {
       expect(checked.slides).toHaveLength(t.slides.length);
       expect(checked.theme).toEqual(t.theme);
       expect(checked.music).toEqual(t.music);
+      expect(checked.footer).toEqual(t.footer);
+    }
+  });
+
+  it('模板页面带的自由元素、备注原样进入新演示：元素经过规范化后不变，id 每次新建都不同', () => {
+    for (const t of all) {
+      const a = presentationFromTemplate(t), b = presentationFromTemplate(t);
+      const checked = normalizePresentation(structuredClone(a));
+      t.slides.forEach((s, i) => {
+        const where = `${t.id}#${i + 1}`;
+        expect(checked.slides[i].notes, where).toBe(s.notes);
+        const objects = checked.slides[i].objects ?? [];
+        expect(objects.length, where).toBe(s.objects?.length ?? 0);
+        objects.forEach((o, k) => {
+          const { id: _id, ...rest } = o;
+          const { id: _src, ...want } = s.objects![k];
+          expect(rest, `${where}/${o.kind}`).toEqual(want);
+          expect(o.id).not.toBe(b.slides[i].objects![k].id);
+        });
+      });
+    }
+  });
+
+  it('答辩模板：每页都有讲稿备注，页码常驻，动效克制；空白页都有标题，内容不超出画面', () => {
+    for (const t of all.filter((x) => x.category === 'defense')) {
+      expect(t.footer?.number, t.id).toBe(true);
+      expect(['static', 'subtle'], t.id).toContain(t.theme.motion);
+      for (const [i, s] of t.slides.entries()) {
+        expect(s.notes?.trim(), `${t.id}#${i + 1}`).toBeTruthy();
+        if (s.effect !== 'blank') continue;
+        expect(s.objects?.some((o) => o.id === 'heading'), `${t.id}#${i + 1}`).toBe(true);
+        for (const o of s.objects!) {
+          const h = 'h' in o && typeof o.h === 'number' ? o.h : 0;
+          expect(Math.abs(o.x) + o.w / 2, `${t.id}#${i + 1}/${o.id}`).toBeLessThanOrEqual(5.6 - 0.3);
+          expect(Math.abs(o.y) + h / 2, `${t.id}#${i + 1}/${o.id}`).toBeLessThanOrEqual(3.15 - 0.3);
+        }
+      }
     }
   });
 });
@@ -116,6 +153,13 @@ describe('模板风格与页面设置', () => {
     const doc = samplePresentation();
     expect(styledSlide(doc, doc.slides[0])).toBe(doc.slides[0]);
     expect(applyTemplate(doc, TemplateCatalog.get('pitch-clarity')!).slides).toBe(doc.slides);
+  });
+
+  it('换成带页脚的模板不会改演示自己的页码页脚（页脚文字是内容）', () => {
+    const doc = presentationFromTemplate(TemplateCatalog.get('pitch-clarity')!);
+    expect(applyTemplate(doc, TemplateCatalog.get('defense-venture')!).footer).toBeUndefined();
+    const own = { ...doc, footer: { number: true as const } };
+    expect(applyTemplate(own, TemplateCatalog.get('defense-thesis')!).footer).toEqual({ number: true });
   });
 });
 

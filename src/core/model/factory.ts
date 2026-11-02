@@ -26,6 +26,7 @@ export function createPresentation(init: Partial<Omit<Presentation, 'schemaVersi
     slides: init.slides ?? [],
     ...(init.templateId ? { templateId: init.templateId } : {}),
     ...(init.music ? { music: init.music } : {}),
+    ...(init.footer ? { footer: init.footer } : {}),
   };
 }
 
