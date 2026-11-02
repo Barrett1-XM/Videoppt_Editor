@@ -19,7 +19,7 @@ const cache = new Map<string, string>();
 /** 一页的缩略图（定格帧，即入场动画结束后的画面），按内容和风格缓存 */
 export function renderThumbnail(doc: Presentation, raw: Slide): Promise<string> {
   const s = styledSlide(doc, raw);
-  const { id: _id, transition: _tr, ...look } = s; // 转场不影响定格帧
+  const { id: _id, transition: _tr, notes: _notes, ...look } = s; // 转场、备注不影响定格帧
   const key = JSON.stringify([look, doc.theme]);
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);

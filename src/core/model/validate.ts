@@ -8,6 +8,7 @@ import { normalizeTransition } from '../transitions/catalog';
 import { normalizeMusic } from '../music/catalog';
 import { normalizeObjects } from '../objects/normalize';
 import { normalizeBackground } from '../background/background';
+import { normalizeNotes } from './notes';
 import { TemplateCatalog } from '../templates/catalog';
 import { normalizeFontId, normalizeLookId } from '../looks/catalog';
 import type { Presentation, Slide, Theme } from './types';
@@ -66,6 +67,8 @@ export function normalizePresentation(p: Presentation): Presentation {
     if (objects) slide.objects = objects;
     const background = normalizeBackground(s.background);
     if (background) slide.background = background;
+    const notes = normalizeNotes(s.notes);
+    if (notes) slide.notes = notes;
     return slide;
   });
   const doc: Presentation = {

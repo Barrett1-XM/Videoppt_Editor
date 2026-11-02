@@ -10,6 +10,7 @@ import { textEditing } from '../state/textEditing';
 import { tableSelection } from '../state/tableSelection';
 import { chartEditing } from '../state/chartEditing';
 import { imageCropping } from '../state/imageCropping';
+import type { PresentMode } from '../layout/PresentButton';
 import { clearSelectedCells, editTableCell, hasCellSelection } from '../actions/table';
 
 /**
@@ -19,7 +20,7 @@ import { clearSelectedCells, editTableCell, hasCellSelection } from '../actions/
  * 复制、剪切、粘贴不在这里：它们要读写系统剪贴板，见 useClipboard。
  */
 export interface UiActions {
-  present(): void;
+  present(mode?: PresentMode): void;
   saveProject(): void;
 }
 
@@ -119,7 +120,9 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: 'mod+z', label: '撤销', inInputs: true, run: (s) => s.undo() },
   { keys: 'mod+shift+z|mod+y', label: '重做', inInputs: true, run: (s) => s.redo() },
   { keys: 'mod+s', label: '保存工程文件', inInputs: true, run: (_s, ui) => ui.saveProject() },
-  { keys: 'f5|mod+enter', label: '从当前页放映', inInputs: true, run: (_s, ui) => ui.present() },
+  { keys: 'f5|mod+enter', label: '从当前页放映', inInputs: true, run: (_s, ui) => ui.present('current') },
+  { keys: 'shift+f5', label: '从头放映', inInputs: true, run: (_s, ui) => ui.present('start') },
+  { keys: 'alt+f5', label: '演讲者视图', inInputs: true, run: (_s, ui) => ui.present('console') },
   { keys: 'mod+a', label: '全选', run: selectAll },
   { keys: 'mod+d', label: '复制当前页', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(duplicateSlide(id)); } },
   { keys: 'delete|backspace', label: '删除当前页', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(removeSlide(id)); } },

@@ -43,6 +43,8 @@ export interface Slide {
   objects?: SlideObject[];
   /** 这一页自己的背景（v1.5 起）。没有 = 画面风格的背景 */
   background?: SlideBackground;
+  /** 演讲备注（纯文字，v1.6 起）：只在演讲者视图里看得到，不出现在画面和视频里 */
+  notes?: string;
 }
 
 /**

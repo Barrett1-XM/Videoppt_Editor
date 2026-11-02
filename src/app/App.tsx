@@ -9,6 +9,7 @@ import { Toolbar } from './layout/Toolbar';
 import { SlidePanel } from './layout/SlidePanel';
 import { Stage } from './stage/Stage';
 import { Inspector } from './layout/Inspector';
+import { NotesPane } from './layout/NotesPane';
 import { StatusBar } from './layout/StatusBar';
 import { AddSlideDialog } from './dialogs/AddSlideDialog';
 import { OutlineDialog } from './dialogs/OutlineDialog';
@@ -16,6 +17,8 @@ import { ExportDialog } from './dialogs/ExportDialog';
 import { MusicDialog } from './dialogs/MusicDialog';
 import { TemplateGallery } from './dialogs/TemplateGallery';
 import { Presenter } from './presenter/Presenter';
+import { PresenterConsole } from './presenter/PresenterConsole';
+import type { PresentMode } from './layout/PresentButton';
 
 type Dialog = null | 'templates' | 'add' | 'outline' | 'music' | 'export';
 
@@ -25,11 +28,14 @@ export function App() {
   const doc = useDocument();
   const slide = useSelectedSlide();
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [presentFrom, setPresentFrom] = useState<number | null>(null);
+  const [show, setShow] = useState<{ start: number; console: boolean } | null>(null);
 
-  const present = useCallback(() => setPresentFrom(Math.max(0, indexOfSlide(store.getState().doc, store.getState().selectedId))), [store]);
-  useShortcuts({ present, saveProject: () => { saveProjectFile(store.getState().doc).catch(() => {}); } }, dialog === null && presentFrom === null);
-  useClipboard(dialog === null && presentFrom === null);
+  const present = useCallback((mode: PresentMode = 'current') => {
+    const { doc, selectedId } = store.getState();
+    setShow({ start: mode === 'start' ? 0 : Math.max(0, indexOfSlide(doc, selectedId)), console: mode === 'console' });
+  }, [store]);
+  useShortcuts({ present, saveProject: () => { saveProjectFile(store.getState().doc).catch(() => {}); } }, dialog === null && show === null);
+  useClipboard(dialog === null && show === null);
 
   return (
     <div className="app">
@@ -38,6 +44,7 @@ export function App() {
         <SlidePanel onAdd={() => setDialog('add')} />
         <section className="center">
           <Stage doc={doc} index={Math.max(0, indexOfSlide(doc, slide.id))} />
+          <NotesPane slide={slide} />
         </section>
         <aside className="side"><Inspector /></aside>
       </main>
@@ -53,7 +60,8 @@ export function App() {
       {dialog === 'templates' && <TemplateGallery onClose={() => setDialog(null)} />}
       {dialog === 'music' && <MusicDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog doc={doc} onClose={() => setDialog(null)} />}
-      {presentFrom !== null && <Presenter doc={doc} start={presentFrom} onExit={() => setPresentFrom(null)} />}
+      {show && !show.console && <Presenter doc={doc} start={show.start} onExit={() => setShow(null)} />}
+      {show?.console && <PresenterConsole doc={doc} start={show.start} onExit={() => setShow(null)} />}
     </div>
   );
 }

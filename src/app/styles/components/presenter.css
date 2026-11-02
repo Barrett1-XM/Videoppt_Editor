@@ -8,3 +8,70 @@
   transition: opacity .6s;
 }
 .presenter-hint.hide { opacity: 0; }
+
+/* 演讲者视图：给演讲的人看，深色界面（会议室里不刺眼） */
+.console {
+  position: fixed; inset: 0; z-index: var(--z-presenter); display: flex; flex-direction: column;
+  background: var(--color-screen); color: rgb(255 255 255 / .92); font-size: var(--text-sm);
+}
+.console button { font: inherit; cursor: pointer; }
+.console-bar {
+  display: flex; align-items: center; gap: var(--space-6); padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid rgb(255 255 255 / .08);
+}
+.console-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(255 255 255 / .6); }
+.console-timer { display: flex; align-items: center; gap: var(--space-1); }
+.console-time { font-size: 28px; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; letter-spacing: .02em; margin-right: var(--space-2); }
+.console-time.paused { color: rgb(255 255 255 / .4); }
+.console-clock { font-size: 20px; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .6); }
+.console-icon {
+  display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / .06); border: 1px solid rgb(255 255 255 / .1); color: rgb(255 255 255 / .8); font-size: var(--text-xs);
+}
+.console-icon:hover { background: rgb(255 255 255 / .12); }
+.console-end {
+  height: 34px; padding: 0 var(--space-4); border-radius: var(--radius-full);
+  background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .16); color: inherit;
+}
+.console-end:hover { background: rgb(255 255 255 / .16); }
+
+.console-banner {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-2) var(--space-6);
+  background: rgb(255 196 0 / .14); color: rgb(255 226 150); font-size: var(--text-xs);
+}
+.console-banner button { padding: 4px 12px; border-radius: var(--radius-full); border: 1px solid currentColor; background: none; color: inherit; }
+
+.console-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: var(--space-6); padding: var(--space-6); }
+.console-current { display: flex; flex-direction: column; min-height: 0; gap: var(--space-4); }
+.console-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100% - 64px); margin: auto 0; border-radius: var(--radius-md); overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / .1); }
+.console-screen canvas { width: 100%; height: 100%; display: block; }
+.console-nav { display: flex; align-items: center; justify-content: center; gap: var(--space-6); }
+.console-nav button {
+  display: inline-flex; align-items: center; gap: var(--space-2); height: 44px; padding: 0 var(--space-6); border-radius: var(--radius-full);
+  background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .14); color: inherit; font-size: var(--text-md);
+}
+.console-nav button:hover:not(:disabled) { background: rgb(255 255 255 / .16); }
+.console-nav button:disabled { opacity: .35; cursor: default; }
+.console-nav button.primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-text-on-accent); }
+.console-nav button.primary:hover { background: var(--color-accent-hover); }
+.console-page { min-width: 110px; text-align: center; color: rgb(255 255 255 / .7); font-variant-numeric: tabular-nums; }
+
+.console-side { display: flex; flex-direction: column; gap: var(--space-5); min-height: 0; }
+.console-label { margin: 0 0 var(--space-2); font-size: var(--text-xs); letter-spacing: .08em; color: rgb(255 255 255 / .5); }
+.console-next img, .console-thumb-empty {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / .04); box-shadow: 0 0 0 1px rgb(255 255 255 / .1); color: rgb(255 255 255 / .4);
+}
+.console-notes { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.console-notes-head { display: flex; align-items: center; gap: var(--space-1); }
+.console-notes-head .console-label { flex: 1; margin: 0; }
+.console-notes-body {
+  flex: 1; min-height: 0; overflow: auto; margin-top: var(--space-2); padding: var(--space-4);
+  border-radius: var(--radius-md); background: rgb(255 255 255 / .04); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.console-muted { color: rgb(255 255 255 / .4); font-size: var(--text-sm); }
+
+@media (max-width: 900px) {
+  .console-main { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+  .console-bar { gap: var(--space-3); padding: var(--space-3); }
+}
