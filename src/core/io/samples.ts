@@ -18,3 +18,11 @@ export function samplePresentation(): Presentation {
     ],
   });
 }
+
+/** 空白演示：一页标题页，标题和副标题是占位文字，其他从头开始做 */
+export function blankPresentation(): Presentation {
+  return createPresentation({
+    title: '未命名演示',
+    slides: [createSlide('title', { title: '演示标题', subtitle: '副标题 · 日期' })],
+  });
+}

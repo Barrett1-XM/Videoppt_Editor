@@ -22,11 +22,18 @@ import { clearSelectedCells, editTableCell, hasCellSelection } from '../actions/
 export interface UiActions {
   present(mode?: PresentMode): void;
   saveProject(): void;
+  /** 打开"快捷键一览" */
+  showShortcuts(): void;
 }
+
+/** 快捷键一览里的分组 */
+export type ShortcutGroup = '常用' | '页面' | '放映' | '选中元素时' | '文字格式';
+export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = ['常用', '页面', '放映', '选中元素时', '文字格式'];
 
 export interface Shortcut {
   keys: string;
   label: string;
+  group: ShortcutGroup;
   /** 光标在输入框里时是否也生效 */
   inInputs?: boolean;
   /** 生效条件，不填表示总是生效 */
@@ -72,7 +79,7 @@ const singleChart = (store: EditorStore) => {
 /** 开始编辑：表格编辑选中的那一格（没选时左上角那一格） */
 const editText = (o: NonNullable<ReturnType<typeof singleTextHolder>>) => (o.kind === 'table' ? editTableCell(o) : textEditing.start(o.id));
 
-const nudgeKeys: Shortcut[] = (
+const nudgeKeys: Omit<Shortcut, 'group'>[] = (
   [['left', -1, 0], ['right', 1, 0], ['up', 0, 1], ['down', 0, -1]] as const
 ).flatMap(([dir, x, y]) => [
   { keys: `arrow${dir}`, label: '微调位置', when: hasSelection, run: (s: EditorStore) => nudgeSelection(s, x * NUDGE, y * NUDGE) },
@@ -80,7 +87,7 @@ const nudgeKeys: Shortcut[] = (
 ]);
 
 /** 选中了页面里的东西时生效 */
-const selectionShortcuts: Shortcut[] = [
+const selectionShortcuts: Omit<Shortcut, 'group'>[] = [
   // 裁剪图片时 Esc、Enter 都是"完成裁剪"（裁剪是直接改的，随时可以撤销）
   { keys: 'escape|enter', label: '完成裁剪', when: () => !!imageCropping.get(), run: () => imageCropping.stop() },
   // 在组合里时 Esc 先退出组合（重新选中整组），再按一次才取消选择
@@ -103,7 +110,7 @@ const selectionShortcuts: Shortcut[] = [
 ];
 
 /** 文字格式：选中文本框、带字的形状时生效，直接打字时也生效 */
-const textShortcuts: Shortcut[] = [
+const textShortcuts: Omit<Shortcut, 'group'>[] = [
   { keys: 'mod+b', label: '加粗', inInputs: true, when: hasText, run: (s) => toggleTextFlag(s, 'bold') },
   { keys: 'mod+i', label: '斜体', inInputs: true, when: hasText, run: (s) => toggleTextFlag(s, 'italic') },
   { keys: 'mod+u', label: '下划线', inInputs: true, when: hasText, run: (s) => toggleTextFlag(s, 'underline') },
@@ -114,16 +121,22 @@ const textShortcuts: Shortcut[] = [
   { keys: 'mod+shift+<|mod+shift+,', label: '减小字号', inInputs: true, when: hasText, run: (s) => stepFontSize(s, -1) },
 ];
 
-export const SHORTCUTS: Shortcut[] = [
-  ...selectionShortcuts,
-  ...textShortcuts,
+const generalShortcuts: Omit<Shortcut, 'group'>[] = [
   { keys: 'mod+z', label: '撤销', inInputs: true, run: (s) => s.undo() },
   { keys: 'mod+shift+z|mod+y', label: '重做', inInputs: true, run: (s) => s.redo() },
   { keys: 'mod+s', label: '保存工程文件', inInputs: true, run: (_s, ui) => ui.saveProject() },
+  { keys: 'mod+a', label: '全选', run: selectAll },
+  { keys: '?|shift+?', label: '快捷键一览', run: (_s, ui) => ui.showShortcuts() },
+];
+
+const showShortcuts: Omit<Shortcut, 'group'>[] = [
   { keys: 'f5|mod+enter', label: '从当前页放映', inInputs: true, run: (_s, ui) => ui.present('current') },
   { keys: 'shift+f5', label: '从头放映', inInputs: true, run: (_s, ui) => ui.present('start') },
   { keys: 'alt+f5', label: '演讲者视图', inInputs: true, run: (_s, ui) => ui.present('console') },
-  { keys: 'mod+a', label: '全选', run: selectAll },
+];
+
+/** 没选中页面里的东西时，作用在当前页上 */
+const slideShortcuts: Omit<Shortcut, 'group'>[] = [
   { keys: 'mod+d', label: '复制当前页', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(duplicateSlide(id)); } },
   { keys: 'mod+shift+d', label: '复制当前页，用平滑切换进入', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(duplicateSlide(id, { morph: true })); } },
   { keys: 'delete|backspace', label: '删除当前页', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(removeSlide(id)); } },
@@ -131,6 +144,17 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: 'arrowdown', label: '下一页', run: (s) => selectAt(s, selectedIndex(s) + 1) },
   { keys: 'alt+arrowup', label: '当前页上移', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(moveSlide(id, selectedIndex(s) - 1)); } },
   { keys: 'alt+arrowdown', label: '当前页下移', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(moveSlide(id, selectedIndex(s) + 1)); } },
+];
+
+const inGroup = (group: ShortcutGroup, list: Omit<Shortcut, 'group'>[]): Shortcut[] => list.map((s) => ({ ...s, group }));
+
+/** 顺序就是匹配的优先级：选中元素时的快捷键在前（同一个键选中东西时作用在东西上，否则作用在页面上） */
+export const SHORTCUTS: Shortcut[] = [
+  ...inGroup('选中元素时', selectionShortcuts),
+  ...inGroup('文字格式', textShortcuts),
+  ...inGroup('常用', generalShortcuts),
+  ...inGroup('放映', showShortcuts),
+  ...inGroup('页面', slideShortcuts),
 ];
 
 /** 把键盘事件规范成 "mod+shift+z" 这样的字符串 */
