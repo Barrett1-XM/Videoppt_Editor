@@ -1,6 +1,7 @@
 import type { ValueFieldDef } from '../../core/effects/types';
 import type { PropValue } from '../../core/model/types';
 import { readImageFile } from '../../services/platform/readImageFile';
+import { ModelField } from './ModelField';
 
 /**
  * 按字段类型渲染对应的输入控件。新增字段类型（如下拉框、字体选择）时只改这里。
@@ -36,6 +37,7 @@ export function FieldEditor({ field, value, onChange, onCommit, idPrefix }: {
         </div>
       )}
       {field.kind === 'color' && <input id={id} type="color" value={String(v)} onChange={(e) => onChange(e.target.value)} onBlur={onCommit} />}
+      {field.kind === 'model' && <ModelField id={id} value={String(v)} onChange={(m) => { onChange(m); onCommit(); }} />}
       {field.kind === 'image' && (
         <div className="image-field">
           {v ? <img src={String(v)} alt="" /> : <div className="img-empty">未上传</div>}

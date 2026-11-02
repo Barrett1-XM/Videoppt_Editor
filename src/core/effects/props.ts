@@ -1,5 +1,6 @@
 import type { PropItem, PropValue, SlideProps } from '../model/types';
 import type { EffectMeta, ListFieldDef, ValueFieldDef } from './types';
+import { isAssetRef } from '../music/catalog';
 
 /**
  * 页面内容（props）的规范化：外部来的内容（文件、模板、大纲、以后的 AI）都经过这里，
@@ -16,6 +17,7 @@ function normalizeValue(f: ValueFieldDef, v: unknown, fallback: PropValue | unde
     return Math.min(f.max ?? Infinity, Math.max(f.min ?? -Infinity, n));
   }
   if (f.kind === 'select') return f.options.some((o) => o.value === v) ? v : (isScalar(fallback) ? fallback : f.options[0]?.value);
+  if (f.kind === 'model') return typeof v === 'string' && isAssetRef(v) ? v : '';
   return String(v);
 }
 

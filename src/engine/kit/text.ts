@@ -10,26 +10,34 @@ export const FONT_STACK = SANS_STACK;
 
 const textVert = /* glsl */ `
   varying vec2 vUv;
-  varying float vWorldX;
+  varying vec2 vWorld;
   void main() {
     vUv = uv;
     vec4 wp = modelMatrix * vec4(position, 1.0);
-    vWorldX = wp.x;
+    vWorld = wp.xy;
     gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
+/**
+ * 扫光：一条竖直的光带（世界坐标 x = sweepX）叠加到字上，颜色 sweepColor。
+ * 遮罩：世界坐标 y 低于 maskY 的部分不显示（maskSoft 是边缘的柔和宽度），做"从一条线后面升起"的揭示。
+ */
 const textFrag = /* glsl */ `
   uniform sampler2D map;
   uniform float opacity;
   uniform float sweepX;
   uniform float sweepStrength;
+  uniform vec3 sweepColor;
+  uniform float maskY;
+  uniform float maskSoft;
   uniform vec3 tint;
   varying vec2 vUv;
-  varying float vWorldX;
+  varying vec2 vWorld;
   void main() {
     vec4 c = texture2D(map, vUv);
-    float band = exp(-pow((vWorldX - sweepX) / 0.55, 2.0));
-    c.rgb = c.rgb * tint + vec3(band * sweepStrength);
-    gl_FragColor = vec4(c.rgb, c.a * opacity);
+    float band = exp(-pow((vWorld.x - sweepX) / 0.55, 2.0));
+    c.rgb = c.rgb * tint + sweepColor * (band * sweepStrength);
+    float shown = smoothstep(maskY - maskSoft, maskY + maskSoft, vWorld.y);
+    gl_FragColor = vec4(c.rgb, c.a * opacity * shown);
   }`;
 
 export function makeTextMaterial(map: THREE.Texture) {
@@ -39,6 +47,9 @@ export function makeTextMaterial(map: THREE.Texture) {
       opacity: { value: 1 },
       sweepX: { value: -100 },
       sweepStrength: { value: 0 },
+      sweepColor: { value: new THREE.Color(1, 1, 1) },
+      maskY: { value: -1e4 },
+      maskSoft: { value: 0.001 },
       tint: { value: new THREE.Color(1, 1, 1) },
     },
     vertexShader: textVert,
@@ -137,11 +148,28 @@ export class TextLine {
     this.group.userData.motionUnits = this.chars.map((ch) => ch.mesh);
   }
 
-  /** 统一设置扫光位置（世界坐标 x）和强度 */
+  /** 统一设置扫光位置（世界坐标 x）和强度。强度乘上画面风格的扫光倍数（浅色风格为 0，不扫） */
   sweep(x: number, strength: number) {
+    this.shine(x, strength * this.sweepGain);
+  }
+
+  /**
+   * 指定颜色的扫光，不受画面风格的扫光倍数影响：发布会大字这类"扫光就是主角"的效果用它，
+   * 浅色风格上用主题色的光，深色风格上用白光。
+   */
+  shine(x: number, strength: number, color?: THREE.Color) {
     for (const ch of this.chars) {
       ch.mat.uniforms.sweepX.value = x;
-      ch.mat.uniforms.sweepStrength.value = strength * this.sweepGain;
+      ch.mat.uniforms.sweepStrength.value = strength;
+      if (color) ch.mat.uniforms.sweepColor.value.copy(color);
+    }
+  }
+
+  /** 遮罩：世界坐标 y 以下的部分不显示（y = -Infinity 时全部显示） */
+  mask(y: number, soft = 0.02) {
+    for (const ch of this.chars) {
+      ch.mat.uniforms.maskY.value = Number.isFinite(y) ? y : -1e4;
+      ch.mat.uniforms.maskSoft.value = Math.max(0.001, soft);
     }
   }
 
@@ -241,8 +269,14 @@ const WORD = /[A-Za-z0-9.%+#]/;
  * 把一段文字折成不超过 maxLines 行，每行不超过 maxW（世界单位）。
  * 尽量让各行等宽，优先在空格、标点后断开，不拆英文单词和数字。
  * 放不下时返回 maxLines 行（调用方再整体缩小）。
+ * 用户自己换了行（多行输入框里按回车）时按用户的断行，超出 maxLines 的部分并进最后一行。
  */
 export function breakLines(text: string, maxW: number, maxLines: number, measure: (s: string) => number): string[] {
+  const manual = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (manual.length > 1) {
+    const n = Math.max(1, maxLines);
+    return manual.length <= n ? manual : [...manual.slice(0, n - 1), manual.slice(n - 1).join(' ')];
+  }
   const clean = text.trim();
   if (maxLines <= 1 || measure(clean) <= maxW) return [clean];
   const chars = Array.from(clean);
@@ -327,6 +361,10 @@ export class TextBlock {
 
   sweep(x: number, strength: number) {
     for (const l of this.lines) l.sweep(x, strength);
+  }
+
+  shine(x: number, strength: number, color?: THREE.Color) {
+    for (const l of this.lines) l.shine(x, strength, color);
   }
 
   setOpacity(a: number) {

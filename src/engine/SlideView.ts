@@ -11,7 +11,8 @@ import type { SlideProps } from '../core/model/types';
 import type { EffectInstance } from './types';
 import { RendererRegistry } from './registry';
 import { createPipeline } from './postprocessing';
-import { loadImage } from './assets';
+import { loadImage, loadModel } from './assets';
+import { studioEnvironment } from './studio';
 import { ElementSlots } from './elements';
 import { ObjectLayer, type ObjectSize, type Suppression } from './objects/ObjectLayer';
 import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect } from './stageGeometry';
@@ -68,7 +69,7 @@ export class SlideView {
   /** 黑场转场淡向的颜色（跟随画面风格） */
   dipColor: [number, number, number] = [0, 0, 0];
 
-  constructor(renderer: THREE.WebGLRenderer, width: number, height: number) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, width: number, height: number) {
     this.scene.background = new THREE.Color(0x000000);
     // 镜头放进场景，挂在它上面的页码层才会被画出来
     this.scene.add(this.camera);
@@ -110,7 +111,7 @@ export class SlideView {
     const renderer = RendererRegistry.require(slide.effect);
     const props = { ...meta.defaults, ...slide.props };
     const variant = resolveVariant(meta, slide.variant);
-    const images = await loadImages(meta, props);
+    const [images, models] = await Promise.all([loadImages(meta, props), loadModels(meta, props)]);
     const style = new LookStyle(slideTheme(theme, slide));
     await ensureFonts([{ def: style.headingFont, weight: style.headingWeight }, { def: style.bodyFont, weight: style.bodyWeight }], allText(props));
     if (document.fonts?.ready) await document.fonts.ready;
@@ -140,7 +141,8 @@ export class SlideView {
     const slots = new ElementSlots(elementsOf(meta, props, variant));
     this.instance = renderer.create(
       {
-        camera: this.camera, accent: style.accent, style, images, variant,
+        camera: this.camera, accent: style.accent, style, images, models, variant,
+        environment: studioEnvironment(this.renderer),
         element: (k, a) => slots.create(k, a),
         entranceTime: (k, t) => slots.entranceTime(k, t),
       },
@@ -436,6 +438,13 @@ async function loadImages(meta: EffectMeta, props: SlideProps) {
   }
   const loaded = await Promise.all(jobs.map(([, src]) => loadImage(src)));
   return Object.fromEntries(jobs.map(([k], i) => [k, loaded[i]])) as Record<string, HTMLImageElement | undefined>;
+}
+
+/** 加载一页用到的 3D 模型（model 类型字段），每页拿到自己的副本 */
+async function loadModels(meta: EffectMeta, props: SlideProps) {
+  const fields = meta.fields.filter((f) => f.kind === 'model');
+  const loaded = await Promise.all(fields.map((f) => loadModel(String(props[f.key] ?? ''))));
+  return Object.fromEntries(fields.map((f, i) => [f.key, loaded[i]])) as Record<string, THREE.Object3D | undefined>;
 }
 
 /** 页面上所有文字（含列表），用来按需加载字体 */

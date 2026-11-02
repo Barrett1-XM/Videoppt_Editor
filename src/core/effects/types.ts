@@ -16,6 +16,8 @@ interface FieldBase {
 /** 单个值的字段（列表里每一条的字段也只能是这些） */
 export type ValueFieldDef =
   | (FieldBase & { kind: 'text' | 'textarea' | 'color' | 'image' })
+  /** 3D 模型（.glb）：值是素材库引用 "asset:<id>"，文件本身存在本机素材库，不放进文档 */
+  | (FieldBase & { kind: 'model' })
   | (FieldBase & { kind: 'number'; min?: number; max?: number; step?: number })
   | (FieldBase & { kind: 'select'; options: readonly { value: string; label: string }[] });
 
