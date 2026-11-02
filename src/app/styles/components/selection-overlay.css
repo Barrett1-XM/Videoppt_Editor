@@ -70,3 +70,38 @@
 .table-grip:hover::after { content: ""; position: absolute; background: var(--color-accent); opacity: .7; }
 .table-grip.col:hover::after { left: 50%; top: 0; bottom: 0; width: 1.5px; transform: translateX(-50%); }
 .table-grip.row:hover::after { top: 50%; left: 0; right: 0; height: 1.5px; transform: translateY(-50%); }
+
+/* 图片裁剪模式：框外面半透明地显示整张图，拖图平移，拖框角上的 L 形手柄裁边 */
+.crop-box { position: absolute; pointer-events: none; }
+.crop-ghost {
+  position: absolute; max-width: none; opacity: .38; pointer-events: auto; cursor: move;
+  outline: 1px dashed var(--color-screen-hint); -webkit-user-drag: none;
+}
+.crop-window {
+  position: absolute; inset: 0; pointer-events: auto; cursor: move;
+  outline: 1.5px solid var(--color-accent); box-shadow: 0 0 0 1px var(--color-screen-shade);
+  /* 三分线：构图参考 */
+  background:
+    linear-gradient(90deg, transparent calc(33.333% - .5px), rgb(255 255 255 / .45) calc(33.333% - .5px), rgb(255 255 255 / .45) calc(33.333% + .5px), transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), rgb(255 255 255 / .45) calc(66.667% - .5px), rgb(255 255 255 / .45) calc(66.667% + .5px), transparent calc(66.667% + .5px)),
+    linear-gradient(180deg, transparent calc(33.333% - .5px), rgb(255 255 255 / .45) calc(33.333% - .5px), rgb(255 255 255 / .45) calc(33.333% + .5px), transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), rgb(255 255 255 / .45) calc(66.667% - .5px), rgb(255 255 255 / .45) calc(66.667% + .5px), transparent calc(66.667% + .5px));
+}
+.crop-handle {
+  position: absolute; width: 16px; height: 16px; pointer-events: auto; transform: translate(-50%, -50%);
+  --t: 4px; --c: var(--color-surface);
+}
+.crop-handle::after { content: ""; position: absolute; inset: -6px; }
+/* 角：L 形；边：短粗条。都是白色、带一圈暗边，任何图片上都看得清 */
+.crop-handle.nw, .crop-handle.ne, .crop-handle.se, .crop-handle.sw { filter: drop-shadow(0 0 1px rgb(0 0 0 / .7)); }
+.crop-handle.nw { transform: translate(-4px, -4px); background: linear-gradient(var(--c), var(--c)) 0 0 / 100% var(--t) no-repeat, linear-gradient(var(--c), var(--c)) 0 0 / var(--t) 100% no-repeat; }
+.crop-handle.ne { transform: translate(calc(-100% + 4px), -4px); background: linear-gradient(var(--c), var(--c)) 0 0 / 100% var(--t) no-repeat, linear-gradient(var(--c), var(--c)) 100% 0 / var(--t) 100% no-repeat; }
+.crop-handle.se { transform: translate(calc(-100% + 4px), calc(-100% + 4px)); background: linear-gradient(var(--c), var(--c)) 0 100% / 100% var(--t) no-repeat, linear-gradient(var(--c), var(--c)) 100% 0 / var(--t) 100% no-repeat; }
+.crop-handle.sw { transform: translate(-4px, calc(-100% + 4px)); background: linear-gradient(var(--c), var(--c)) 0 100% / 100% var(--t) no-repeat, linear-gradient(var(--c), var(--c)) 0 0 / var(--t) 100% no-repeat; }
+.crop-handle.n, .crop-handle.s { width: 20px; height: var(--t); background: var(--c); box-shadow: 0 0 0 1px rgb(0 0 0 / .45); transform: translate(-50%, -50%); }
+.crop-handle.e, .crop-handle.w { width: var(--t); height: 20px; background: var(--c); box-shadow: 0 0 0 1px rgb(0 0 0 / .45); transform: translate(-50%, -50%); }
+
+.crop-toolbar {
+  position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
+  background: var(--color-surface); color: var(--color-text-secondary); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-md); pointer-events: auto; cursor: default; white-space: nowrap;
+}
+.crop-toolbar input[type="range"] { width: 120px; accent-color: var(--color-accent); }

@@ -8,6 +8,7 @@ import {
 import { clipboard } from '../state/clipboard';
 import { textEditing } from '../state/textEditing';
 import { chartEditing } from '../state/chartEditing';
+import { startImageCrop } from '../actions/image';
 import { copyFromMenu } from '../shortcuts/useClipboard';
 import { deleteTableCols, deleteTableRows, editTableCell, insertTableCols, insertTableRows } from '../actions/table';
 
@@ -24,7 +25,9 @@ export function stageMenu(store: EditorStore, slide: Slide, selection: readonly 
   const editable = single && !single.locked && (single.kind === 'text' || single.kind === 'shape');
   const table = single && !single.locked && single.kind === 'table' ? single : null;
   const chart = single && !single.locked && single.kind === 'chart' ? single : null;
+  const image = single && !single.locked && single.kind === 'image' ? single : null;
   return [
+    ...(image ? [{ label: '裁剪', icon: 'crop', run: () => startImageCrop(store, slide.id, image) } as const, '-' as const] : []),
     ...(chart ? [{ label: '编辑数据', icon: 'table', kbd: 'Enter', run: () => chartEditing.open(chart.id) } as const, '-' as const] : []),
     ...(editable ? [{ label: '编辑文字', icon: 'text', kbd: 'Enter', run: () => textEditing.start(single.id) } as const, '-' as const] : []),
     ...(table ? [

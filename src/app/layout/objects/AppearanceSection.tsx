@@ -1,6 +1,6 @@
 import type { LineCap, ShadowStyle, Slide, SlideObject, StrokeStyle } from '../../../core/model/types';
 import type { ObjectPatch } from '../../../core/commands';
-import { ICON_WEIGHT_MAX, ICON_WEIGHT_MIN, SHADOW_BLUR_MAX, STROKE_MAX, findShape } from '../../../core/objects';
+import { ICON_WEIGHT_MAX, ICON_WEIGHT_MIN, IMAGE_MASKS, SHADOW_BLUR_MAX, STROKE_MAX, findShape } from '../../../core/objects';
 import { unitsToPx, pxToUnits } from '../../../core/layout';
 import { useEditorStore } from '../../state/EditorContext';
 import { patchSelection } from '../../actions/objects';
@@ -8,6 +8,9 @@ import { readImageFile } from '../../../services/platform/readImageFile';
 import { ColorPicker, type ColorChoice } from '../../ui/ColorPicker';
 import { SliderField } from '../../ui/SliderField';
 import { PanelSection } from '../../ui/PanelSection';
+import { Icon } from '../../ui/Icon';
+import { ShapePreview } from '../../insert/previews';
+import { startImageCrop } from '../../actions/image';
 
 /** 打开描边、投影时的初始样子 */
 const DEFAULT_STROKE: StrokeStyle = { color: 'heading', width: 0.02 };
@@ -29,7 +32,7 @@ const px = (v: number) => `${Math.round(unitsToPx(v))}px`;
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 /**
- * 外观：填充、描边、圆角、投影、透明度，以及线条端点、图标线宽、图片显示方式。
+ * 外观：填充、描边、圆角、投影、透明度，以及线条端点、图标线宽、图片的显示方式、裁剪和形状。
  * 按第一个选中元素的种类显示；改动应用到所有选中的元素（不属于某种元素的设置会被自动忽略）。
  */
 export function AppearanceSection({ slide, object }: { slide: Slide; object: SlideObject }) {
@@ -149,16 +152,37 @@ export function AppearanceSection({ slide, object }: { slide: Slide; object: Sli
               return <button key={fit} type="button" role="radio" aria-checked={on} className={'chip' + (on ? ' on' : '')}
                 onClick={() => apply({ fit: fit === 'cover' ? undefined : fit }, '图片显示方式')}>{label}</button>;
             })}
-            <label className="chip file-chip">
-              替换图片
+          </div>
+          <div className="row btn-row">
+            <button type="button" className="btn small" disabled={object.locked} title="拖图片调整取景，拖框边裁掉不要的部分（也可以双击图片）"
+              onClick={() => startImageCrop(store, slide.id, object)}>
+              <Icon name="crop" size={14} />裁剪
+            </button>
+            <label className="btn small file-btn">
+              <Icon name="replace" size={14} />替换图片
               <input type="file" accept="image/*" onChange={async (e) => {
                 const f = e.target.files?.[0];
                 e.target.value = '';
-                if (f) apply({ src: await readImageFile(f) }, '替换图片');
+                // 新图片的构图和原来不同，裁剪位置不沿用
+                if (f) apply({ src: await readImageFile(f), crop: undefined }, '替换图片');
               }} />
             </label>
           </div>
-          {radiusSlider(object.radius ?? 0, Math.min(object.w, object.h) / 2)}
+          <div className="field">
+            <span className="label">形状</span>
+            <div className="chip-grid five" role="radiogroup" aria-label="图片形状">
+              {[undefined, ...IMAGE_MASKS].map((mask) => {
+                const on = object.mask === mask;
+                return (
+                  <button key={mask ?? 'none'} type="button" role="radio" aria-checked={on} className={'chip icon-chip' + (on ? ' on' : '')}
+                    title={mask ? findShape(mask)?.label : '矩形'} onClick={() => apply({ mask }, '图片形状')}>
+                    <ShapePreview shape={mask ?? 'rect'} size={18} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {!object.mask && radiusSlider(object.radius ?? 0, Math.min(object.w, object.h) / 2)}
           {strokeControls(false)}
           {shadowControls}
         </>

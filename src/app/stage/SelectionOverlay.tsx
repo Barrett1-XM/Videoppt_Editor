@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent,
+} from 'react';
 import type { ScreenPoint, SlideView } from '../../engine';
 import type { Slide, TableObject } from '../../core/model/types';
 import type { TableGrid } from '../../core/objects';
 import { findSlide } from '../../core/model/queries';
-import { CORNER_HANDLES, EDGE_HANDLES, expandGroups, isCorner, objectIdOf, objectOfRef, objectRef, slideItems, type Handle } from '../../core/objects';
+import {
+  CORNER_HANDLES, EDGE_HANDLES, canCrop, expandGroups, isCorner, objectBox, objectIdOf, objectOfRef, objectRef, slideItems, zoomCrop, type Handle,
+} from '../../core/objects';
+import { updateObject } from '../../core/commands';
 import { useEditor, useEditorStore } from '../state/EditorContext';
 import { textEditing, useTextEditing } from '../state/textEditing';
 import { useElementSize } from '../ui/useElementSize';
@@ -21,8 +26,13 @@ import { TableTools } from './table/TableTools';
 import { cellAtScreen } from './table/tableFrame';
 import { cellGesture, columnGesture, rowGesture } from './table/tableGestures';
 import { editTableCell } from '../actions/table';
+import { startImageCrop } from '../actions/image';
 import { tableSelection, useTableSelection } from '../state/tableSelection';
 import { chartEditing } from '../state/chartEditing';
+import { imageCropping, useImageCropping } from '../state/imageCropping';
+import { useImageSize } from '../state/useImageSize';
+import { ImageCropper } from './image/ImageCropper';
+import { cropHandleGesture, cropPanGesture, cropWheelZoom } from './image/cropGestures';
 
 /**
  * 画布上的编辑层：悬停高亮、点选（Shift 加选）、框选、拖动（带吸附参考线和等距提示）、拖手柄改大小、旋转、
@@ -30,6 +40,7 @@ import { chartEditing } from '../state/chartEditing';
  *
  * 组合和 PowerPoint 一样：点一下选中整组，再点组里的一个（不拖动）就进入组合、只选它；点组合外面退出。
  * 表格选中以后，点格子就编辑那一格、在格子间拖动选中一块格子，拖格子之间的线改列宽行高，拖外框移动（见 table/）。
+ * 双击图片进入裁剪模式：拖图片平移、拖框边裁剪、滚轮缩放，点别处或按 Esc 退出（见 image/）。
  *
  * 手势的规则在 gestures.ts，这里只负责把鼠标事件交给手势、把选择画出来。所有修改都是命令，可以撤销。
  */
@@ -48,6 +59,8 @@ const ROTATE_OFFSET = 24;
 const MIN_EDGE_PX = 36;
 /** 元素离画面顶边太近时，名字标签放到框下面，免得被裁掉 */
 const LABEL_ROOM_PX = 28;
+/** 滚轮缩放停下这么久（毫秒）算一步撤销 */
+const WHEEL_SEAL_MS = 400;
 
 type CornerMap = Record<string, ScreenPoint[]>;
 
@@ -99,6 +112,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   const openGroup = useEditor((s) => s.openGroup);
   const editing = useTextEditing();
   const cells = useTableSelection();
+  const cropping = useImageCropping();
   const ref = useRef<HTMLDivElement>(null);
   const size = useElementSize(ref);
   const gesture = useRef<Gesture | null>(null);
@@ -110,6 +124,17 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   const [grids, setGrids] = useState<Record<string, TableGrid>>({});
   const [feedback, setFeedback] = useState<GestureFeedback>({});
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const wheelSeal = useRef<number>();
+
+  // 正在裁剪的图片：必须还是唯一选中的那个、没锁定、能裁剪，否则退出裁剪模式
+  const cropObject = cropping ? objectOfRef(slide, objectRef(cropping)) : undefined;
+  const cropImage = cropObject?.kind === 'image' && !cropObject.locked && canCrop(cropObject)
+    && selection.length === 1 && selection[0] === objectRef(cropObject.id) ? cropObject : null;
+  const cropNat = useImageSize(cropImage?.src ?? '');
+  useEffect(() => {
+    if (cropping && !cropImage) imageCropping.stop();
+  }, [cropping, cropImage]);
+  useEffect(() => () => window.clearTimeout(wheelSeal.current), []);
 
   const editingRef = editing && objectOfRef(slide, objectRef(editing.id)) ? objectRef(editing.id) : null;
   const groupMembers = openGroup ? (slide.objects ?? []).filter((o) => o.group === openGroup).map((o) => objectRef(o.id)) : [];
@@ -142,6 +167,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     setHover(null);
     setMenu(null);
     textEditing.stop();
+    imageCropping.stop();
   }, [slide.id]);
 
   // 直接打字时画面里先不画这个元素（输入框盖在它的位置上）；表格只是不画正在编辑的那一格的字
@@ -186,6 +212,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     setMenu(null);
+    imageCropping.stop(); // 裁剪框以外的地方点一下就是"完成"（裁剪框自己的按下不会传到这里）
     controls.freezeForEditing();
     const view = readyView();
     if (!view) return;
@@ -266,14 +293,49 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     const p = toPoint(e);
     const hit = view?.pickItem(p);
     const o = hit ? objectOfRef(currentSlide(), hit) : undefined;
-    if (!view || !hit || !o || o.locked || (o.kind !== 'text' && o.kind !== 'shape' && o.kind !== 'table' && o.kind !== 'chart')) return;
-    // 双击组合里的文字直接改它，同时进入组合；双击图表改数据
+    if (!view || !hit || !o || o.locked || o.kind === 'line' || o.kind === 'icon') return;
+    // 双击组合里的文字直接改它，同时进入组合；双击图表改数据；双击图片裁剪
     store.setSelection([hit], o.group ?? null);
     if (o.kind === 'chart') return chartEditing.open(o.id);
+    if (o.kind === 'image') return startImageCrop(store, currentSlide().id, o);
     if (o.kind !== 'table') return textEditing.start(o.id);
     const grid = view.objectSize(o.id)?.grid;
     const cell = grid && cellAtScreen(view, o, grid, p);
     if (cell) editTableCell(o, cell, [e.clientX, e.clientY]);
+  };
+
+  // ---- 裁剪模式里的操作（规则见 image/cropGestures.ts）----
+  const latestCropImage = () => {
+    const o = cropImage && objectOfRef(currentSlide(), objectRef(cropImage.id));
+    return o?.kind === 'image' ? o : null;
+  };
+  const onCropPanDown = (e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const view = readyView(), o = latestCropImage();
+    if (view && o && cropNat) begin(cropPanGesture(context(view), o, cropNat, toPoint(e)), e);
+  };
+  const onCropHandleDown = (e: ReactPointerEvent, handle: Handle) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const view = readyView(), o = latestCropImage();
+    if (view && o && cropNat) begin(cropHandleGesture(context(view), o, cropNat, handle), e);
+  };
+  const onCropWheel = (e: ReactWheelEvent) => {
+    const view = readyView(), o = latestCropImage();
+    if (!view || !o || !cropNat) return;
+    cropWheelZoom(context(view), o, cropNat, toPoint(e), e.deltaY);
+    window.clearTimeout(wheelSeal.current);
+    wheelSeal.current = window.setTimeout(store.sealHistory, WHEEL_SEAL_MS);
+  };
+  const onCropZoom = (zoom: number, commit: boolean) => {
+    const o = latestCropImage();
+    if (!o || !cropNat) return;
+    if (commit) return store.sealHistory();
+    store.dispatch(updateObject(currentSlide().id, o.id, { crop: zoomCrop(objectBox(o), cropNat, o.crop, zoom) }, '裁剪图片', 'crop-zoom'));
+  };
+  const onCropReset = () => {
+    if (cropImage) store.dispatch(updateObject(currentSlide().id, cropImage.id, { crop: undefined }, '还原裁剪'));
   };
 
   /** 拖选中表格的外框：移动表格（表格里面的拖动是选格子） */
@@ -308,7 +370,8 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   if (size.w) for (const [r, c] of Object.entries(corners)) frames[r] = frameOf(c, size);
   // 正在打字的文本框、形状不画选择框（编辑框就是它）；表格照画（编辑的只是其中一格）
   const editingWhole = editingRef && objectOfRef(slide, editingRef)?.kind !== 'table' ? editingRef : null;
-  const shown = selection.filter((r) => frames[r] && r !== editingWhole);
+  const croppingRef = cropImage ? objectRef(cropImage.id) : null;
+  const shown = selection.filter((r) => frames[r] && r !== editingWhole && r !== croppingRef);
   const single = selection.length === 1 && shown.length === 1 ? shown[0] : null;
   const singleFrame = single ? frames[single] : null;
   const objectsOnly = selection.every((r) => objectIdOf(r));
@@ -392,6 +455,11 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
       {editing?.cell && editingObject?.kind === 'table' && frames[editingRef!] && tableGrid && (
         <TableCellEditor key={`${editing.id}:${editing.cell.join()}`} slide={slide} table={editingObject} cell={editing.cell}
           grid={tableGrid} frame={frames[editingRef!]} caret={editing.caret} />
+      )}
+
+      {cropImage && cropNat && croppingRef && frames[croppingRef] && (
+        <ImageCropper image={cropImage} frame={frames[croppingRef]} nat={cropNat} onPanDown={onCropPanDown} onHandleDown={onCropHandleDown}
+          onWheel={onCropWheel} onZoom={onCropZoom} onReset={onCropReset} onDone={() => imageCropping.stop()} />
       )}
 
       {menu && <ContextMenu x={menu.x} y={menu.y} entries={stageMenu(store, currentSlide(), store.getState().selection)} onClose={() => setMenu(null)} />}

@@ -116,8 +116,10 @@ details.advanced > summary:hover, details.advanced[open] > summary { color: var(
 .slider-field .label, .color-field .label { min-width: 44px; }
 .color-field { margin-bottom: var(--space-2); }
 .sub-group { padding-left: var(--space-3); margin-bottom: var(--space-2); border-left: 2px solid var(--color-border-subtle); }
-.file-chip { position: relative; display: grid; place-items: center; overflow: hidden; }
-.file-chip input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-btn { position: relative; overflow: hidden; }
+.btn-row { margin-bottom: var(--space-2); }
+.btn-row > .btn { flex: 1; }
 .panel-section > .motion-panel { border-top: 0; margin-top: 0; padding-top: 0; }
 
 /* 图层列表 */
@@ -129,4 +131,10 @@ details.advanced > summary:hover, details.advanced[open] > summary { color: var(
 .layer-rename {
   flex: 1; min-width: 0; height: 30px; margin: 1px 0; padding: 0 8px;
   border: 1px solid var(--color-accent); border-radius: var(--radius-sm); font-size: var(--text-sm); box-shadow: var(--focus-ring);
+}
+
+/* 页面背景：图片缩略图 */
+.bg-preview {
+  height: 72px; margin-bottom: var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--color-border);
+  background: var(--color-surface-muted) center / cover no-repeat;
 }

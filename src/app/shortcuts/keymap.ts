@@ -9,6 +9,7 @@ import { holdsText, setTextAlign, showsText, stepFontSize, textTargets, toggleTe
 import { textEditing } from '../state/textEditing';
 import { tableSelection } from '../state/tableSelection';
 import { chartEditing } from '../state/chartEditing';
+import { imageCropping } from '../state/imageCropping';
 import { clearSelectedCells, editTableCell, hasCellSelection } from '../actions/table';
 
 /**
@@ -79,6 +80,8 @@ const nudgeKeys: Shortcut[] = (
 
 /** 选中了页面里的东西时生效 */
 const selectionShortcuts: Shortcut[] = [
+  // 裁剪图片时 Esc、Enter 都是"完成裁剪"（裁剪是直接改的，随时可以撤销）
+  { keys: 'escape|enter', label: '完成裁剪', when: () => !!imageCropping.get(), run: () => imageCropping.stop() },
   // 在组合里时 Esc 先退出组合（重新选中整组），再按一次才取消选择
   { keys: 'escape', label: '退出组合', when: (s) => !!s.getState().openGroup, run: (s) => s.setSelection(s.getState().selection) },
   // 表格里选中了几格时，Esc 先取消它们，Delete 清空它们（而不是删掉整个表格）

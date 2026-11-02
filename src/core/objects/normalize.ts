@@ -12,6 +12,7 @@ import { isBlank, normalizeRich } from '../richtext/rich';
 import {
   TABLE_COL_MIN, TABLE_MAX_COLS, TABLE_MAX_ROWS, TABLE_ROW_HEIGHT, TABLE_ROW_MAX, TABLE_ROW_MIN, normalizeFractions, normalizeTableDesign,
 } from './table';
+import { isImageMask, normalizeCrop } from './image';
 import { CHART_TEXT_MAX, CHART_TEXT_MIN, CHART_TEXT_SIZE, isChartType, normalizeChartData, normalizeChartOptions } from './chart';
 
 /**
@@ -142,7 +143,12 @@ function image(r: Record<string, unknown>): ImageObject | undefined {
   if (typeof r.src !== 'string' || !r.src) return undefined;
   const out: ImageObject = { ...base(r), kind: 'image', src: r.src, h: height(r) };
   if (r.fit === 'contain') out.fit = 'contain';
-  if (finite(r.radius) && r.radius > 0) out.radius = round3(clamp(r.radius, 0, Math.min(out.w, out.h) / 2));
+  else {
+    const crop = normalizeCrop(r.crop);
+    if (crop) out.crop = crop;
+  }
+  if (isImageMask(r.mask)) out.mask = r.mask;
+  else if (finite(r.radius) && r.radius > 0) out.radius = round3(clamp(r.radius, 0, Math.min(out.w, out.h) / 2));
   const stroke = normalizeStroke(r.stroke);
   if (stroke) out.stroke = stroke;
   const shadow = normalizeShadow(r.shadow);

@@ -41,7 +41,33 @@ export interface Slide {
    * 数组顺序就是叠放顺序，后面的在上层。没有 = 这一页只有效果自己的内容。
    */
   objects?: SlideObject[];
+  /** 这一页自己的背景（v1.5 起）。没有 = 画面风格的背景 */
+  background?: SlideBackground;
 }
+
+/**
+ * 页面背景：纯色、渐变或图片，盖掉画面风格的背景。
+ * decor 为 false 时连风格的背景装饰（粒子、光斑、网格……）也不画。
+ */
+export type SlideBackground =
+  | { kind: 'color'; color: ColorValue; decor?: false }
+  | {
+      kind: 'gradient';
+      from: ColorValue;
+      to: ColorValue;
+      /** 渐变方向（度）：0 = 从上到下，90 = 从左到右。缺省 0 */
+      angle?: number;
+      decor?: false;
+    }
+  | {
+      kind: 'image';
+      src: string;
+      /** 压暗（或提亮）：盖一层风格底色，0～0.9。浅色风格上是提亮，保证文字看得清 */
+      dim?: number;
+      /** 模糊，0～1 */
+      blur?: number;
+      decor?: false;
+    };
 
 /** 三维向量 [x, y, z]（舞台单位） */
 export type Vec3 = [number, number, number];
@@ -282,9 +308,25 @@ export interface ImageObject extends ObjectBase {
   h: number;
   /** cover 裁满框（缺省），contain 完整放下 */
   fit?: 'cover' | 'contain';
+  /** 裁剪（只对 cover 有效）：框里显示图片的哪一块。没有 = 居中铺满 */
+  crop?: ImageCrop;
+  /** 形状蒙版：按这个形状（core/objects/shapes 的 id，见 IMAGE_MASKS）裁出图片。没有 = 矩形（可以有圆角） */
+  mask?: string;
   radius?: number;
   stroke?: StrokeStyle;
   shadow?: ShadowStyle;
+}
+
+/**
+ * 图片的裁剪：先像 cover 一样把图片放大到正好铺满框，再放大 zoom 倍，
+ * 框的中心对准图片上的 (x, y) 点（图片宽高的比例，左上角是 0,0）。
+ * 这样存与框的大小无关：拖手柄改框的大小，看到的还是图片的同一块中心区域。
+ */
+export interface ImageCrop {
+  x: number;
+  y: number;
+  /** ≥ 1 */
+  zoom: number;
 }
 
 /** 图标（线条图标库，见 core/icons） */

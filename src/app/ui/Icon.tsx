@@ -44,6 +44,8 @@ const ICONS = {
   insert: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M12 8v8M8 12h8" /></>,
   icons: <><circle cx="12" cy="12" r="9" /><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></>,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
+  zoomIn: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5M11 8v6M8 11h6" /></>,
+  zoomOut: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5M8 11h6" /></>,
   bringFront: <><rect x="8" y="8" width="12" height="12" rx="2" fill="currentColor" fillOpacity=".18" /><path d="M4 14V5a1 1 0 0 1 1-1h9" /></>,
   sendBack: <><rect x="4" y="4" width="12" height="12" rx="2" /><path d="M20 10v9a1 1 0 0 1-1 1h-9" /></>,
   layerUp: <><path d="m12 4-7 7h4v9h6v-9h4z" /></>,

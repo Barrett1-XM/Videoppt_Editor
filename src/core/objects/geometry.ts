@@ -3,6 +3,8 @@ import { normalizeObject, normalizeRotation, SIZE_MIN } from './normalize';
 import { resolveTextStyle } from './text';
 import { CHART_TEXT_SIZE } from './chart';
 import { mapFormats } from '../richtext/rich';
+import { cropOf, imagePlacement, type Size } from './image';
+import type { ImageCrop } from '../model/types';
 
 /**
  * 自由元素的几何：坐标换算、拖手柄改大小、旋转、整体缩放。全部是纯函数，界面只负责把鼠标位置
@@ -28,6 +30,7 @@ export const EDGE_HANDLES: readonly Handle[] = ['n', 'e', 's', 'w'];
 export const isCorner = (h: Handle) => h.length === 2;
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** 舞台上的一点在 box 自身坐标系里的位置（原点在中心，跟着 box 一起转） */
 export function toLocal(box: Box, p: Vec2): Vec2 {
@@ -206,4 +209,25 @@ export function groupScale(bounds: Box, handle: Handle, pointer: Vec2, minK = 0.
   if (len2 < 1e-9) return { origin, k: 1 };
   const k = ((pointer[0] - origin[0]) * v[0] + (pointer[1] - origin[1]) * v[1]) / len2;
   return { origin, k: Math.max(minK, k) };
+}
+
+/**
+ * 裁剪模式里拖框的手柄：图片不动，框的这条边（这个角）跟着鼠标走，不能拖出图片。
+ * 返回框的新位置、大小和新的裁剪设置。pointer 是舞台坐标。
+ */
+export function cropResize(box: Box, nat: Size, crop: ImageCrop | undefined, handle: Handle, pointer: Vec2) {
+  const p = imagePlacement(box, nat, crop);
+  const [sx, sy] = handleSign(handle);
+  const q = toLocal(box, pointer);
+  // 框的四条边（框坐标），被拖的边跟着鼠标，夹在图片范围里，也不越过对边
+  let x0 = -box.w / 2, x1 = box.w / 2, y0 = -box.h / 2, y1 = box.h / 2;
+  const ix0 = p.x - p.w / 2, ix1 = p.x + p.w / 2, iy0 = p.y - p.h / 2, iy1 = p.y + p.h / 2;
+  if (sx > 0) x1 = clamp(q[0], x0 + SIZE_MIN, ix1);
+  if (sx < 0) x0 = clamp(q[0], ix0, x1 - SIZE_MIN);
+  if (sy > 0) y1 = clamp(q[1], y0 + SIZE_MIN, iy1);
+  if (sy < 0) y0 = clamp(q[1], iy0, y1 - SIZE_MIN);
+  const c: Vec2 = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const frame = { w: x1 - x0, h: y1 - y0 };
+  const [x, y] = toWorld(box, c);
+  return { x, y, w: frame.w, h: frame.h, crop: cropOf(frame, nat, { ...p, x: p.x - c[0], y: p.y - c[1] }) };
 }
