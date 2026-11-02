@@ -53,10 +53,24 @@ function collectUnits(root: THREE.Object3D): THREE.Object3D[] {
 }
 
 /**
- * 在时间 t（已乘过整体节奏）把入场动画 m 叠加到元素 target 上，返回还原函数。
- * 逐字预设在元素里找不到文字时，退化成整体入场。
+ * 按动效强度放大或缩小动作（位移、旋转、缩放），见 core/motion/intensity.ts。
+ * 透明度不变（淡入照样淡入），到位时 state 是单位值，乘完还是单位值，所以停住的画面不变。
  */
-export function applyEnterMotion(target: THREE.Object3D, m: ResolvedMotion, t: number): Restore {
+function amplify(s: MotionState, a: number): MotionState {
+  if (a === 1) return s;
+  return {
+    opacity: s.opacity,
+    x: s.x * a, y: s.y * a, z: s.z * a,
+    rx: s.rx * a, ry: s.ry * a, rz: s.rz * a,
+    scale: Math.max(0.001, 1 + (s.scale - 1) * a),
+  };
+}
+
+/**
+ * 在时间 t（已乘过整体节奏）把入场动画 m 叠加到元素 target 上，返回还原函数。
+ * amplitude 是动效强度的幅度倍数（1 = 标准）。逐字预设在元素里找不到文字时，退化成整体入场。
+ */
+export function applyEnterMotion(target: THREE.Object3D, m: ResolvedMotion, t: number, amplitude = 1): Restore {
   const preset = PRESETS[m.preset];
   if (!preset) return () => {};
   const ease = easingFunction(m.easing);
@@ -68,12 +82,12 @@ export function applyEnterMotion(target: THREE.Object3D, m: ResolvedMotion, t: n
     const span = n > 1 ? m.duration * (preset.unitSpan ?? 0.5) : m.duration;
     const stagger = n > 1 ? (m.duration - span) / (n - 1) : 0;
     units.forEach((u, i) => {
-      const s = fullState(preset.state(ease(seg(t, m.delay + i * stagger, span)), { index: i, count: n }));
+      const s = amplify(fullState(preset.state(ease(seg(t, m.delay + i * stagger, span)), { index: i, count: n })), amplitude);
       offsetTransform(u, s, undo);
       scaleOpacity(u, s.opacity, undo, new Set());
     });
   } else {
-    const s = fullState(preset.state(ease(seg(t, m.delay, m.duration)), { index: 0, count: 1 }));
+    const s = amplify(fullState(preset.state(ease(seg(t, m.delay, m.duration)), { index: 0, count: 1 })), amplitude);
     offsetTransform(target, s, undo);
     scaleOpacity(target, s.opacity, undo, new Set());
   }

@@ -96,9 +96,9 @@ export class ElementSlots {
   }
 
   /** 在时间 t 把用户换的入场动画叠加上去；画完这一帧后调用返回的函数还原 */
-  applyMotions(t: number): () => void {
+  applyMotions(t: number, amplitude = 1): () => void {
     const undo: (() => void)[] = [];
-    for (const slot of this.slots.values()) if (slot.motion) undo.push(applyEnterMotion(slot.group, slot.motion, t));
+    for (const slot of this.slots.values()) if (slot.motion) undo.push(applyEnterMotion(slot.group, slot.motion, t, amplitude));
     return () => undo.forEach((u) => u());
   }
 

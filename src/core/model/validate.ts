@@ -3,6 +3,7 @@ import { allElementKeys, resolveVariant } from '../effects/types';
 import { normalizeProps } from '../effects/props';
 import { normalizeLayouts } from '../layout/layout';
 import { normalizeMotions, normalizePace } from '../motion/motion';
+import { normalizeMotionLevel } from '../motion/intensity';
 import { normalizeCamera } from '../camera/camera';
 import { normalizeTransition } from '../transitions/catalog';
 import { normalizeMusic } from '../music/catalog';
@@ -32,6 +33,8 @@ function normalizeTheme(raw: Partial<Theme> | undefined): Theme {
   const theme: Theme = { accent: HEX.test(raw?.accent ?? '') ? raw!.accent! : '#3d8bff' };
   const pace = normalizePace(raw?.pace);
   if (pace !== undefined) theme.pace = pace;
+  const motion = normalizeMotionLevel(raw?.motion);
+  if (motion) theme.motion = motion;
   const look = normalizeLookId(raw?.look);
   if (look) theme.look = look;
   const font = normalizeFontId(raw?.font);

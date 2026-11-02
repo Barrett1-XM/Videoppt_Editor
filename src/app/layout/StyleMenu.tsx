@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { setAccent, setFont, setLook, setPace } from '../../core/commands';
-import { PACE_MAX, PACE_MIN, resolvePace } from '../../core/motion';
+import { setAccent, setFont, setLook, setMotionLevel, setPace } from '../../core/commands';
+import { MOTION_LEVELS, PACE_MAX, PACE_MIN, resolveMotionLevel, resolvePace } from '../../core/motion';
 import { DEFAULT_LOOK, LOOKS, resolveLook, type LookDef } from '../../core/looks';
 import { FONTS, fontStack } from '../../core/fonts';
 import { ensureFonts } from '../../engine/fonts';
@@ -25,13 +25,14 @@ function LookTile({ look, accent, on, onPick }: { look: LookDef; accent: string;
   );
 }
 
-/** 工具栏的"风格"面板：整份演示的画面风格、标题字体、主题色和整体节奏 */
+/** 工具栏的"风格"面板：整份演示的画面风格、标题字体、主题色、动效强度和整体节奏 */
 export function StyleMenu() {
   const store = useEditorStore();
   const theme = useEditor((s) => s.doc.theme);
   const pace = resolvePace(theme.pace);
   const look = resolveLook(theme);
   const lookId = theme.look ?? DEFAULT_LOOK;
+  const level = resolveMotionLevel(theme.motion);
 
   // 面板里的风格样张和字体名用各自的字体显示，只下载这几个字
   useEffect(() => {
@@ -40,7 +41,7 @@ export function StyleMenu() {
   }, []);
 
   return (
-    <Popover label="画面风格、字体、主题色和整体节奏" trigger={<><span className="accent-dot" style={{ background: theme.accent }} />风格<Icon name="chevronDown" size={14} /></>}>
+    <Popover label="画面风格、字体、主题色、动效强度和整体节奏" trigger={<><span className="accent-dot" style={{ background: theme.accent }} />风格<Icon name="chevronDown" size={14} /></>}>
       <div className="popover-body wide">
         <div className="popover-title">画面风格</div>
         <div className="look-grid" role="radiogroup" aria-label="画面风格">
@@ -72,14 +73,24 @@ export function StyleMenu() {
             <input type="color" value={theme.accent} onChange={(e) => store.dispatch(setAccent(e.target.value))} onBlur={store.sealHistory} />
           </label>
         </div>
+        <div className="popover-title">动效强度</div>
+        <div className="chip-grid four" role="radiogroup" aria-label="动效强度">
+          {MOTION_LEVELS.map((l) => (
+            <button key={l.id} type="button" role="radio" aria-checked={level === l.id} className={'chip' + (level === l.id ? ' on' : '')}
+              title={l.description} onClick={() => store.dispatch(setMotionLevel(l.id))}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+        <p className="hint">{MOTION_LEVELS.find((l) => l.id === level)!.description}</p>
         <div className="popover-title">整体节奏</div>
         <label className="pace" htmlFor="deck-pace">
           <span>沉稳</span>
           <input id="deck-pace" type="range" min={PACE_MIN} max={PACE_MAX} step={0.05} value={pace}
-            onChange={(e) => store.dispatch(setPace(Number(e.target.value)))} onPointerUp={store.sealHistory} />
+            disabled={level === 'static'} onChange={(e) => store.dispatch(setPace(Number(e.target.value)))} onPointerUp={store.sealHistory} />
           <span>动感</span>
         </label>
-        <p className="hint">所有动画一起变快或变慢，页面时长不变。</p>
+        <p className="hint">{level === 'static' ? '静态时没有动画，节奏不起作用。' : '所有动画一起变快或变慢，页面时长不变。'}</p>
       </div>
     </Popover>
   );

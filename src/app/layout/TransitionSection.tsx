@@ -1,7 +1,8 @@
 import type { Slide, TransitionSpec } from '../../core/model/types';
 import { setSlideTransition } from '../../core/commands';
 import { TRANSITIONS, TRANSITION_MAX, TRANSITION_MIN, resolveTransition } from '../../core/transitions';
-import { useEditorStore } from '../state/EditorContext';
+import { MOTION_LEVELS, levelOverridesTransition, transitionForLevel } from '../../core/motion';
+import { useEditor, useEditorStore } from '../state/EditorContext';
 import { previewBus } from '../state/previewBus';
 import { PanelSection } from '../ui/PanelSection';
 
@@ -13,6 +14,9 @@ export function TransitionSection({ slide, styled, first }: { slide: Slide; styl
   const store = useEditorStore();
   const tr = resolveTransition(styled.transition);
   const fromTemplate = !slide.transition && !!styled.transition;
+  const level = useEditor((s) => s.doc.theme.motion);
+  const overridden = !first && levelOverridesTransition(styled.transition, level);
+  const actual = resolveTransition(transitionForLevel(styled.transition, level));
 
   const set = (next: TransitionSpec | undefined, replay = true) => {
     store.dispatch(setSlideTransition(slide.id, next));
@@ -39,6 +43,12 @@ export function TransitionSection({ slide, styled, first }: { slide: Slide; styl
           onPointerUp={() => { store.sealHistory(); previewBus.replay(); }} />
         <span className="num">{tr.duration.toFixed(1)} 秒</span>
       </label>
+      {overridden && (
+        <p className="hint note">
+          动效强度是"{MOTION_LEVELS.find((l) => l.id === level)?.label}"，播放时用{TRANSITIONS.find((t) => t.id === actual.preset)?.label}（{actual.duration.toFixed(1)} 秒）。
+          在工具栏"风格"里调动效强度。
+        </p>
+      )}
       <p className="hint">
         {first ? '第一页从黑场淡入；从第二页起可以选其他转场。' : '从上一页进入这一页的方式。'}
         {slide.transition && <> <button className="link" onClick={() => set(undefined)}>恢复默认</button></>}

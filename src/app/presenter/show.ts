@@ -2,6 +2,7 @@ import type { Engine } from '../../engine';
 import type { Presentation, Slide, TransitionSpec } from '../../core/model/types';
 import { fadeAt, manualEntryTime, planManualTransition, type FramePlan } from '../../core/timeline';
 import { styledSlide } from '../../core/templates';
+import { transitionForLevel } from '../../core/motion';
 import { deckChrome, type ChromeLookup } from '../../core/footer';
 import { MusicPlayer } from '../../services/audio/soundtrack';
 
@@ -87,7 +88,8 @@ export class Show {
     if (this.turn || !this.loaded) return true;
     const now = performance.now();
     // 往后翻用下一页的转场；往回翻倒放离开这一页时的转场
-    const spec = d > 0 ? this.slides[next].transition : this.slides[this.index].transition;
+    const set = d > 0 ? this.slides[next].transition : this.slides[this.index].transition;
+    const spec = transitionForLevel(set, this.doc.theme.motion);
     const turn: Turn = { from: this.slides[this.index], fromT: (now - this.t0) / 1000, to: this.slides[next], toIndex: next, spec, start: 0 };
     this.turn = turn;
     const plan = planManualTransition(turn.from, turn.fromT, turn.to, 0, spec)!;

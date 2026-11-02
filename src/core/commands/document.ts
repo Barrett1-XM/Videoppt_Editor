@@ -1,8 +1,9 @@
 import type { Command } from './types';
-import type { DeckFooter, MusicSpec, Presentation } from '../model/types';
+import type { DeckFooter, MotionLevel, MusicSpec, Presentation } from '../model/types';
 import { normalizeFooter } from '../footer/footer';
 import { mapSlide } from './helpers';
 import { normalizePace } from '../motion/motion';
+import { normalizeMotionLevel } from '../motion/intensity';
 import { normalizeMusic } from '../music/catalog';
 import { normalizeFontId, normalizeLookId } from '../looks/catalog';
 import { TemplateCatalog } from '../templates/catalog';
@@ -30,6 +31,19 @@ export function setPace(pace: number): Command {
       if (next === doc.theme.pace) return doc;
       const { pace: _old, ...theme } = doc.theme;
       return { ...doc, theme: next === undefined ? theme : { ...theme, pace: next } };
+    },
+  };
+}
+
+/** 动效强度（静态、克制、标准、强烈），见 core/motion/intensity.ts */
+export function setMotionLevel(level: MotionLevel): Command {
+  return {
+    label: '修改动效强度',
+    run: (doc) => {
+      const next = normalizeMotionLevel(level);
+      if (next === doc.theme.motion) return doc;
+      const { motion: _old, ...theme } = doc.theme;
+      return { ...doc, theme: next ? { ...theme, motion: next } : theme };
     },
   };
 }

@@ -437,11 +437,16 @@ export interface ChartObject extends ObjectBase {
 export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject | TableObject | ChartObject;
 export type ObjectKind = SlideObject['kind'];
 
+/** 动效强度：静态（不做动画）、克制、标准、强烈 */
+export type MotionLevel = 'static' | 'subtle' | 'standard' | 'strong';
+
 export interface Theme {
   /** 强调色（#rrggbb），所有效果共用 */
   accent: string;
   /** 整体节奏：所有动画的播放速度倍数，1 = 原速，越大越快。缺省为 1 */
   pace?: number;
+  /** 动效强度（v1.6 起），见 core/motion/intensity.ts。缺省为"标准" */
+  motion?: MotionLevel;
   /** 画面风格（背景、字体、卡片、光效），见 core/looks/catalog.ts。缺省为"暗夜辉光" */
   look?: string;
   /** 标题字体，见 core/fonts/catalog.ts。缺省 = 跟随画面风格 */
