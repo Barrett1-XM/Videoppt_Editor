@@ -27,6 +27,7 @@ export function createPresentation(init: Partial<Omit<Presentation, 'schemaVersi
     ...(init.templateId ? { templateId: init.templateId } : {}),
     ...(init.music ? { music: init.music } : {}),
     ...(init.footer ? { footer: init.footer } : {}),
+    ...(init.aspect ? { aspect: init.aspect } : {}),
   };
 }
 

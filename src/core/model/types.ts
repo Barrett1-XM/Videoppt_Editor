@@ -515,7 +515,12 @@ export interface Presentation {
   music?: MusicSpec;
   /** 页码、页脚文字、Logo（v1.6 起），每页都显示在画面固定的角落。没有 = 都不显示 */
   footer?: DeckFooter;
+  /** 画面比例（v1.11 起）。没有 = 16:9；规则见 core/layout/aspect.ts */
+  aspect?: AspectId;
 }
+
+/** 画面比例 */
+export type AspectId = '16:9' | '16:10' | '4:3' | '21:9' | '32:9';
 
 /** Logo 放在画面的哪个角 */
 export type LogoCorner = 'top-left' | 'top-right';

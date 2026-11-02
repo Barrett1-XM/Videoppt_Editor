@@ -12,6 +12,7 @@ import { routeConnectors } from '../objects/connector';
 import { normalizeBackground } from '../background/background';
 import { normalizeNotes } from './notes';
 import { normalizeFooter } from '../footer/footer';
+import { normalizeAspect } from '../layout/aspect';
 import { TemplateCatalog } from '../templates/catalog';
 import { normalizeFontId, normalizeLookId } from '../looks/catalog';
 import type { Presentation, Slide, Theme } from './types';
@@ -90,5 +91,7 @@ export function normalizePresentation(p: Presentation): Presentation {
   if (music) doc.music = music;
   const footer = normalizeFooter(p.footer);
   if (footer) doc.footer = footer;
+  const aspect = normalizeAspect(p.aspect);
+  if (aspect) doc.aspect = aspect;
   return doc;
 }
