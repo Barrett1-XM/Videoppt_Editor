@@ -1,4 +1,4 @@
-/* "插入"菜单和图标库 */
+/* 功能区的插入面板和图标库 */
 .insert-menu .hint { margin-top: var(--space-2); }
 .insert-texts { display: flex; flex-direction: column; gap: 4px; }
 .insert-text {
@@ -20,7 +20,6 @@
   transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 .insert-cell:hover { background: var(--color-surface-hover); color: var(--color-accent); }
-.insert-actions { display: flex; gap: var(--space-2); }
 
 /* 图标库 */
 .icon-library { display: flex; flex-direction: column; gap: var(--space-3); }

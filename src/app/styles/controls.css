@@ -22,7 +22,6 @@
 .btn.small { height: var(--control-h-sm); padding: 0 10px; font-size: var(--text-xs); gap: 5px; }
 .btn.file { position: relative; overflow: hidden; }
 .btn.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.btn .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
 
 .icon-btn {
   display: inline-grid; place-items: center; width: var(--control-h); height: var(--control-h); padding: 0;

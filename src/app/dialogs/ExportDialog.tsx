@@ -139,7 +139,7 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
           ]} />
           <p className="hint">
             {pptxMode === 'editable'
-              ? '页面类型自带的画面（标题、卡片、光效）会变成这一页的背景图，不能改字；想在 PowerPoint 里改的内容请用"插入"的文字和元素。备注、页码一起导出，动画换成淡入淡出。'
+              ? '页面类型自带的画面（标题、卡片、光效）会变成这一页的背景图，不能改字；想在 PowerPoint 里改的内容请用功能区插入的文字和元素。备注、页码一起导出，动画换成淡入淡出。'
               : '备注一起导出，动画换成淡入淡出。'}
           </p>
         </>

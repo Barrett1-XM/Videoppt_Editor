@@ -53,7 +53,7 @@ export function SlidePanel({ onAdd }: { onAdd: () => void }) {
         ))}
       </div>
       <div className="panel-foot">
-        <button className="btn add-scene" onClick={onAdd}><Icon name="plus" />添加一页</button>
+        <button className="btn add-scene" onClick={onAdd}><Icon name="plus" />新建页面</button>
       </div>
     </aside>
   );

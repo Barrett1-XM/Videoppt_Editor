@@ -35,6 +35,11 @@
 
   /* ---- 语义色 ---- */
   --color-bg: var(--gray-50);
+  /* 窗口外框（标题栏）：比内容区略深一点，和功能区、画布分开 */
+  --color-chrome: #eceef3;
+  --color-chrome-border: #dfe2e9;
+  --color-chrome-hover: rgb(16 24 40 / 0.06);
+  --color-chrome-pressed: rgb(16 24 40 / 0.1);
   --color-canvas: #eef0f4;
   --color-surface: var(--gray-0);
   --color-surface-muted: var(--gray-50);
@@ -71,6 +76,8 @@
   --color-screen: #000000;
   --color-overlay: rgb(16 20 30 / 0.42);
   --focus-ring: 0 0 0 3px rgb(79 99 255 / 0.22);
+  /* 品牌渐变：标志、AI 这类需要"亮一下"的地方 */
+  --gradient-brand: linear-gradient(135deg, #7b5cff 0%, var(--brand-500) 55%, #2fb6ff 100%);
 
   /* ---- 字体 ---- */
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
@@ -111,7 +118,8 @@
   --shadow-stage: 0 1px 2px rgb(16 24 40 / 0.06), 0 18px 48px -12px rgb(16 24 40 / 0.28);
 
   /* ---- 尺寸 ---- */
-  --topbar-h: 56px;
+  --titlebar-h: 44px;
+  --ribbon-h: 64px;
   --slides-w: 228px;
   --inspector-w: 320px;
   --control-h: 34px;

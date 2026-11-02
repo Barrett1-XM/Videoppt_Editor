@@ -1,39 +1,108 @@
-/* 顶部工具栏 */
-.topbar {
-  display: flex; align-items: center; gap: var(--space-3);
-  min-height: var(--topbar-h); padding: var(--space-2) var(--space-4);
-  background: var(--color-surface); border-bottom: 1px solid var(--color-border);
-  position: relative; z-index: var(--z-popover);
-}
-.topbar-start, .topbar-tools, .topbar-end { display: flex; align-items: center; gap: var(--space-1); }
-.topbar-start { flex: 1; min-width: 0; gap: var(--space-2); }
-.topbar-end { gap: var(--space-2); margin-left: var(--space-2); }
+/*
+ * 窗口顶部：标题栏（品牌、文件菜单、撤销重做 | 演示标题 | 导出、放映）
+ * + 功能区（上图标下文字的大按钮，按用途分组）。
+ */
 
-.brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+/* ---- 标题栏 ---- */
+.titlebar {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-3);
+  height: var(--titlebar-h); padding: 0 var(--space-3) 0 var(--space-4);
+  background: var(--color-chrome); border-bottom: 1px solid var(--color-chrome-border);
+  position: relative; z-index: calc(var(--z-popover) + 1);
+}
+.titlebar-start, .titlebar-end { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.titlebar-end { justify-content: flex-end; gap: var(--space-2); }
+.titlebar-center { display: flex; justify-content: center; min-width: 0; }
+.titlebar-sep { width: 1px; height: 16px; margin: 0 var(--space-1); background: var(--color-chrome-border); flex: none; }
+.titlebar .btn { height: 30px; }
+.titlebar .icon-btn:hover:not(:disabled) { background: var(--color-chrome-hover); }
+
+.brand { display: flex; align-items: center; gap: var(--space-2); margin-right: var(--space-2); white-space: nowrap; }
 .brand-mark {
-  display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-md); padding-left: 2px;
-  color: #fff; background: linear-gradient(135deg, #7b5cff 0%, var(--brand-500) 55%, #2fb6ff 100%);
-  box-shadow: 0 2px 6px rgb(79 99 255 / .35), inset 0 1px 0 rgb(255 255 255 / .25);
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); padding-left: 1px;
+  color: #fff; background: var(--gradient-brand);
+  box-shadow: 0 1px 3px rgb(79 99 255 / .35), inset 0 1px 0 rgb(255 255 255 / .25);
 }
-.brand-name { font-size: var(--text-md); font-weight: var(--weight-semibold); letter-spacing: .01em; }
-.topbar-divider { width: 1px; height: 20px; background: var(--color-border); margin: 0 var(--space-1); flex: none; }
+.brand-name { font-size: var(--text-sm); font-weight: var(--weight-semibold); letter-spacing: .01em; }
 
+/* 标题栏里的文字按钮（"文件"） */
+.titlebar-btn {
+  display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 8px 0 10px;
+  background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer;
+  font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-text-secondary);
+  transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+.titlebar-btn .ico { color: var(--color-text-tertiary); }
+.titlebar-btn:hover { background: var(--color-chrome-hover); color: var(--color-text); }
+.titlebar-btn.pressed { background: var(--color-chrome-pressed); color: var(--color-text); }
+
+/* 演示标题：居中，像窗口标题；点一下就能改 */
 .deck-title {
-  min-width: 80px; width: 240px; height: var(--control-h); padding: 0 var(--space-2);
-  background: transparent; border: 1px solid transparent; border-radius: var(--radius-md);
-  font-size: var(--text-md); font-weight: var(--weight-medium); text-overflow: ellipsis;
+  max-width: min(420px, 36vw); height: 28px; padding: 0 var(--space-3);
+  background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
+  font-size: var(--text-sm); font-weight: var(--weight-semibold); text-align: center; text-overflow: ellipsis;
   transition: background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
 }
-.deck-title:hover { background: var(--color-surface-hover); }
-.deck-title:focus { outline: none; background: var(--color-surface); border-color: var(--color-accent); box-shadow: var(--focus-ring); }
+.deck-title:hover { background: var(--color-chrome-hover); }
+.deck-title:focus { outline: none; background: var(--color-surface); border-color: var(--color-accent); box-shadow: var(--focus-ring); text-align: left; }
 
-@media (max-width: 1180px) {
-  .topbar { flex-wrap: wrap; }
-  .deck-title { width: 160px; }
+/* ---- 功能区 ---- */
+.ribbon {
+  display: flex; align-items: stretch; gap: 0; min-height: var(--ribbon-h); padding: 5px var(--space-3);
+  background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+  box-shadow: 0 1px 2px rgb(16 24 40 / .03);
+  position: relative; z-index: var(--z-popover);
+}
+.tool-group { display: flex; align-items: stretch; gap: 2px; padding: 0 var(--space-2); }
+.tool-group + .tool-group { border-left: 1px solid var(--color-border-subtle); }
+.tool-group:first-child { padding-left: 0; }
+
+/* 上图标、下文字的按钮。Popover 的按钮也用这个样式（triggerClass="tool"） */
+.tool {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-width: 52px; height: 100%; min-height: 52px; padding: 4px 6px;
+  background: transparent; border: 0; border-radius: var(--radius-md); cursor: pointer;
+  color: var(--color-text-secondary); white-space: nowrap;
+  transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+.ribbon .popover-wrap { display: flex; }
+.tool:hover { background: var(--color-surface-hover); color: var(--color-text); }
+.tool:active, .tool.pressed { background: var(--color-surface-pressed); color: var(--color-text); }
+.tool-icon { position: relative; display: grid; place-items: center; height: 22px; color: var(--color-text); }
+.tool-label { display: inline-flex; align-items: center; gap: 1px; font-size: var(--text-xs); line-height: 1; }
+.tool-caret { color: var(--color-text-tertiary); }
+/* 图标角上的小标记：主题色（风格）、"已设置"（音乐） */
+.tool-mark {
+  position: absolute; right: -5px; top: -2px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--color-accent); box-shadow: 0 0 0 2px var(--color-surface);
+}
+.tool-mark.accent { box-shadow: 0 0 0 2px var(--color-surface), inset 0 0 0 1px rgb(0 0 0 / .15); }
+/* 突出显示的按钮（AI 生成） */
+.tool.accent .tool-icon { color: var(--color-accent); }
+.tool.accent .tool-label { color: var(--color-accent-text); font-weight: var(--weight-medium); }
+.tool.accent:hover { background: var(--color-accent-soft); }
+
+/* 功能区的下拉面板和按钮左边对齐 */
+.popover.align-start { right: auto; left: 0; }
+
+/* ---- 窗口变窄时 ---- */
+@media (max-width: 1280px) {
+  .tool { min-width: 46px; padding: 4px; }
+  .tool-group { padding: 0 6px; }
+}
+@media (max-width: 1100px) {
+  .brand-name { display: none; }
+}
+/* 再窄就只留图标（悬停仍能看到名字） */
+@media (max-width: 1024px) {
+  .ribbon { min-height: 0; padding: 4px var(--space-2); }
+  .tool { min-width: 36px; min-height: 36px; }
+  .tool-label { display: none; }
 }
 @media (max-width: 900px) {
-  .brand-name, .topbar-divider { display: none; }
-  .topbar-start { flex-basis: 100%; }
-  .topbar-tools { flex-wrap: wrap; }
-  .topbar-end { margin-left: auto; }
+  .titlebar { display: flex; flex-wrap: wrap; height: auto; padding: var(--space-2) var(--space-3); row-gap: var(--space-2); }
+  .titlebar-center { order: 3; flex-basis: 100%; justify-content: flex-start; }
+  .titlebar-end { margin-left: auto; }
+  .deck-title { max-width: 100%; text-align: left; }
+  .ribbon { flex-wrap: wrap; row-gap: 4px; }
 }

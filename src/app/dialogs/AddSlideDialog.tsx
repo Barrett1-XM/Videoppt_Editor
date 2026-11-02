@@ -11,11 +11,11 @@ const GROUPS: { id: EffectCategory; label: string }[] = [
   { id: 'closing', label: '结尾' },
 ];
 
-/** 添加一页：按用途分组，每种页面配一张默认版式的示意图（空白页放在最前，自己插入文字、形状、图片） */
+/** 新建页面：按用途分组，每种页面配一张默认版式的示意图（空白页放在最前，自己插入文字、形状、图片） */
 export function AddSlideDialog({ onPick, onClose }: { onPick: (effect: string) => void; onClose: () => void }) {
   const all = EffectCatalog.list();
   return (
-    <Modal title="添加一页" onClose={onClose}>
+    <Modal title="新建页面" onClose={onClose}>
       {GROUPS.map((g) => {
         const list = all.filter((e) => e.category === g.id);
         if (!list.length) return null;
