@@ -60,8 +60,8 @@
 ## 三、文档模型（`core/model`）
 
 ```ts
-Presentation  { schemaVersion, id, title, theme: { accent, pace?, look?, font? }, slides: Slide[], templateId?, music? }
-Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition?, objects?, background? }
+Presentation  { schemaVersion, id, title, theme: { accent, pace?, look?, font?, motion? }, slides: Slide[], templateId?, music?, footer? }
+Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition?, objects?, background?, notes?, hideFooter? }
 SlideProps    Record<string, string | number | PropItem[]>      // 列表字段的值是 PropItem[]
 PropItem      Record<string, string | number>                   // 列表里的一条
 ElementLayout { dx?, dy?, scale?, hidden? }                    // elements 的值，键是元素名
@@ -69,7 +69,8 @@ EnterMotion   { preset, easing?, delay?, duration? }           // motions 的值
 CameraSpec    { preset, intensity?, duration?, keys? }         // keys：高级模式的镜头关键帧
 TransitionSpec{ preset, duration? }                            // 进入这一页时的转场
 MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
-SlideObject   文字 | 形状 | 线条 | 图片 | 图标（v6 起）| 表格 | 图表（v7 起），见"自由元素"一节
+SlideObject   文字 | 形状 | 线条 | 图片 | 图标（v6 起）| 表格 | 图表（v7 起）| 智能图示（v1.6），见"自由元素"一节
+DeckFooter    { number?, total?, text?, logo?, logoAt?, onCover? }  // 页码、页脚文字、Logo（v1.6）
 SlideBackground 纯色 | 渐变 | 图片（v7 起）                // 这一页自己的背景
 ```
 
@@ -99,6 +100,13 @@ SlideBackground 纯色 | 渐变 | 图片（v7 起）                // 这一页
   `{ kind: 'image', src, dim?, blur? }`，都可以带 `decor: false`（连风格的粒子、光斑等装饰也不画）。没有 = 画面风格的背景。
   规范化在 `core/background/background.ts`，贴图在 `engine/background.ts`（铺满画面、不跟镜头动）。
   文字颜色仍然跟着风格；图片背景的"压暗"盖的是风格自己的底色，所以深色风格变暗、浅色风格变亮，字都看得清。
+- `theme.motion`：动效强度（v1.6）：`static` 静态、`subtle` 克制、`standard` 标准（缺省，不存）、`strong` 强烈。
+  规则在 `core/motion/intensity.ts`：镜头在"停住的机位"和动画机位之间按幅度（0 / 0.5 / 1 / 1.4）插值，入场位移按幅度缩放，
+  转场按档位替换（`transitionForLevel`：静态全换成 0.4 秒叠化，克制把缩放、甩镜、漏光换成叠化）；静态直接定格在停住的那一帧。
+  每页停住的画面四档完全一样，所以换档不影响版面。画面计划（`planSlideFrame`）和放映翻页都按档位取转场。
+- `notes`：演讲备注（v1.6），纯文字，最多 5000 字（`core/model/notes.ts`）。只在备注栏和演讲者视图里出现。
+- `footer`：页码、页脚文字、Logo（v1.6），整份统一；`hideFooter` 是单页关掉。哪一页显示什么由 `core/footer` 的
+  `slideChrome(doc, index)` 决定（封面缺省不显示，`total` 时页码是"3 / 12"），渲染端画在贴着镜头的一层上（`engine/chrome.ts`）。
 - `templateId`：使用的模板。模板只提供**默认风格**，见第七节"模板"。
 
 - `schemaVersion`：结构版本。**改结构必须** +1，并在 `migrate.ts` 里加一步 `n → n+1`。旧步骤永远不改。
@@ -173,7 +181,7 @@ root.add(titleEl);
 ## 五、自由元素（`core/objects`、`core/icons`）
 
 v1.4 起，每一页在效果画面上面多了一层**自由元素**：用户自己插入的文字、形状（20 种）、线条和箭头、图片、图标（215 个），
-v1.5 加了表格和图表。效果画的是"智能页面"（标题、卡片会自动排版、自带动画），自由元素是"想放哪就放哪"，两者叠在一起。
+v1.5 加了表格和图表，v1.6 加了智能图示和连接线。效果画的是"智能页面"（标题、卡片会自动排版、自带动画），自由元素是"想放哪就放哪"，两者叠在一起。
 
 ```ts
 ObjectBase  { id, x, y, w, rotation?, opacity?, locked?, hidden?, name?, group?, motion? }
@@ -184,6 +192,8 @@ ImageObject { kind: 'image', src, h, fit?, crop?, mask?, radius?, stroke?, shado
 IconObject  { kind: 'icon', icon, h, color?, weight? }
 TableObject { kind: 'table', cols, rows, cells: TableCell[][], design?, textStyle? }   // cols 是列宽比例，rows 是最小行高
 ChartObject { kind: 'chart', h, chart, data: { categories, series }, options?, textSize? }
+DiagramObject { kind: 'diagram', h, layout, items: { text, detail?, level? }[], colors?, textSize? }
+LineObject.from / to: { id, side: 'auto' | 'n' | 'e' | 's' | 'w' }      // 连接线接在哪个元素的哪条边上
 ```
 
 - **坐标**：舞台单位（画面宽 11.2、高 6.3，原点在中心，y 向上），`(x, y)` 是框的中心，`rotation` 是度、顺时针为正。
@@ -227,6 +237,18 @@ ChartObject { kind: 'chart', h, chart, data: { categories, series }, options?, t
 滚轮缩放（`zoomCrop`，鼠标下的点不动）都先换成"图片放在框的哪里"（`imagePlacement`）再换回去；渲染端用 `cropSource`
 从原图上取对应的一块。`mask` 是形状 id，图片按这个形状裁出来，描边和投影跟着形状走。
 
+**智能图示**（v1.6，`core/objects/diagram.ts`，纯函数）。八种版式（流程、箭头流程、循环、层级、金字塔、漏斗、四象限、韦恩图）
+的目录（最少最多几项、默认大小、示例）和几何（`layoutDiagram`：每项的图形、文字区、连接线、第几批出现）都在这里，带单元测试；
+渲染端（`engine/objects/diagram.ts`）只负责上色、排字（放不下先缩字、再截行）和画。换版式（`switchDiagramLayout`）条目不变，
+框按新版式的比例调整。层级图按缩进（`level`）建树，不能跳级。入场时逐批出现，进度只取决于时间（`BuiltObject.animate`）。
+深浅配色（`diagramFills`）在深色风格上向底色过渡，避免辉光下发白。
+
+**连接线**（v1.6，`core/objects/connector.ts`）。线条的 `from` / `to` 记"接在哪个元素的哪条边"，接上以后线的位置、长度、角度
+由两端算出来（`routeConnectors`），不再由用户摆。`routeConnectors` 放在 `withObjects` 里，所以任何对象修改（拖动、缩放、对齐、
+撤销重做都一样）之后线都会重新摆好；文件校验时也跑一遍。`auto` 边选朝着另一端的那条边。规则：接的元素被删掉或变成不能接的
+（文本框、线条）时那一端断开；单独拖动连接线时，接的元素没一起动的那一端断开；复制一组元素时，接的元素一起复制了就接到副本上
+（`remapAttachment`）。拖线头时对准边的中点就接上（`app/stage/gestures.ts` 的 `connectTarget`），按住 Alt 不接。
+
 ## 六、画面风格与字体（`core/looks`、`core/fonts`）
 
 模板长得像不像，主要由画面风格决定。一个风格（`LookDef`，纯数据）包括：深色/浅色、背景渐变和柔光、背景装饰
@@ -246,9 +268,13 @@ ChartObject { kind: 'chart', h, chart, data: { categories, series }, options?, t
 ## 七、模板（`templates/`）
 
 模板是**纯数据**（`core/templates/types.ts` 的 `TemplateDef`）：主题（颜色、节奏、画面风格、字体）、配乐、每种页面的默认镜头/转场/入场动画、
-示例内容（每页可带版式和本页风格，用 `templates/helpers.ts` 的 `page()` 写）。内置 42 套在 `src/templates/`：
-产品发布会、融资路演、年终汇报各 8 套，活动年会、品牌宣传、分享培训各 6 套。模板 = 画面风格（怎么看）+ 动效套件（`styles.ts`：电影感、沉稳、动感、
-优雅、利落、活泼、科技，怎么动）+ 颜色、音乐和内容。单元测试保证同一场景里每套模板的画面风格都不同。
+示例内容（每页可带版式和本页风格，用 `templates/helpers.ts` 的 `page()` 写）。内置 44 套在 `src/templates/`：
+产品发布会、融资路演、年终汇报各 8 套，活动年会、品牌宣传、分享培训各 6 套，比赛答辩 2 套。模板 = 画面风格（怎么看）+ 动效套件（`styles.ts`：电影感、沉稳、动感、
+优雅、利落、活泼、科技、答辩，怎么动）+ 颜色、音乐和内容。单元测试保证同一场景里每套模板的画面风格都不同。
+
+- v1.6 起模板页面可以带自由元素（`TemplateSlide.objects`，用 `free()`、`heading()`、`diagram()`、`table()` 写在空白页上）和讲稿备注
+  （`notes`），模板可以带页码页脚（`footer`）。新建时元素换成新的 id（`cloneObjects`）。页脚文字是内容（团队名、学校名），
+  所以换模板时不改演示自己的页码页脚。
 
 - **页面自己的设置永远优先。** 渲染、放映、导出前都先过 `styledSlide(doc, slide)`：模板默认值垫在下面，
   页面上自己改过的盖在上面。编辑命令只改页面自己的设置。
@@ -274,9 +300,10 @@ ChartObject { kind: 'chart', h, chart, data: { categories, series }, options?, t
 | `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出；可画到屏幕或离屏贴图 |
 | `timeline.ts` | 帧数、定格时刻等时间纯函数（淡入淡出在 core/timeline） |
 | `elements.ts` | 元素槽位：应用用户布局和入场动画；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
-| `objects/` | 自由元素层（`ObjectLayer`）：每个元素一个槽位，位置、旋转、显示隐藏、入场动画设在槽位上，只有内容变了才重画（`build.ts` 按种类画进贴图，`text.ts` 排富文本，`table.ts` 画表格，`chart.ts` 画图表，`paint.ts` 描边投影）。总是画在效果内容上面（关掉深度测试，叠放只看 `renderOrder`）。换页时新层在场景外画好再换上 |
+| `objects/` | 自由元素层（`ObjectLayer`）：每个元素一个槽位，位置、旋转、显示隐藏、入场动画设在槽位上，只有内容变了才重画（`build.ts` 按种类画进贴图，`text.ts` 排富文本，`table.ts` 画表格，`chart.ts` 画图表，`diagram.ts` 画智能图示，`paint.ts` 描边投影）。总是画在效果内容上面（关掉深度测试，叠放只看 `renderOrder`）。换页时新层在场景外画好再换上 |
 | `stageGeometry.ts` | 舞台和画面之间的换算（投影、画面点打到平面上、拖动位移），效果元素和自由元素共用 |
 | `motion/` | 入场动画：15 种预设、6 种曲线和自定义贝塞尔曲线的实现，以及叠加/还原 |
+| `chrome.ts` | 页码、页脚、Logo 层（`ChromeLayer`）：挂在镜头上，每帧按镜头的视野放到画面四角，所以不跟运镜动；按 1080p 清晰度画字，不参与深度测试 |
 | `background.ts` | 页面背景贴图：风格背景，或页面自己的纯色、渐变、图片（铺满、模糊、压暗） |
 | `assets.ts` | 图片加载与缓存 |
 | `registry.ts` | 效果类型 → 渲染器 |
@@ -300,19 +327,19 @@ app/
   state/                   EditorStore 接入 React；previewBus（请求重播）；stageStatus（画布 ↔ 属性面板：出画检查、当前时间、取机位、量位置）；
                            textEditing（正在画面上打字的元素或表格格子）；richEditing（编辑框里选中的字）；tableSelection（表格里选中的格子）；
                            chartEditing（打开了数据表格的图表）；imageCropping（正在裁剪的图片）；clipboard（复制的元素）；recentColors；
-                           useSlideLook（这一页的风格颜色和字体）；useImageSize（图片原始大小）
+                           useSlideLook（这一页的风格颜色和字体）；useImageSize（图片原始大小）；dialogs（从任何地方打开对话框，例如插入菜单打开页码页脚设置）
   actions/                 界面操作，规则只写一处：objects.ts（插入、删除、复制粘贴、对齐分布、组合、锁定、层级）、textFormat.ts（加粗、对齐、
-                           字号档位、列表、缩进，打字时改选中的字）、table.ts（插入删除行列、平均分布、格子底色）、image.ts（进入裁剪）
-  layout/                  工具栏、页面列表、属性面板（效果元素、背景、图层、入场动画、镜头、关键帧、转场）、状态栏、文件菜单
-    objects/               格式面板（选中自由元素时）：文字、表格、图表（含数据表格对话框）、外观（含图片裁剪和形状）、位置和大小、排列
+                           字号档位、列表、缩进，打字时改选中的字）、table.ts（插入删除行列、平均分布、格子底色）、image.ts（进入裁剪）、diagram.ts（双击图示的某一项跳到它的输入框）
+  layout/                  工具栏、页面列表、属性面板（效果元素、背景、图层、入场动画、镜头、关键帧、转场、页码页脚）、备注栏、放映按钮、状态栏、文件菜单
+    objects/               格式面板（选中自由元素时）：文字、表格、图表（含数据表格对话框）、图示、外观（含图片裁剪和形状、连接线状态）、位置和大小、排列
   insert/                  "插入"菜单、图标库、形状和图标的小预览
   stage/                   中间画布 + 编辑层 + 高级模式时间轴：
                              SelectionOverlay（选择框、手柄、框选、右键菜单）、gestures.ts（移动吸附、改大小、旋转、端点、整体缩放、框选的规则）、
                              frame.ts（选择框的像素几何）、stageMenu.ts（右键菜单内容）、
                              richtext/（画面上直接打字的富文本编辑框）、table/（格子编辑、选格子、拖列宽行高）、image/（裁剪模式）
-  dialogs/                 模板库、添加页、大纲生成、背景音乐、导出
+  dialogs/                 模板库、添加页、大纲生成、背景音乐、页码和页脚、导出
   fields/                  按字段类型渲染输入控件
-  presenter/               全屏放映
+  presenter/               放映：show.ts（放映进度，同一份画面计划画到几个画布上）、Presenter（观众窗口）、PresenterConsole（演讲者视图：当前页、下一页、备注、计时）
   shortcuts/               快捷键表（集中定义，方便以后做设置和帮助面板）；useClipboard（复制剪切粘贴走浏览器剪贴板事件）
   ui/                      通用小组件：Icon（线条图标）、Popover（下拉面板）、ContextMenu、ColorPicker、SliderField、PanelSection（属性面板分组）、
                            Modal、NumberInput、BezierEditor；useDismiss（点外面关闭）、useElementSize
@@ -362,7 +389,7 @@ Ctrl+B / I / U 加粗斜体下划线，Ctrl+L / E / R 对齐，Ctrl+Shift+> / < 
 `npm run check` = 类型检查 + 分层检查 + 单元测试（`tests/`，Vitest）。`npm run build` 会先跑它，不通过不出包。
 单元测试覆盖核心层：命令、撤销合并、文件读写与版本迁移、版式和列表内容、中文折行、大纲导入、时间函数、元素布局与吸附、
 自由元素（数据规则、命令、组合、几何、对齐分布、选择）、富文本（编辑、格式、编号）、表格、图表（数据、刻度、几何、配色）、
-图片裁剪、页面背景、入场动画、
+图片裁剪、页面背景、智能图示、连接线、页码页脚、演讲备注、动效强度、入场动画、
 镜头和关键帧、转场与画面计划、背景音乐与素材打包、模板数据与换模板、画面风格和字体目录、图表数据；
 以及引擎的元素槽位和入场动画叠加（Three.js 的数学部分在 Node 里也能跑）。
 "目录 ↔ 实现"成对的地方（入场动画、镜头、转场、配乐）都有测试保证两边一一对应。
