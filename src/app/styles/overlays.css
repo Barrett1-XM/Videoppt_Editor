@@ -14,6 +14,9 @@
   animation: modal-in var(--duration-base) var(--ease);
 }
 .modal.wide { width: min(1080px, 100%); }
+/* 停靠在底部的对话框：背后的画面不遮不糊，边改边看 */
+.modal-back.docked { place-items: end center; background: transparent; backdrop-filter: none; pointer-events: none; }
+.modal-back.docked .modal { pointer-events: auto; max-height: 46vh; width: min(880px, 100%); box-shadow: var(--shadow-xl), 0 0 0 1px var(--color-border); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin: -4px -8px var(--space-4) 0; }
 .modal-head h3 { font-size: var(--text-xl); letter-spacing: -.01em; }
 .modal-foot {
@@ -71,3 +74,20 @@
 @media (max-width: 900px) {
   .popover { right: auto; left: 0; max-width: calc(100vw - 32px); }
 }
+
+/* 图表数据表格：像 Excel 一样的小表格 */
+.data-grid-wrap { max-height: calc(46vh - 170px); overflow: auto; margin: var(--space-3) 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.data-grid { border-collapse: collapse; font-size: var(--text-sm); }
+.data-grid th { height: 26px; min-width: 28px; padding: 0 2px; background: var(--color-surface-muted); color: var(--color-text-tertiary); font-weight: var(--weight-regular); }
+.data-grid thead th { position: sticky; top: 0; z-index: 1; }
+.data-grid td { padding: 0; border: 1px solid var(--color-border); min-width: 110px; }
+.data-grid td input {
+  width: 100%; height: 32px; padding: 0 8px; border: 0; outline: none; background: transparent; color: var(--color-text);
+  font: inherit; font-variant-numeric: tabular-nums; text-align: right;
+}
+.data-grid td.head input { text-align: left; font-weight: var(--weight-medium); }
+.data-grid td input:focus { box-shadow: inset 0 0 0 2px var(--color-accent); background: var(--color-accent-soft); }
+.data-grid td.bad input { color: var(--color-danger, #d4380d); }
+.data-grid td.unused { opacity: .45; }
+.data-grid .corner { display: block; padding: 0 8px; font-size: var(--text-2xs); color: var(--color-text-tertiary); white-space: nowrap; }
+.data-grid-actions { align-items: center; gap: var(--space-2); }

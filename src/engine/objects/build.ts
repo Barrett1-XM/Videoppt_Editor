@@ -9,6 +9,7 @@ import type { LookStyle } from '../look';
 import { makeSheet, paddingFor, sheetMesh, useShadow, useStroke } from './paint';
 import { buildRichText, layoutRich, loadRichFonts } from './text';
 import { buildTable } from './table';
+import { buildChart } from './chart';
 import type { CellPos, TableGrid } from '../../core/objects/table';
 
 /**
@@ -26,6 +27,11 @@ export interface BuiltObject {
   fitH?: number;
   /** 表格的网格（舞台单位，从左上角量起，y 向下） */
   grid?: TableGrid;
+  /**
+   * 元素自己随时间变化的部分（图表的数据长出来）：每帧画之前用动画时间调一次。
+   * 和入场动画一样只取决于时间。
+   */
+  animate?(t: number): void;
 }
 
 export interface BuildOptions {
@@ -182,6 +188,7 @@ function icon(o: IconObject, style: LookStyle): BuiltObject {
 export function buildObject(o: SlideObject, style: LookStyle, options: BuildOptions = {}): Promise<BuiltObject> {
   switch (o.kind) {
     case 'table': return buildTable(o, style, options);
+    case 'chart': return buildChart(o, style);
     case 'text': return text(o, style);
     case 'shape': return shape(o, style);
     case 'line': return Promise.resolve(line(o, style));

@@ -54,3 +54,9 @@
 }
 .table-picker-cell.on { background: var(--color-accent-soft); border-color: var(--color-accent); }
 .table-picker-label { margin: 0; font-size: var(--text-xs); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+/* 插入图表：图标 + 名字 */
+.insert-charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.insert-cell.chart { display: flex; flex-direction: column; gap: 2px; height: 56px; }
+.insert-cell.chart span { font-size: var(--text-2xs); color: var(--color-text-tertiary); }
+.insert-cell.chart:hover span { color: inherit; }

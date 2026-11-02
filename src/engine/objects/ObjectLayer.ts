@@ -149,10 +149,14 @@ export class ObjectLayer {
     return touchesCell && this.last ? this.sync(this.last.objects, this.last.style, this.last.styleKey) : Promise.resolve();
   }
 
-  /** 在时间 t 把入场动画叠加上去；画完这一帧后调用返回的函数还原 */
+  /** 在时间 t 把入场动画叠加上去（图表的数据按时间长出来）；画完这一帧后调用返回的函数还原 */
   applyMotions(t: number): () => void {
     const undo: (() => void)[] = [];
-    for (const slot of this.slots.values()) if (slot.motion && slot.group.visible) undo.push(applyEnterMotion(slot.group, slot.motion, t));
+    for (const slot of this.slots.values()) {
+      if (!slot.group.visible) continue;
+      slot.content?.animate?.(t);
+      if (slot.motion) undo.push(applyEnterMotion(slot.group, slot.motion, t));
+    }
     return () => undo.forEach((u) => u());
   }
 

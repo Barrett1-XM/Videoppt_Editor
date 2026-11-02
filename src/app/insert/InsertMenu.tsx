@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
 import type { SlideObject } from '../../core/model/types';
-import { LINE_PRESETS, SHAPES, TEXT_PRESETS, createLine, createShape, createTable, createText, type LinePreset } from '../../core/objects';
+import {
+  CHART_TYPES, LINE_PRESETS, SHAPES, TEXT_PRESETS, createChart, createLine, createShape, createTable, createText, type LinePreset,
+} from '../../core/objects';
 import { useEditorStore } from '../state/EditorContext';
 import { textEditing } from '../state/textEditing';
 import { insertAtCenter, insertImageFile } from '../actions/objects';
 import { Popover } from '../ui/Popover';
 import { Icon } from '../ui/Icon';
 import { IconLibrary } from './IconLibrary';
-import { ShapePreview } from './previews';
+import { ChartPreview, ShapePreview } from './previews';
 import { TablePicker } from './TablePicker';
 
 /** 线条预设的小预览：线 + 端点 */
@@ -23,7 +25,7 @@ function LinePreview({ preset }: { preset: LinePreset }) {
 }
 
 /**
- * 工具栏的"插入"菜单：文字、形状、线条、表格、图片、图标。插入到当前页的画面中间并选中；
+ * 工具栏的"插入"菜单：文字、形状、线条、表格、图表、图片、图标。插入到当前页的画面中间并选中；
  * 文本框插入后直接进入打字（示例文字全选，打字就替换掉）。
  */
 export function InsertMenu() {
@@ -44,7 +46,7 @@ export function InsertMenu() {
 
   return (
     <>
-      <Popover label="插入文字、形状、表格、图片、图标" open={open} onOpenChange={setOpen} trigger={<><Icon name="insert" />插入</>}>
+      <Popover label="插入文字、形状、表格、图表、图片、图标" open={open} onOpenChange={setOpen} trigger={<><Icon name="insert" />插入</>}>
         <div className="popover-body wide insert-menu">
           <p className="popover-title">文字</p>
           <div className="insert-texts">
@@ -73,6 +75,16 @@ export function InsertMenu() {
 
           <p className="popover-title">表格</p>
           <TablePicker onPick={(rows, cols) => insert([createTable(rows, cols)], '插入表格')} />
+
+          <p className="popover-title">图表</p>
+          <div className="insert-charts">
+            {CHART_TYPES.map((t) => (
+              <button key={t.id} className="insert-cell chart" title={t.label} onClick={() => insert([createChart(t.id)], '插入图表')}>
+                <ChartPreview chart={t.id} />
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
 
           <p className="popover-title">图片和图标</p>
           <div className="insert-actions">

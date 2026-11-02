@@ -7,6 +7,7 @@ import {
 } from '../actions/objects';
 import { clipboard } from '../state/clipboard';
 import { textEditing } from '../state/textEditing';
+import { chartEditing } from '../state/chartEditing';
 import { copyFromMenu } from '../shortcuts/useClipboard';
 import { deleteTableCols, deleteTableRows, editTableCell, insertTableCols, insertTableRows } from '../actions/table';
 
@@ -22,7 +23,9 @@ export function stageMenu(store: EditorStore, slide: Slide, selection: readonly 
   const single = info.count === 1 ? info.objects[0] : undefined;
   const editable = single && !single.locked && (single.kind === 'text' || single.kind === 'shape');
   const table = single && !single.locked && single.kind === 'table' ? single : null;
+  const chart = single && !single.locked && single.kind === 'chart' ? single : null;
   return [
+    ...(chart ? [{ label: '编辑数据', icon: 'table', kbd: 'Enter', run: () => chartEditing.open(chart.id) } as const, '-' as const] : []),
     ...(editable ? [{ label: '编辑文字', icon: 'text', kbd: 'Enter', run: () => textEditing.start(single.id) } as const, '-' as const] : []),
     ...(table ? [
       { label: '编辑单元格', icon: 'text', kbd: 'Enter', run: () => editTableCell(table) },

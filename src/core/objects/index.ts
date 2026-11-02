@@ -7,3 +7,4 @@ export * from './factory';
 export * from './geometry';
 export * from './arrange';
 export * from './table';
+export * from './chart';

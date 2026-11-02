@@ -211,3 +211,10 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus-
 .check-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-3); }
 .check-grid .check { margin: var(--space-1) 0; }
 .table-actions { margin-top: var(--space-2); }
+
+/* 图表面板 */
+.btn.block { width: 100%; justify-content: center; margin: var(--space-1) 0 var(--space-3); }
+.chart-chip { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.chart-chip svg { flex: none; }
+.series-colors { margin-top: var(--space-2); }
+.series-colors .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

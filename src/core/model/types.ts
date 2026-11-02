@@ -341,7 +341,54 @@ export interface TableObject extends ObjectBase {
   textStyle?: TextStyle;
 }
 
-export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject | TableObject;
+/** 图表种类：柱状（竖）、条形（横）、折线、面积、饼图、环形图 */
+export type ChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut';
+
+/** 一组数据（一个系列），例如"营业收入"在各年的值。null = 这一项没有数据 */
+export interface ChartSeries {
+  name: string;
+  values: (number | null)[];
+  /** 这个系列的颜色。没有 = 按调色板（第一个是主题色） */
+  color?: ColorValue;
+}
+
+/** 图表的数据：分类（横轴上的 2023、2024……，饼图的各块）和若干系列 */
+export interface ChartData {
+  categories: string[];
+  series: ChartSeries[];
+}
+
+/** 图表的选项，缺省值见 core/objects/chart.ts */
+export interface ChartOptions {
+  title?: string;
+  /** 图例。缺省显示 */
+  legend?: boolean;
+  /** 数据标签（每根柱子、每个点上的数值）。缺省：饼图、环形图显示，其他不显示 */
+  labels?: boolean;
+  /** 网格线。缺省显示 */
+  grid?: boolean;
+  /** 堆叠（柱状、条形、面积） */
+  stacked?: boolean;
+  /** 平滑曲线（折线、面积） */
+  smooth?: boolean;
+  /** 数值后面的单位，例如 %、万元 */
+  unit?: string;
+  /** 入场时数据"长出来"的动画。缺省有 */
+  grow?: boolean;
+}
+
+/** 图表：数据和样式都可以改，画面上和成片里一样（不是图片） */
+export interface ChartObject extends ObjectBase {
+  kind: 'chart';
+  h: number;
+  chart: ChartType;
+  data: ChartData;
+  options?: ChartOptions;
+  /** 图表里文字（坐标轴、图例、标签）的字高。缺省见 core/objects/chart.ts */
+  textSize?: number;
+}
+
+export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject | TableObject | ChartObject;
 export type ObjectKind = SlideObject['kind'];
 
 export interface Theme {

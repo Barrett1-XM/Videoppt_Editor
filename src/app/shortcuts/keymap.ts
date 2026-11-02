@@ -8,6 +8,7 @@ import {
 import { holdsText, setTextAlign, showsText, stepFontSize, textTargets, toggleTextFlag } from '../actions/textFormat';
 import { textEditing } from '../state/textEditing';
 import { tableSelection } from '../state/tableSelection';
+import { chartEditing } from '../state/chartEditing';
 import { clearSelectedCells, editTableCell, hasCellSelection } from '../actions/table';
 
 /**
@@ -59,6 +60,13 @@ const singleTextHolder = (store: EditorStore) => {
   return o && !o.locked && holdsText(o) ? o : undefined;
 };
 
+/** 只选中了一个（没锁定的）图表 */
+const singleChart = (store: EditorStore) => {
+  const objects = selectedObjects(currentSlide(store), store.getState().selection);
+  const o = objects.length === 1 && store.getState().selection.length === 1 ? objects[0] : undefined;
+  return o && !o.locked && o.kind === 'chart' ? o : undefined;
+};
+
 /** 开始编辑：表格编辑选中的那一格（没选时左上角那一格） */
 const editText = (o: NonNullable<ReturnType<typeof singleTextHolder>>) => (o.kind === 'table' ? editTableCell(o) : textEditing.start(o.id));
 
@@ -80,6 +88,7 @@ const selectionShortcuts: Shortcut[] = [
   { keys: 'delete|backspace', label: '删除选中的东西', when: hasSelection, run: deleteSelection },
   ...nudgeKeys,
   { keys: 'enter|f2', label: '编辑文字', when: (s) => !!singleTextHolder(s), run: (s) => editText(singleTextHolder(s)!) },
+  { keys: 'enter|f2', label: '编辑图表数据', when: (s) => !!singleChart(s), run: (s) => chartEditing.open(singleChart(s)!.id) },
   { keys: 'mod+d', label: '创建副本', when: hasObjects, run: duplicateSelection },
   { keys: 'mod+g', label: '组合', when: hasObjects, run: groupSelection },
   { keys: 'mod+shift+g', label: '取消组合', when: hasObjects, run: ungroupSelection },

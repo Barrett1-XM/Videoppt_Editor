@@ -1,6 +1,6 @@
 import type {
-  IconObject, ImageObject, LineCap, LineObject, ObjectBase, ObjectKind, ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TableCell, TableObject,
-  TextObject,
+  ChartObject, IconObject, ImageObject, LineCap, LineObject, ObjectBase, ObjectKind, ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TableCell,
+  TableObject, TextObject,
 } from '../model/types';
 import { createId } from '../model/ids';
 import { normalizeMotion } from '../motion/motion';
@@ -12,6 +12,7 @@ import { isBlank, normalizeRich } from '../richtext/rich';
 import {
   TABLE_COL_MIN, TABLE_MAX_COLS, TABLE_MAX_ROWS, TABLE_ROW_HEIGHT, TABLE_ROW_MAX, TABLE_ROW_MIN, normalizeFractions, normalizeTableDesign,
 } from './table';
+import { CHART_TEXT_MAX, CHART_TEXT_MIN, CHART_TEXT_SIZE, isChartType, normalizeChartData, normalizeChartOptions } from './chart';
 
 /**
  * 自由元素的数据规则：外部来的数据（文件、本地草稿、粘贴）和命令的结果都经过这里，
@@ -34,7 +35,7 @@ export const ICON_WEIGHT_MIN = 0.5;
 export const ICON_WEIGHT_MAX = 3;
 export const NAME_MAX = 40;
 
-export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon', 'table'];
+export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon', 'table', 'chart'];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** 保留 3 位小数：拖动产生的浮点噪声不进文件，精度对画面也足够 */
@@ -189,6 +190,18 @@ function table(r: Record<string, unknown>): TableObject | undefined {
   return out;
 }
 
+/** 图表：种类不认识、没有数据时整个丢掉 */
+function chart(r: Record<string, unknown>): ChartObject | undefined {
+  if (!isChartType(r.chart)) return undefined;
+  const data = normalizeChartData(r.data, normalizeColor);
+  if (!data) return undefined;
+  const out: ChartObject = { ...base(r), kind: 'chart', h: height(r), chart: r.chart, data };
+  const options = normalizeChartOptions(r.options, r.chart);
+  if (options) out.options = options;
+  if (finite(r.textSize)) { const v = round3(clamp(r.textSize, CHART_TEXT_MIN, CHART_TEXT_MAX)); if (v !== CHART_TEXT_SIZE) out.textSize = v; }
+  return out;
+}
+
 /** 规范化一个自由元素；种类不认识或缺少必需的内容时返回 undefined（整个丢掉） */
 export function normalizeObject(raw: unknown): SlideObject | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -200,6 +213,7 @@ export function normalizeObject(raw: unknown): SlideObject | undefined {
     case 'image': return image(r);
     case 'icon': return icon(r);
     case 'table': return table(r);
+    case 'chart': return chart(r);
     default: return undefined;
   }
 }

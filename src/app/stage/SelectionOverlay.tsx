@@ -22,6 +22,7 @@ import { cellAtScreen } from './table/tableFrame';
 import { cellGesture, columnGesture, rowGesture } from './table/tableGestures';
 import { editTableCell } from '../actions/table';
 import { tableSelection, useTableSelection } from '../state/tableSelection';
+import { chartEditing } from '../state/chartEditing';
 
 /**
  * 画布上的编辑层：悬停高亮、点选（Shift 加选）、框选、拖动（带吸附参考线和等距提示）、拖手柄改大小、旋转、
@@ -265,9 +266,10 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     const p = toPoint(e);
     const hit = view?.pickItem(p);
     const o = hit ? objectOfRef(currentSlide(), hit) : undefined;
-    if (!view || !hit || !o || o.locked || (o.kind !== 'text' && o.kind !== 'shape' && o.kind !== 'table')) return;
-    // 双击组合里的文字直接改它，同时进入组合
+    if (!view || !hit || !o || o.locked || (o.kind !== 'text' && o.kind !== 'shape' && o.kind !== 'table' && o.kind !== 'chart')) return;
+    // 双击组合里的文字直接改它，同时进入组合；双击图表改数据
     store.setSelection([hit], o.group ?? null);
+    if (o.kind === 'chart') return chartEditing.open(o.id);
     if (o.kind !== 'table') return textEditing.start(o.id);
     const grid = view.objectSize(o.id)?.grid;
     const cell = grid && cellAtScreen(view, o, grid, p);

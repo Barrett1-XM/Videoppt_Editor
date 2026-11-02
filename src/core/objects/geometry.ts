@@ -1,6 +1,7 @@
 import type { RichText, SlideObject } from '../model/types';
 import { normalizeObject, normalizeRotation, SIZE_MIN } from './normalize';
 import { resolveTextStyle } from './text';
+import { CHART_TEXT_SIZE } from './chart';
 import { mapFormats } from '../richtext/rich';
 
 /**
@@ -134,6 +135,9 @@ export function scaleObject(o: SlideObject, k: number, origin: Vec2): SlideObjec
       break;
     case 'icon':
       next = { ...moved, h: s(moved.h) };
+      break;
+    case 'chart':
+      next = { ...moved, h: s(moved.h), textSize: s(moved.textSize ?? CHART_TEXT_SIZE) };
       break;
     case 'shape':
     case 'image': {

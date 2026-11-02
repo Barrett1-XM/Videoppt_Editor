@@ -5,6 +5,7 @@ import { resolveLayout } from '../layout/layout';
 import { findShape } from './shapes';
 import { findIcon } from '../icons/catalog';
 import { plainText } from '../richtext/rich';
+import { chartLabel } from './chart';
 
 /**
  * "页面里的东西"的统一视图。一页里有两类可以选中、拖动的东西：
@@ -47,6 +48,7 @@ export function objectLabel(o: SlideObject): string {
     case 'image': return '图片';
     case 'icon': return `图标：${findIcon(o.icon)?.label ?? o.icon}`;
     case 'table': return `表格 ${o.cells.length}×${o.cols.length}`;
+    case 'chart': return chartLabel(o);
   }
 }
 
