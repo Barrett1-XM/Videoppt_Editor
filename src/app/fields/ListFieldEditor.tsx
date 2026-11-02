@@ -36,7 +36,7 @@ export function ListFieldEditor({ field, items, onAdd, onRemove, onMove, onChang
               title={canRemove ? '删除' : `至少保留 ${field.min} 条`} aria-label={`删除${field.itemLabel} ${i + 1}`}><Icon name="trash" size={14} /></button>
           </div>
           {field.fields.map((f) => (
-            <FieldEditor key={f.key} idPrefix={`${field.key}-${i}`} field={f} value={item[f.key]}
+            <FieldEditor key={f.key} idPrefix={`${field.key}-${i}`} field={f} value={item[f.key]} where={`${field.itemLabel} ${i + 1} · ${f.label}`}
               onChange={(v) => onChange(i, f.key, typeof v === 'number' ? v : String(v))} onCommit={onCommit} />
           ))}
         </div>

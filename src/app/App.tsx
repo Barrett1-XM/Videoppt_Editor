@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { insertSlide, replaceDocument } from '../core/commands';
 import { indexOfSlide } from '../core/model/queries';
 import { useDocument, useEditorStore, useSelectedSlide } from './state/EditorContext';
@@ -17,6 +17,9 @@ import { ExportDialog } from './dialogs/ExportDialog';
 import { MusicDialog } from './dialogs/MusicDialog';
 import { TemplateGallery } from './dialogs/TemplateGallery';
 import { FooterDialog } from './dialogs/FooterDialog';
+import { AiDeckDialog } from './ai/AiDeckDialog';
+import { AiChartDialog } from './ai/AiChartDialog';
+import { AiSettingsDialog } from './ai/AiSettingsDialog';
 import { dialogs, type DialogName } from './state/dialogs';
 import { Presenter } from './presenter/Presenter';
 import { PresenterConsole } from './presenter/PresenterConsole';
@@ -28,7 +31,14 @@ export function App() {
   const doc = useDocument();
   const slide = useSelectedSlide();
   const [dialog, setDialog] = useState<DialogName | null>(null);
-  useEffect(() => dialogs.onOpen(setDialog), []);
+  // 从别的对话框里打开"AI 设置"时，设置完回到原来的对话框
+  const current = useRef<DialogName | null>(null);
+  const back = useRef<DialogName | null>(null);
+  current.current = dialog;
+  useEffect(() => dialogs.onOpen((name) => {
+    back.current = name === 'ai-settings' && current.current !== 'ai-settings' ? current.current : null;
+    setDialog(name);
+  }), []);
   const [show, setShow] = useState<{ start: number; console: boolean } | null>(null);
 
   const present = useCallback((mode: PresentMode = 'current') => {
@@ -40,7 +50,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Toolbar onTemplates={() => setDialog('templates')} onOutline={() => setDialog('outline')} onMusic={() => setDialog('music')} onExport={() => setDialog('export')} onPresent={present} />
+      <Toolbar onTemplates={() => setDialog('templates')} onGenerate={() => setDialog('ai-deck')} onMusic={() => setDialog('music')} onExport={() => setDialog('export')} onPresent={present} />
       <main className="workspace">
         <SlidePanel onAdd={() => setDialog('add')} />
         <section className="center">
@@ -62,6 +72,9 @@ export function App() {
       {dialog === 'music' && <MusicDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog doc={doc} onClose={() => setDialog(null)} />}
       {dialog === 'footer' && <FooterDialog onClose={() => setDialog(null)} />}
+      {dialog === 'ai-deck' && <AiDeckDialog accent={doc.theme.accent} onClose={() => setDialog(null)} />}
+      {dialog === 'ai-chart' && <AiChartDialog onClose={() => setDialog(null)} />}
+      {dialog === 'ai-settings' && <AiSettingsDialog onClose={() => { setDialog(back.current); back.current = null; }} />}
       {show && !show.console && <Presenter doc={doc} start={show.start} onExit={() => setShow(null)} />}
       {show?.console && <PresenterConsole doc={doc} start={show.start} onExit={() => setShow(null)} />}
     </div>

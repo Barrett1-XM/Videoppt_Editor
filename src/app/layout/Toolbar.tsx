@@ -7,8 +7,8 @@ import { InsertMenu } from '../insert/InsertMenu';
 import { PresentButton, type PresentMode } from './PresentButton';
 
 /** 顶部工具栏：品牌和标题、撤销重做、插入、模板与内容工具、导出和放映 */
-export function Toolbar({ onTemplates, onOutline, onMusic, onExport, onPresent }: {
-  onTemplates: () => void; onOutline: () => void; onMusic: () => void; onExport: () => void; onPresent: (mode: PresentMode) => void;
+export function Toolbar({ onTemplates, onGenerate, onMusic, onExport, onPresent }: {
+  onTemplates: () => void; onGenerate: () => void; onMusic: () => void; onExport: () => void; onPresent: (mode: PresentMode) => void;
 }) {
   const store = useEditorStore();
   const title = useEditor((s) => s.doc.title);
@@ -43,7 +43,7 @@ export function Toolbar({ onTemplates, onOutline, onMusic, onExport, onPresent }
       <nav className="topbar-tools" aria-label="工具">
         <InsertMenu />
         <button className="btn ghost" onClick={onTemplates}><Icon name="templates" />模板</button>
-        <button className="btn ghost" onClick={onOutline}><Icon name="sparkles" />一键生成</button>
+        <button className="btn ghost" onClick={onGenerate} title="写一句话，AI 生成整套演示"><Icon name="sparkles" />AI 生成</button>
         <button className={'btn ghost' + (hasMusic ? ' active' : '')} onClick={onMusic} title="背景音乐">
           <Icon name="music" />音乐{hasMusic && <span className="dot" aria-label="已设置" />}
         </button>

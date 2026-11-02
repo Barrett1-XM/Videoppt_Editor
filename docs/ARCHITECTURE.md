@@ -333,6 +333,7 @@ LineObject.from / to: { id, side: 'auto' | 'n' | 'e' | 's' | 'w' }      // 连�
 | `audio/` | 内置配乐合成（`synth.ts` 小型合成器 + `builtinTracks.ts` 四首曲子）、配乐混音、实时播放 | 新曲子在 `TRACK_DEFS` 和 `core/music/catalog.ts` 各加一项 |
 | `storage/` | 草稿自动保存与恢复；本机素材库（上传的音乐）及其打包/还原 | 云端/桌面存储实现一个 `StorageAdapter` / 同接口的素材库 |
 | `platform/` | 文件保存、图片读取 | 桌面端替换成原生文件对话框 |
+| `ai/` | 调用 AI 服务商（`client.ts`：OpenAI 兼容的对话接口，流式，错误翻译成中文）、SSE 增量解析（`sse.ts`）、本机保存的 AI 设置（`settings.ts`）、各功能的入口 `AiService` | 新服务商：兼容 OpenAI 接口的在 `core/ai/providers.ts` 加一项预设；不兼容的实现一个同样签名的 `chat` |
 
 ### 导出文件（`services/export/`）
 
@@ -437,11 +438,28 @@ ZIP 和 PDF 写入、PPTX 的单位颜色几何和图表工作簿、离线放映
 渲染改动的验收方法：在无头 Chromium 里按固定时间点渲染所有效果，和改动前的截图逐字节比较。
 默认设置（黑场、效果自带镜头和入场）下，v1.1 和 v1.0 的画面逐像素一致。
 
+### AI（v1.9，`core/ai`、`services/ai`、`app/ai`）
+
+AI 分三段，每段只管一件事：
+
+| 层 | 职责 |
+|---|---|
+| `core/ai` | 纯函数：写给模型的提示词（`deckPrompt`、`rewritePrompt`、`chartPrompt`、`notesPrompt`），把回答解析、校验成文档能用的数据（`parseDeckDraft` → `presentationFromDraft`、`cleanRewrite`、`parseChartDraft`、`cleanNotes`）；数字变图表的规则识别（`chartFromText`，不用 AI）；服务商预设和设置规范化（`providers.ts`）。不联网，全部有单元测试 |
+| `services/ai` | 联网：`chat(settings, messages, options)` 调用服务商，`AiService` 把"提示词 → 调用 → 解析"串成一个个功能，界面只调用它 |
+| `app/ai` | 界面：AI 设置、AI 生成演示、字段旁边的改写按钮（`AiRewrite`，在 `FieldEditor` 里）、备注栏的写讲稿（`AiNotes`）、数字变图表；`useAiTask` 管请求状态、取消和错误 |
+
+几条规则：
+- **模型的回答是不可信的外部输入。** 生成的页面走 `createSlide`（`normalizeProps`），和打开文件一样修正列表条数、数字、下拉选项；
+  不认识的页面跳过，图片和模型字段一律丢掉（只能用户自己上传）。最后的演示还能通过 `normalizePresentation`。
+- **可用页面从效果目录生成**（`core/ai/catalog.ts`）：新增页面类型后 AI 自动会用。不给 AI 的页面和版式（空白页、全屏大图、3D 产品、离不开图片的版式）在那里列出。
+- **先看再用。** 改写和讲稿先显示结果，用户点"替换"才写进文档；整套生成用 `replaceDocument`，可以撤销。
+- **没有服务器。** 用户自己的密钥存在本机（`localStorage`，不进演示文件），请求从浏览器直接发给服务商。
+
 ## 十二、这套架构为后续功能留好的位置
 
 | 以后要做的 | 落在哪里 |
 |---|---|
-| AI 导演（自动挑效果、写文案） | 产出 `Presentation`，用 `replaceDocument` 命令放进编辑器；可在服务端跑 core 层 |
+| AI 改单页、按页面风格配图 | v1.9 的 AI 层已经有提示词 → 校验 → 命令的通路；改单页 = 产出一个 `DraftSlide` 走 `createSlide`，再用替换页面的命令 |
 | 智能页面拆成自由元素 | 效果元素已经有统一的引用和屏幕位置；拆开 = 按当前画面生成对应的 `SlideObject`，再隐藏原元素 |
 | 平滑切换（类似 PowerPoint 的"平滑"） | 自由元素有稳定的 id 和名字，前后两页同名元素之间插值位置、大小、颜色即可 |
 | 用户自定义风格 | 自定义风格就是一份用户存下来的 `LookDef`；每页单独换风格（`Slide.look`）v1.3 已经有了 |

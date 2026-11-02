@@ -4,6 +4,7 @@ import { setSlideNotes } from '../../core/commands';
 import { NOTES_MAX } from '../../core/model/notes';
 import { useEditorStore } from '../state/EditorContext';
 import { Icon } from '../ui/Icon';
+import { AiNotes } from '../ai/AiNotes';
 
 const OPEN_KEY = 'videoppt.notesOpen';
 const readOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== '0'; } catch { return true; } };
@@ -21,11 +22,14 @@ export function NotesPane({ slide }: { slide: Slide }) {
 
   return (
     <section className={'notes-pane' + (open ? ' open' : '')}>
-      <button type="button" className="notes-head" aria-expanded={open} onClick={toggle}>
-        <Icon name="chevronDown" size={14} />
-        演讲备注
-        {length > 0 && <span className="notes-count">{length} 字</span>}
-      </button>
+      <div className="notes-bar">
+        <button type="button" className="notes-head" aria-expanded={open} onClick={toggle}>
+          <Icon name="chevronDown" size={14} />
+          演讲备注
+          {length > 0 && <span className="notes-count">{length} 字</span>}
+        </button>
+        {open && <AiNotes key={slide.id} slide={slide} />}
+      </div>
       {open && (
         <textarea className="notes-input" aria-label="演讲备注" maxLength={NOTES_MAX} value={slide.notes ?? ''}
           placeholder="写下这一页要讲的话。放映时打开演讲者视图就能看到，观众看不到。"
