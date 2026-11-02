@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SlideChrome } from '../core/footer';
-import { STAGE } from '../core/layout/stage';
+import { stageFrame } from '../core/layout/aspect';
 import type { LookStyle } from './look';
 import { loadImage } from './assets';
 import { ensureFonts } from './fonts';
@@ -87,8 +87,10 @@ export class ChromeLayer {
     if (!this.parts.length) return;
     const viewH = 2 * DISTANCE * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     this.root.position.set(0, 0, -DISTANCE);
-    this.root.scale.setScalar(viewH / STAGE.h);
-    const halfW = (STAGE.h * camera.aspect) / 2, halfH = STAGE.h / 2;
+    // 页码层按整个画面的大小摆（舞台单位），画面比例不同时贴着真正的四角
+    const frame = stageFrame(camera.aspect);
+    this.root.scale.setScalar(viewH / frame.h);
+    const halfW = frame.w / 2, halfH = frame.h / 2;
     for (const p of this.parts) {
       const left = p.corner === 'tl' || p.corner === 'bl';
       const top = p.corner === 'tl' || p.corner === 'tr';

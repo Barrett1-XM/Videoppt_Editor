@@ -17,6 +17,8 @@ export interface EffectContext {
   models: Record<string, THREE.Object3D | undefined>;
   /** 棚拍环境贴图：金属、玻璃材质的反射（kit/studio.ts 的 withEnvironment）。所有页面共用，不要释放 */
   environment: THREE.Texture;
+  /** 画面的宽高比。铺满画面的东西（全屏照片、压暗层）按它定大小，见 kit/compose.ts 的 bleedSize */
+  aspect: number;
   /** 这一页的版式（效果元数据 variants 里的 id，已经解析过，不会是未知值） */
   variant: string;
   /**

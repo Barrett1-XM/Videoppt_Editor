@@ -25,7 +25,7 @@ export const render: EffectRenderer = {
     let photo: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial };
     const imageEl = ctx.element('image', overlay ? { x: 0, y: 0 } : { x: imgX, y: 0 });
     if (overlay) {
-      const z = -1.5, size = bleedSize(z);
+      const z = -1.5, size = bleedSize(z, ctx.aspect);
       photo = style.imagePanel(ctx.images.image, size.w, size.h, { radius: 0, border: false, hint: '在右侧上传图片', hintAt: [0.72, 0.4], hintSize: 0.6, dark: true });
       photo.mesh.position.z = z;
     } else {

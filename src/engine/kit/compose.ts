@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { easeInOutCubic, lerp, seg } from './easing';
 import { STAGE } from '../../core/layout/stage';
+import { stageFrame } from '../../core/layout/aspect';
 
 /**
  * 构图工具：画面尺寸、安全区、网格排布、整体淡入。版式（同一种页面的不同摆法）都用这里的尺寸，
@@ -102,9 +103,14 @@ export function shadeOverlay(w: number, h: number, side: 'bottom' | 'left' | 'fu
   return { mesh: new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), mat };
 }
 
-/** 铺满画面的平面在 z 处需要的尺寸（标准机位，留 margin 倍余量给推镜头和轻微晃动） */
-export function bleedSize(z: number, margin = 1.12): { w: number; h: number } {
+/**
+ * 铺满画面的平面在 z 处需要的尺寸（标准机位，留 margin 倍余量给推镜头和轻微晃动）。
+ * aspect 是画面的宽高比（EffectContext.aspect）：不是 16:9 时按整个画面铺满，见 core/layout/aspect.ts。
+ */
+export function bleedSize(z: number, aspect: number, margin = 1.12): { w: number; h: number } {
   const dist = 10 - z;
-  const h = 2 * dist * Math.tan((35 / 2) * (Math.PI / 180)) * margin;
-  return { w: (h * 16) / 9, h };
+  // 16:9 时这个深度上画面的高度，再按整个画面相对设计区的大小放大
+  const k = (2 * dist * Math.tan((35 / 2) * (Math.PI / 180)) * margin) / STAGE.h;
+  const frame = stageFrame(aspect);
+  return { w: frame.w * k, h: frame.h * k };
 }
