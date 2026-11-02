@@ -26,3 +26,23 @@
 .transport-sep { width: 1px; height: 18px; background: var(--color-border); }
 .transport .btn { border-radius: var(--radius-full); }
 .center-tip { text-align: center; margin-top: var(--space-3); }
+
+/* 画布下面的演讲备注 */
+.notes-pane {
+  width: 100%; max-width: 1100px; margin-top: var(--space-3);
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+}
+.notes-head {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3);
+  background: none; border: 0; cursor: pointer; font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--color-text-secondary);
+}
+.notes-head:hover { color: var(--color-text); }
+.notes-head svg { transform: rotate(-90deg); transition: transform var(--duration-fast) var(--ease); }
+.notes-pane.open .notes-head svg { transform: none; }
+.notes-count { margin-left: auto; font-weight: 400; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.notes-input {
+  display: block; width: 100%; min-height: 84px; max-height: 240px; resize: vertical; margin: 0; padding: 0 var(--space-3) var(--space-3);
+  border: 0; background: transparent; font: inherit; font-size: var(--text-sm); line-height: 1.6; color: var(--color-text);
+}
+.notes-input:focus { outline: none; }
+.notes-pane:focus-within { border-color: var(--color-accent); box-shadow: var(--focus-ring); }

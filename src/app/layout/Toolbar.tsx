@@ -4,10 +4,11 @@ import { Icon } from '../ui/Icon';
 import { FileMenu } from './FileMenu';
 import { StyleMenu } from './StyleMenu';
 import { InsertMenu } from '../insert/InsertMenu';
+import { PresentButton, type PresentMode } from './PresentButton';
 
 /** 顶部工具栏：品牌和标题、撤销重做、插入、模板与内容工具、导出和放映 */
 export function Toolbar({ onTemplates, onOutline, onMusic, onExport, onPresent }: {
-  onTemplates: () => void; onOutline: () => void; onMusic: () => void; onExport: () => void; onPresent: () => void;
+  onTemplates: () => void; onOutline: () => void; onMusic: () => void; onExport: () => void; onPresent: (mode: PresentMode) => void;
 }) {
   const store = useEditorStore();
   const title = useEditor((s) => s.doc.title);
@@ -52,7 +53,7 @@ export function Toolbar({ onTemplates, onOutline, onMusic, onExport, onPresent }
 
       <div className="topbar-end">
         <button className="btn" onClick={onExport}><Icon name="download" />导出视频</button>
-        <button className="btn primary" onClick={onPresent} title="从当前页开始放映（F5）"><Icon name="play" size={14} />放映</button>
+        <PresentButton onPresent={onPresent} />
       </div>
     </header>
   );

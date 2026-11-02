@@ -138,3 +138,26 @@ details.advanced > summary:hover, details.advanced[open] > summary { color: var(
   height: 72px; margin-bottom: var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--color-border);
   background: var(--color-surface-muted) center / cover no-repeat;
 }
+
+/* 智能图示：版式、条目 */
+.diagram-layouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.diagram-layout {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  color: var(--color-text-tertiary); font-size: var(--text-2xs); cursor: pointer;
+}
+.diagram-layout:hover { border-color: var(--color-border-strong); color: var(--color-text-secondary); }
+.diagram-layout.on { border-color: var(--color-accent); color: var(--color-accent); background: var(--color-accent-soft); }
+.diagram-items { display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3); }
+.diagram-item { display: flex; flex-direction: column; gap: 3px; }
+.diagram-item.off { opacity: .5; }
+.diagram-item-row { display: flex; align-items: center; gap: 2px; }
+.diagram-item input {
+  min-width: 0; height: var(--control-h-sm); padding: 0 8px;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: var(--text-sm);
+}
+.diagram-item-row input { flex: 1; }
+.diagram-item input:focus { outline: none; border-color: var(--color-accent); box-shadow: var(--focus-ring); }
+.diagram-item input.diagram-detail { font-size: var(--text-xs); color: var(--color-text-secondary); height: calc(var(--control-h-sm) - 4px); }
+.diagram-items + .list-add { margin-top: var(--space-2); }
+.diagram-colors { margin-top: var(--space-3); }

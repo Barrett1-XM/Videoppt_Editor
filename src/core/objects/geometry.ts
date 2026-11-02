@@ -2,6 +2,7 @@ import type { RichText, SlideObject } from '../model/types';
 import { normalizeObject, normalizeRotation, SIZE_MIN } from './normalize';
 import { resolveTextStyle } from './text';
 import { CHART_TEXT_SIZE } from './chart';
+import { DIAGRAM_TEXT_SIZE } from './diagram';
 import { mapFormats } from '../richtext/rich';
 import { cropOf, imagePlacement, type Size } from './image';
 import type { ImageCrop } from '../model/types';
@@ -141,6 +142,9 @@ export function scaleObject(o: SlideObject, k: number, origin: Vec2): SlideObjec
       break;
     case 'chart':
       next = { ...moved, h: s(moved.h), textSize: s(moved.textSize ?? CHART_TEXT_SIZE) };
+      break;
+    case 'diagram':
+      next = { ...moved, h: s(moved.h), textSize: s(moved.textSize ?? DIAGRAM_TEXT_SIZE) };
       break;
     case 'shape':
     case 'image': {

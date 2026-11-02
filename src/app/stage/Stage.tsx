@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import { Engine, holdTime } from '../../engine';
 import type { Presentation } from '../../core/model/types';
 import { planSlideFrame } from '../../core/timeline';
+import { deckChrome } from '../../core/footer';
 import { SelectionOverlay } from './SelectionOverlay';
 import type { StageControls } from './controls';
 import { previewBus } from '../state/previewBus';
@@ -91,14 +92,15 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   // 这一页（和转场的上一页）的实际内容与风格。只有它变了才需要重新准备场景；
   // 引擎会判断是重建场景，还是只同步布局、动画、镜头（拖动元素时很轻）
   const plan0 = planSlideFrame(doc, index, 0);
-  const prepareKey = JSON.stringify([plan0.main.slide, plan0.from?.slide, doc.theme]);
+  const chrome = useMemo(() => deckChrome(doc), [doc]);
+  const prepareKey = JSON.stringify([plan0.main.slide, plan0.from?.slide, doc.theme, chrome(plan0.main.slide.id), plan0.from && chrome(plan0.from.slide.id)]);
   // 内容（效果、文字、图片、主题色、画面风格、字体）一变就从头播放（暂停编辑时保持当前画面）
   const contentKey = JSON.stringify([slide.id, slide.effect, slide.variant, slide.look, slide.props, doc.theme.accent, doc.theme.look, doc.theme.font]);
   const lastContent = useRef('');
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    engine.prepare(plan0, doc.theme).then(() => {
+    engine.prepare(plan0, doc.theme, chrome).then(() => {
       redraw.current = true;
       if (lastContent.current !== contentKey && state.current.playing) state.current.t = 0;
       lastContent.current = contentKey;

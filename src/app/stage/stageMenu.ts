@@ -2,7 +2,7 @@ import type { EditorStore } from '../../core/store/EditorStore';
 import type { Slide } from '../../core/model/types';
 import type { MenuEntry } from '../ui/ContextMenu';
 import {
-  deleteSelection, duplicateSelection, groupSelection, pasteObjects, reorderSelection, selectAll,
+  connectSelection, deleteSelection, duplicateSelection, groupSelection, pasteObjects, reorderSelection, selectAll,
   selectionInfo, toggleLockSelection, ungroupSelection,
 } from '../actions/objects';
 import { clipboard } from '../state/clipboard';
@@ -52,6 +52,7 @@ export function stageMenu(store: EditorStore, slide: Slide, selection: readonly 
       { label: '置于底层', icon: 'sendBack', kbd: 'Ctrl+Shift+[', run: () => reorderSelection(store, 'back') },
       '-',
     ] satisfies MenuEntry[] : []),
+    ...(info.canConnect ? [{ label: '用箭头连接', icon: 'line', run: () => connectSelection(store) } as const] : []),
     ...(info.canGroup ? [{ label: '组合', icon: 'group', kbd: 'Ctrl+G', run: () => groupSelection(store) } as const] : []),
     ...(info.canUngroup ? [{ label: '取消组合', icon: 'ungroup', kbd: 'Ctrl+Shift+G', run: () => ungroupSelection(store) } as const] : []),
     ...(objects ? [{ label: info.allLocked ? '解锁' : '锁定', icon: info.allLocked ? 'unlock' : 'lock', run: () => toggleLockSelection(store) } as const] : []),

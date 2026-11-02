@@ -1,11 +1,11 @@
 import type { ScreenPoint, ScreenRect, SlideView } from '../../engine';
-import type { Slide, SlideObject } from '../../core/model/types';
+import type { ConnectorSide, LineAttachment, Slide, SlideObject } from '../../core/model/types';
 import type { EditorStore } from '../../core/store/EditorStore';
 import { replaceObjects, setElementLayout, setItemPositions, updateObject } from '../../core/commands';
 import { collectTargets, resolveLayout, snapRect, type SnapTargets, type SpacingHint } from '../../core/layout';
 import {
-  CORNER_HANDLES, boundsOf, boxCorners, findObject, groupScale, isCorner, isMovable, itemPosition, lineEnds, lineFromEnds, objectBox, resizeBox,
-  rotationAt, scaleObject, type Box, type Handle, type Vec2,
+  CORNER_HANDLES, boundsOf, boxCorners, canConnect, findObject, groupScale, isCorner, isMovable, itemPosition, lineEnds, lineFromEnds, nearestSide,
+  objectBox, objectRef, resizeBox, rotationAt, scaleObject, toLocal, type Box, type Handle, type Vec2,
 } from '../../core/objects';
 
 /**
@@ -28,6 +28,8 @@ export interface GestureFeedback {
   /** 等距吸附时一样大的间距 */
   spacing?: SpacingHint[];
   marquee?: ScreenRect | null;
+  /** 拖线头时对准的元素（引用）和边：画出这个元素的四个接点，对准的那个高亮 */
+  connect?: { ref: string; side: ConnectorSide } | null;
 }
 
 export interface Gesture {
@@ -177,19 +179,58 @@ export function rotateGesture(ctx: GestureContext, id: string): Gesture {
   };
 }
 
-/** 拖线条的一个端点（0 = 起点，1 = 终点），另一端不动 */
+/** 拖线头时，离元素边的中点这么近（像素）就接在那条边上；在元素里面其他地方接上以后自动选边 */
+const CONNECT_SIDE_PX = 14;
+/** 离元素的边这么近（像素）也算对准了这个元素 */
+const CONNECT_NEAR_PX = 10;
+
+/**
+ * 拖线头时鼠标对准的元素：从上层往下找第一个能接的、没隐藏的元素。
+ * 靠近某条边的中点时接在那条边上，否则在元素里面就接上并自动选边。
+ */
+function connectTarget(ctx: GestureContext, lineId: string, p: Vec2): LineAttachment | null {
+  const unit = ctx.view.stagePoint([0, 0]), unit2 = ctx.view.stagePoint([1, 0]);
+  // 画面上 1 像素相当于多少舞台单位（按画面中间的比例估算）
+  const perPx = unit && unit2 ? Math.abs(unit2[0] - unit[0]) / ctx.px.w : 0.01;
+  const objects = [...(ctx.slide.objects ?? [])].reverse();
+  for (const o of objects) {
+    if (o.id === lineId || o.hidden || !canConnect(o)) continue;
+    const box = objectBox(o);
+    const side = nearestSide(box, p);
+    if (side.distance <= CONNECT_SIDE_PX * perPx) return { id: o.id, side: side.side };
+    const [lx, ly] = toLocal(box, p);
+    const near = CONNECT_NEAR_PX * perPx;
+    if (Math.abs(lx) <= box.w / 2 + near && Math.abs(ly) <= box.h / 2 + near) return { id: o.id, side: 'auto' };
+  }
+  return null;
+}
+
+/**
+ * 拖线条的一个端点（0 = 起点，1 = 终点），另一端不动。拖到别的元素上就接上（成为连接线，之后跟着元素走），
+ * 拖到空白处断开；按住 Alt 不接。
+ */
 export function lineEndGesture(ctx: GestureContext, id: string, end: 0 | 1): Gesture {
   const o = findObject(ctx.slide, id)!;
   const ends = lineEnds(o);
   const fixed = ends[1 - end];
+  const key = end === 0 ? 'from' : 'to';
   return {
     update(p, mods) {
       const pointer = stageAt(ctx, p, ends[end]);
+      const target = mods.alt ? null : connectTarget(ctx, id, pointer);
+      if (target) {
+        // 接上：位置由连接线的规则算（见 core/objects/connector.ts）
+        ctx.store.dispatch(updateObject(ctx.slide.id, id, { [key]: target }, '连接线条', 'line-end'));
+        return { connect: { ref: objectRef(target.id), side: target.side } };
+      }
       const step = mods.shift ? ANGLE_STEP : undefined;
-      // 从不动的一端量到鼠标；拖的是起点时方向正好反过来，角度转回 180°
-      const l = lineFromEnds(fixed, pointer, step);
+      // 从不动的一端量到鼠标；拖的是起点时方向正好反过来，角度转回 180°。另一端如果接着元素，就从它现在的位置量
+      const current = findObject(ctx.store.getState().doc.slides.find((s) => s.id === ctx.slide.id)!, id);
+      const anchor = current?.kind === 'line' && current[end === 0 ? 'to' : 'from'] ? lineEnds(current)[1 - end] : fixed;
+      const l = lineFromEnds(anchor, pointer, step);
       const rotation = end === 1 ? l.rotation : l.rotation + 180;
-      ctx.store.dispatch(updateObject(ctx.slide.id, id, { x: l.x, y: l.y, w: l.w, rotation }, '调整线条', 'line-end'));
+      ctx.store.dispatch(updateObject(ctx.slide.id, id, { x: l.x, y: l.y, w: l.w, rotation, [key]: undefined }, '调整线条', 'line-end'));
+      return { connect: null };
     },
     end: () => ctx.store.sealHistory(),
   };

@@ -61,3 +61,18 @@ textarea.outline { padding: var(--space-3); font: var(--text-sm)/1.7 var(--font-
 .template-actions { display: flex; gap: var(--space-2); margin-top: auto; padding-top: var(--space-3); }
 .template-actions .btn { flex: 1; }
 .template-grid + .hint { margin-top: var(--space-4); }
+
+/* 页码和页脚：16:9 小样张，各部分放在画面的角上 */
+.footer-sample {
+  position: relative; aspect-ratio: 16 / 9; margin-bottom: var(--space-4); overflow: hidden;
+  background: var(--color-screen); border-radius: var(--radius-md); color: var(--color-screen-hint); font-size: var(--text-xs);
+}
+.footer-sample > * { position: absolute; }
+.footer-sample-text { left: 3.2%; bottom: 4.4%; max-width: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.footer-sample-number { right: 3.2%; bottom: 4.4%; font-variant-numeric: tabular-nums; }
+.footer-sample-logo { top: 4.4%; max-height: 6.7%; max-width: 16%; object-fit: contain; }
+.footer-sample-logo.top-right { right: 3.2%; }
+.footer-sample-logo.top-left { left: 3.2%; }
+.footer-sample-empty { inset: 0; display: grid; place-items: center; }
+.footer-form .field { margin-top: var(--space-3); }
+.footer-form .chip-grid { margin-top: var(--space-1); }

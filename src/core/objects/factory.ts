@@ -4,6 +4,7 @@ import { STAGE } from '../layout/stage';
 import { normalizeObject } from './normalize';
 import { defaultRadius } from './shapes';
 import { richFromPlain } from '../richtext/rich';
+import { remapAttachment } from './connector';
 
 /**
  * 新建自由元素。缺省都放在画面中心；具体样式是"插入后马上好看"的样子，用户再改。
@@ -71,14 +72,20 @@ export function createIcon(icon: string): IconObject {
 
 /**
  * 复制一组元素（复制粘贴、再制）：换新 id，组合换成新的组合 id（副本和原件不是同一组），整体平移 offset。
+ * 连接线接的元素一起复制了的，接到副本上；没一起复制的那一端断开。
  * 结果经过规范化，可以直接放进文档。
  */
 export function cloneObjects(objects: readonly SlideObject[], offset: [number, number] = [0, 0]): SlideObject[] {
   const groups = new Map<string, string>();
+  const ids = new Map(objects.map((o) => [o.id, createId()]));
   const out: SlideObject[] = [];
   for (const o of objects) {
     const copy = structuredClone(o) as SlideObject;
-    copy.id = createId();
+    copy.id = ids.get(o.id)!;
+    if (copy.kind === 'line') {
+      copy.from = remapAttachment(copy.from, ids);
+      copy.to = remapAttachment(copy.to, ids);
+    }
     copy.x = o.x + offset[0];
     copy.y = o.y + offset[1];
     if (o.group) {

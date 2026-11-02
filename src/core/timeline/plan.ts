@@ -2,6 +2,7 @@ import type { Presentation, Slide, TransitionSpec } from '../model/types';
 import { BLACK_TRANSITION, resolveTransition } from '../transitions/catalog';
 import { styledSlide } from '../templates/resolve';
 import { locateTime } from '../model/queries';
+import { transitionForLevel } from '../motion/intensity';
 
 /**
  * 画面计划：某一时刻屏幕上应该画什么——哪一页、页内第几秒、亮度多少，
@@ -42,8 +43,10 @@ export function planSlideFrame(doc: Presentation, index: number, t: number): Fra
   const cur = at(index)!;
   const prev = at(index - 1);
   const next = at(index + 1);
-  const incoming = resolveTransition(cur.transition);
-  const outgoing = next ? resolveTransition(next.transition) : undefined;
+  // 动效强度可能换掉页面上设置的转场（例如"静态"统一用短叠化）
+  const level = doc.theme.motion;
+  const incoming = resolveTransition(transitionForLevel(cur.transition, level));
+  const outgoing = next ? resolveTransition(transitionForLevel(next.transition, level)) : undefined;
   // 黑场：自己淡入；其他转场：开头和上一页交叠，不淡入
   const overlap = !!prev && incoming.preset !== BLACK_TRANSITION;
   // 下一页用黑场时这一页结尾淡出，否则由下一页的转场接走
@@ -67,6 +70,7 @@ export function planDeckFrame(doc: Presentation, t: number): FramePlan | null {
 
 /**
  * 放映时手动翻页的转场画面：上一页停在 fromT 继续播，下一页从头开始。
+ * spec 是实际要用的转场（调用方已经按动效强度换过，见 transitionForLevel）。
  * 黑场在放映里也做成转场（先暗下去再亮起来），总时长是两倍，下一页在亮起来时才开始播。
  * 返回 null 表示转场已结束。
  */

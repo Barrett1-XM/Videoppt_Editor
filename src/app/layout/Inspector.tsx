@@ -17,6 +17,7 @@ import { ObjectInspector } from './objects/ObjectInspector';
 import { CameraSection } from './CameraSection';
 import { TransitionSection } from './TransitionSection';
 import { BackgroundSection } from './BackgroundSection';
+import { FooterSection } from './FooterSection';
 import { PanelSection } from '../ui/PanelSection';
 
 /**
@@ -98,6 +99,7 @@ export function Inspector() {
       <LayerSection slide={slide} />
       <CameraSection slide={slide} styled={styled} />
       <TransitionSection slide={slide} styled={styled} first={index === 0} />
+      <FooterSection slide={slide} first={index === 0} />
 
       <PanelSection title="时长">
         <label className="field inline" htmlFor="field-duration">

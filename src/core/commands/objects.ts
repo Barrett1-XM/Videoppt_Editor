@@ -1,6 +1,7 @@
 import type { Command } from './types';
 import type {
-  ChartObject, ChartOptions, IconObject, ImageObject, LineObject, ShapeObject, Slide, SlideObject, TableDesign, TableObject, TextObject, TextStyle,
+  ChartObject, ChartOptions, DiagramObject, IconObject, ImageObject, LineObject, ShapeObject, Slide, SlideObject, TableDesign, TableObject, TextObject,
+  TextStyle,
 } from '../model/types';
 import { createId } from '../model/ids';
 import { mapSlide, withObjects } from './helpers';
@@ -18,7 +19,7 @@ import { objectRef } from '../objects/items';
 /** 所有种类的字段合在一起（kind、id 不能改）；文字样式只需要给出要改的那几项 */
 type Fields<T> = Omit<T, 'kind' | 'id' | 'style' | 'textStyle' | 'design' | 'options'>;
 type AllFields = Fields<TextObject> & Fields<ShapeObject> & Fields<LineObject> & Fields<ImageObject> & Fields<IconObject> & Fields<TableObject>
-  & Fields<ChartObject>;
+  & Fields<ChartObject> & Fields<DiagramObject>;
 /** 文字样式、表格样式、图表选项只需要给出要改的那几项（值为 undefined 的恢复缺省） */
 export type ObjectPatch = Partial<AllFields> & {
   style?: Partial<TextStyle>;

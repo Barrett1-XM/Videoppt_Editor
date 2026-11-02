@@ -43,6 +43,10 @@ export interface Slide {
   objects?: SlideObject[];
   /** 这一页自己的背景（v1.5 起）。没有 = 画面风格的背景 */
   background?: SlideBackground;
+  /** 演讲备注（纯文字，v1.6 起）：只在演讲者视图里看得到，不出现在画面和视频里 */
+  notes?: string;
+  /** 这一页不显示页码、页脚和 Logo（v1.6 起），例如过渡页、全屏图片页 */
+  hideFooter?: true;
 }
 
 /**
@@ -292,13 +296,30 @@ export interface ShapeObject extends ObjectBase {
 /** 线条端点的样式 */
 export type LineCap = 'none' | 'arrow' | 'dot';
 
-/** 线条：从左端到右端水平画 w 长，再按 rotation 旋转 */
+/** 连接线接在元素的哪条边的中点上；auto = 朝着线另一端的那条边（元素移动时自动换边） */
+export type ConnectorSide = 'auto' | 'n' | 'e' | 's' | 'w';
+
+/** 线条的一端接在另一个自由元素上（v1.6 起）：那个元素移动、缩放、旋转时，线的这一端跟着走 */
+export interface LineAttachment {
+  /** 接在哪个元素上（同一页的自由元素 id） */
+  id: string;
+  side: ConnectorSide;
+}
+
+/**
+ * 线条：从左端到右端水平画 w 长，再按 rotation 旋转。
+ * 两端可以接在元素上（连接线），这时位置、长度、角度由两端接的元素算出来，见 core/objects/connector.ts。
+ */
 export interface LineObject extends ObjectBase {
   kind: 'line';
   stroke: StrokeStyle;
   /** 两端的样式，缺省 'none' */
   start?: LineCap;
   end?: LineCap;
+  /** 起点接在哪个元素上 */
+  from?: LineAttachment;
+  /** 终点接在哪个元素上 */
+  to?: LineAttachment;
 }
 
 export interface ImageObject extends ObjectBase {
@@ -430,14 +451,51 @@ export interface ChartObject extends ObjectBase {
   textSize?: number;
 }
 
-export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject | TableObject | ChartObject;
+/**
+ * 智能图示的版式：流程、箭头流程、循环、层级（组织结构）、金字塔、漏斗、四象限、韦恩图。
+ * 版式之间可以随时切换，条目不变。
+ */
+export type DiagramLayout = 'process' | 'chevron' | 'cycle' | 'hierarchy' | 'pyramid' | 'funnel' | 'matrix' | 'venn';
+
+/** 图示里的一条（一个步骤、一个部门、一层……） */
+export interface DiagramItem {
+  text: string;
+  /** 说明文字（小一号，显示在标题下面）。没有 = 只有标题 */
+  detail?: string;
+  /** 层级（只有"层级"版式用）：0 是最上层，下一级比上一级大 1。缺省 0 */
+  level?: number;
+}
+
+/** 智能图示的配色：主题色深浅（缺省）或多彩 */
+export type DiagramColors = 'accent' | 'multi';
+
+/**
+ * 智能图示（v1.6 起）：只填文字，图形、排版、连接线自动画好；条目增删、换版式都不用重新摆。
+ * 入场时逐项出现。
+ */
+export interface DiagramObject extends ObjectBase {
+  kind: 'diagram';
+  h: number;
+  layout: DiagramLayout;
+  items: DiagramItem[];
+  colors?: DiagramColors;
+  /** 标题的字高。缺省见 core/objects/diagram.ts */
+  textSize?: number;
+}
+
+export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject | TableObject | ChartObject | DiagramObject;
 export type ObjectKind = SlideObject['kind'];
+
+/** 动效强度：静态（不做动画）、克制、标准、强烈 */
+export type MotionLevel = 'static' | 'subtle' | 'standard' | 'strong';
 
 export interface Theme {
   /** 强调色（#rrggbb），所有效果共用 */
   accent: string;
   /** 整体节奏：所有动画的播放速度倍数，1 = 原速，越大越快。缺省为 1 */
   pace?: number;
+  /** 动效强度（v1.6 起），见 core/motion/intensity.ts。缺省为"标准" */
+  motion?: MotionLevel;
   /** 画面风格（背景、字体、卡片、光效），见 core/looks/catalog.ts。缺省为"暗夜辉光" */
   look?: string;
   /** 标题字体，见 core/fonts/catalog.ts。缺省 = 跟随画面风格 */
@@ -455,4 +513,27 @@ export interface Presentation {
   templateId?: string;
   /** 背景音乐 */
   music?: MusicSpec;
+  /** 页码、页脚文字、Logo（v1.6 起），每页都显示在画面固定的角落。没有 = 都不显示 */
+  footer?: DeckFooter;
+}
+
+/** Logo 放在画面的哪个角 */
+export type LogoCorner = 'top-left' | 'top-right';
+
+/**
+ * 页码、页脚、Logo：贴在画面四角，不跟镜头运动，也不参与入场动画。规则见 core/footer。
+ */
+export interface DeckFooter {
+  /** 显示页码（右下角） */
+  number?: true;
+  /** 页码带总页数："3 / 12" */
+  total?: true;
+  /** 页脚文字（左下角），例如公司名、活动名称 */
+  text?: string;
+  /** Logo 图片（data URL） */
+  logo?: string;
+  /** Logo 放在哪个角。缺省右上角 */
+  logoAt?: LogoCorner;
+  /** 第一页（封面）也显示。缺省不显示 */
+  onCover?: true;
 }

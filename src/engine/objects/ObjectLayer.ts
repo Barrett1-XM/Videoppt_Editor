@@ -150,12 +150,12 @@ export class ObjectLayer {
   }
 
   /** 在时间 t 把入场动画叠加上去（图表的数据按时间长出来）；画完这一帧后调用返回的函数还原 */
-  applyMotions(t: number): () => void {
+  applyMotions(t: number, amplitude = 1): () => void {
     const undo: (() => void)[] = [];
     for (const slot of this.slots.values()) {
       if (!slot.group.visible) continue;
       slot.content?.animate?.(t);
-      if (slot.motion) undo.push(applyEnterMotion(slot.group, slot.motion, t));
+      if (slot.motion) undo.push(applyEnterMotion(slot.group, slot.motion, t, amplitude));
     }
     return () => undo.forEach((u) => u());
   }

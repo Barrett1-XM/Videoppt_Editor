@@ -6,7 +6,7 @@ import type { Slide, TableObject } from '../../core/model/types';
 import type { TableGrid } from '../../core/objects';
 import { findSlide } from '../../core/model/queries';
 import {
-  CORNER_HANDLES, EDGE_HANDLES, canCrop, expandGroups, isCorner, objectBox, objectIdOf, objectOfRef, objectRef, slideItems, zoomCrop, type Handle,
+  CONNECTOR_SIDES, CORNER_HANDLES, EDGE_HANDLES, canCrop, diagramItemAt, expandGroups, isCorner, objectBox, objectIdOf, objectOfRef, objectRef, slideItems, zoomCrop, type Handle,
 } from '../../core/objects';
 import { updateObject } from '../../core/commands';
 import { useEditor, useEditorStore } from '../state/EditorContext';
@@ -14,7 +14,7 @@ import { textEditing, useTextEditing } from '../state/textEditing';
 import { useElementSize } from '../ui/useElementSize';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { StageControls } from './controls';
-import { frameOf, handlePoint, polygonPoints, resizeCursor, rotateHandlePoint, unionFrame, type Frame, type Px } from './frame';
+import { frameOf, handlePoint, polygonPoints, resizeCursor, rotateHandlePoint, sideMidpoint, unionFrame, type Frame, type Px } from './frame';
 import {
   DRAG_START_PX, elementScaleGesture, groupScaleGesture, lineEndGesture, marqueeGesture, moveGesture, resizeGesture, rotateGesture,
   type Gesture, type GestureContext, type GestureFeedback, type Modifiers,
@@ -27,6 +27,7 @@ import { cellAtScreen } from './table/tableFrame';
 import { cellGesture, columnGesture, rowGesture } from './table/tableGestures';
 import { editTableCell } from '../actions/table';
 import { startImageCrop } from '../actions/image';
+import { focusDiagramItem } from '../actions/diagram';
 import { tableSelection, useTableSelection } from '../state/tableSelection';
 import { chartEditing } from '../state/chartEditing';
 import { imageCropping, useImageCropping } from '../state/imageCropping';
@@ -138,7 +139,9 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
 
   const editingRef = editing && objectOfRef(slide, objectRef(editing.id)) ? objectRef(editing.id) : null;
   const groupMembers = openGroup ? (slide.objects ?? []).filter((o) => o.group === openGroup).map((o) => objectRef(o.id)) : [];
-  const tracked = [...new Set([...selection, ...groupMembers, ...(hover ? [hover] : []), ...(editingRef ? [editingRef] : [])])];
+  // 拖线头时对准的元素也要量位置（画接点提示）
+  const connectRef = feedback.connect?.ref;
+  const tracked = [...new Set([...selection, ...groupMembers, ...(hover ? [hover] : []), ...(editingRef ? [editingRef] : []), ...(connectRef ? [connectRef] : [])])];
   const trackedKey = tracked.join('|');
 
   // 选择框随画面（动画、拖动、改大小）实时更新；选择变了马上量一次（暂停时画面不一定重画）
@@ -294,9 +297,14 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     const hit = view?.pickItem(p);
     const o = hit ? objectOfRef(currentSlide(), hit) : undefined;
     if (!view || !hit || !o || o.locked || o.kind === 'line' || o.kind === 'icon') return;
-    // 双击组合里的文字直接改它，同时进入组合；双击图表改数据；双击图片裁剪
+    // 双击组合里的文字直接改它，同时进入组合；双击图表改数据；双击图示里的一项改它的字；双击图片裁剪
     store.setSelection([hit], o.group ?? null);
     if (o.kind === 'chart') return chartEditing.open(o.id);
+    if (o.kind === 'diagram') {
+      const at = view.stagePoint(p);
+      const index = at ? diagramItemAt(o, at) : null;
+      return focusDiagramItem(index ?? 0);
+    }
     if (o.kind === 'image') return startImageCrop(store, currentSlide().id, o);
     if (o.kind !== 'table') return textEditing.start(o.id);
     const grid = view.objectSize(o.id)?.grid;
@@ -386,6 +394,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
 
   const label = single && !objectIdOf(single) ? slideItems(slide).find((i) => i.ref === single)?.label : undefined;
   const hoverFrame = hover && !selection.includes(hover) ? frames[hover] : undefined;
+  const connectFrame = feedback.connect ? frames[feedback.connect.ref] : undefined;
   const rotateSpec = handles?.specs.some((s) => s.kind === 'rotate');
   const editingObject = editingRef ? objectOfRef(slide, editingRef) : undefined;
   // 选中（或正在编辑）的表格：画格子高亮和列宽行高手柄
@@ -414,6 +423,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
             points={polygonPoints(frames[r])} />
         ))}
         {groupFrame && <polygon className="sel-outline group" points={polygonPoints(groupFrame)} />}
+        {connectFrame && <polygon className="sel-outline connect" points={polygonPoints(connectFrame)} />}
         {openFrame && <polygon className="sel-outline open-group" points={polygonPoints(openFrame)} />}
         {table && tableFrame && <polygon className="sel-move-band" points={polygonPoints(tableFrame)} onPointerDown={onTableBorderDown} />}
         {handles && rotateSpec && (() => {
@@ -445,6 +455,10 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
             ? { left: pct(g.from), width: pct(g.to - g.from), top: pct(g.at) }
             : { top: pct(g.from), height: pct(g.to - g.from), left: pct(g.at) }} />
       )))}
+      {connectFrame && feedback.connect && CONNECTOR_SIDES.map((side) => {
+        const [x, y] = sideMidpoint(connectFrame, side);
+        return <span key={side} className={'sel-anchor' + (feedback.connect!.side === side ? ' on' : '')} style={{ left: x, top: y }} />;
+      })}
       {feedback.marquee && (
         <div className="sel-marquee" style={{ left: pct(feedback.marquee.x), top: pct(feedback.marquee.y), width: pct(feedback.marquee.w), height: pct(feedback.marquee.h) }} />
       )}

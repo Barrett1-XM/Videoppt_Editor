@@ -6,6 +6,7 @@ import { EffectCatalog } from '../effects/catalog';
 import { resolveVariant } from '../effects/types';
 import { normalizeLookId } from '../looks/catalog';
 import { indexOfSlide } from '../model/queries';
+import { normalizeNotes } from '../model/notes';
 import { mapSlide, withSlideMap } from './helpers';
 
 /** 所有"页面"相关的编辑命令。每个函数返回一个 Command，纯数据，可测试。 */
@@ -144,6 +145,21 @@ export function setSlideLook(id: string, look: string | undefined): Command {
         if (next === s.look) return s;
         const { look: _old, ...rest } = s;
         return next ? { ...rest, look: next } : rest;
+      }),
+  };
+}
+
+/** 改一页的演讲备注。连续打字合并成一步撤销（失焦时 sealHistory） */
+export function setSlideNotes(id: string, notes: string): Command {
+  return {
+    label: '修改备注',
+    mergeKey: `notes:${id}`,
+    run: (doc) =>
+      mapSlide(doc, id, (s) => {
+        const next = normalizeNotes(notes);
+        if (next === s.notes) return s;
+        const { notes: _old, ...rest } = s;
+        return next ? { ...rest, notes: next } : rest;
       }),
   };
 }

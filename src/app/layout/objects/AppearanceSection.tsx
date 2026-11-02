@@ -112,8 +112,9 @@ export function AppearanceSection({ slide, object }: { slide: Slide; object: Sli
   let body;
   switch (object.kind) {
     case 'text':
-    case 'table': // 表格的底色、线条在"表格"一节里，图表的颜色在"图表"一节里
+    case 'table': // 表格的底色、线条在"表格"一节里，图表、图示的颜色在各自那一节里
     case 'chart':
+    case 'diagram':
       body = null;
       break;
     case 'shape':
@@ -140,6 +141,14 @@ export function AppearanceSection({ slide, object }: { slide: Slide; object: Sli
               </label>
             ))}
           </div>
+          {object.from || object.to ? (
+            <p className="hint">
+              {object.from && object.to ? '两端' : object.from ? '起点' : '终点'}接在元素上，元素移动时线跟着走。
+              <button type="button" className="link" onClick={() => apply({ from: undefined, to: undefined }, '断开连接线')}>断开</button>
+            </p>
+          ) : (
+            <p className="hint">把线头拖到形状、图片上就接上了，之后线会跟着它们走（按住 Alt 不接）。</p>
+          )}
         </>
       );
       break;

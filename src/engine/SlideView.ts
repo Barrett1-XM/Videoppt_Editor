@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import type { CameraKey, CameraSpec, Slide, SlideBackground, Theme } from '../core/model/types';
+import type { CameraKey, CameraSpec, MotionLevel, Slide, SlideBackground, Theme } from '../core/model/types';
 import type { ElementLayouts } from '../core/layout/layout';
 import { resolvePace, type EnterMotions } from '../core/motion/motion';
+import { motionAmplitude, resolveMotionLevel } from '../core/motion/intensity';
+import { holdTime } from './timeline';
 import { resolveCamera, type ResolvedCamera } from '../core/camera/camera';
 import { EffectCatalog } from '../core/effects/catalog';
 import { elementsOf, imageKey, resolveVariant, type EffectMeta } from '../core/effects/types';
@@ -20,6 +22,8 @@ import { slideTheme } from '../core/looks/catalog';
 import { ensureFonts } from './fonts';
 import { backgroundTexture } from './background';
 import { DECOR_TAG } from './kit/backdrop';
+import { ChromeLayer } from './chrome';
+import type { SlideChrome } from '../core/footer';
 
 /** 元素超出画面多少（占画面的比例）才算"出画"，切掉一点点边缘不提示 */
 const FRAME_TOLERANCE = 0.02;
@@ -47,16 +51,28 @@ export class SlideView {
   private styleKey = '';
   private cameraSpec?: ResolvedCamera;
   private pace = 1;
+  /** 动效强度（core/motion/intensity.ts）和它的幅度倍数 */
+  private level: MotionLevel = 'standard';
+  private amplitude = 1;
+  /** 这一页的时长（秒）：静态时停在它的定格时刻，克制、强烈时以定格时的机位为准缩放镜头运动 */
+  private duration = 0;
   private key = '';
   private loading = 0;
   private background?: THREE.Texture;
   /** 当前背景贴图对应的 [页面背景, 风格]，没变就不重画 */
   private backgroundKey = '';
+  /** 页码、页脚、Logo（挂在镜头上，见 chrome.ts） */
+  private readonly chrome = new ChromeLayer();
+  /** 当前页码层对应的 [内容, 风格]，没变就不重画 */
+  private chromeKey = '';
   /** 黑场转场淡向的颜色（跟随画面风格） */
   dipColor: [number, number, number] = [0, 0, 0];
 
   constructor(renderer: THREE.WebGLRenderer, width: number, height: number) {
     this.scene.background = new THREE.Color(0x000000);
+    // 镜头放进场景，挂在它上面的页码层才会被画出来
+    this.scene.add(this.camera);
+    this.camera.add(this.chrome.root);
     this.pipeline = createPipeline(renderer, this.scene, this.camera, width, height);
   }
 
@@ -69,17 +85,24 @@ export class SlideView {
   /**
    * 加载一页。效果的内容（效果、文字、图片、主题色）没变时只更新布局、入场动画、镜头和节奏，
    * 自由元素也只重画改过的那几个，不重建场景，所以拖动、试动画、改格式都很轻。
-   * 返回时这一页（包括自由元素的文字、图片）已经全部画好。
+   * 返回时这一页（包括自由元素的文字、图片，页码、页脚、Logo）已经全部画好。
+   * chrome 是这一页要显示的页码、页脚、Logo（见 core/footer），没有就不画。
    */
-  async load(slide: Slide, theme: Theme) {
+  async load(slide: Slide, theme: Theme, chrome?: SlideChrome) {
     this.setPace(theme.pace);
+    this.setMotionLevel(theme.motion);
+    this.duration = slide.duration;
     const key = JSON.stringify([slide.effect, slide.variant, slide.props, slide.look, theme.accent, theme.look, theme.font]);
     if (key === this.key && this.objects && this.style) {
       // 内容相同（同一页，或复制出来的页）：直接复用场景
       const token = ++this.loading; // 作废还没完成的其他加载
       this.slideId = slide.id;
       this.applyStyle(slide);
-      await Promise.all([this.objects.sync(slide.objects, this.style, this.styleKey), this.setBackground(slide.background, token)]);
+      await Promise.all([
+        this.objects.sync(slide.objects, this.style, this.styleKey),
+        this.setBackground(slide.background, token),
+        this.setChrome(chrome, token),
+      ]);
       return;
     }
     const token = ++this.loading;
@@ -95,8 +118,12 @@ export class SlideView {
     // 自由元素先在场景外画好，再和效果一起换上，不会出现"新页面配旧元素"的一帧
     const styleKey = JSON.stringify([slide.look, theme.accent, theme.look, theme.font]);
     const objects = new ObjectLayer();
-    const [background] = await Promise.all([backgroundTexture(slide.background, style), objects.sync(slide.objects, style, styleKey)]);
-    if (token !== this.loading) { objects.clear(); background.dispose(); return; }
+    const [background, chromeParts] = await Promise.all([
+      backgroundTexture(slide.background, style),
+      ChromeLayer.build(chrome, style),
+      objects.sync(slide.objects, style, styleKey),
+    ]);
+    if (token !== this.loading) { objects.clear(); background.dispose(); ChromeLayer.discard(chromeParts); return; }
     this.clear();
     this.objects = objects;
     objects.suppress(this.suppressed);
@@ -106,6 +133,8 @@ export class SlideView {
     this.background = background;
     this.backgroundKey = JSON.stringify([slide.background, styleKey]);
     this.scene.background = background;
+    this.chrome.apply(chromeParts);
+    this.chromeKey = JSON.stringify([chrome, styleKey]);
     this.pipeline.setLook({ bloom: style.def.bloom, vignette: style.def.vignette, fadeColor: style.fadeColor() });
     this.dipColor = style.fadeColor();
     const slots = new ElementSlots(elementsOf(meta, props, variant));
@@ -148,6 +177,17 @@ export class SlideView {
     this.scene.background = tex;
   }
 
+  /** 换页码、页脚、Logo（不重建场景），规则同 setBackground */
+  private async setChrome(chrome: SlideChrome | undefined, token: number) {
+    if (!this.style) return;
+    const key = JSON.stringify([chrome, this.styleKey]);
+    if (key === this.chromeKey) return;
+    const parts = await ChromeLayer.build(chrome, this.style);
+    if (token !== this.loading) { ChromeLayer.discard(parts); return; }
+    this.chrome.apply(parts);
+    this.chromeKey = key;
+  }
+
   /** 显示或隐藏画面风格的背景装饰（粒子、光斑、网格……），见 kit/backdrop.ts */
   private setDecor(visible: boolean) {
     this.instance?.root.traverse((o) => {
@@ -173,12 +213,39 @@ export class SlideView {
     this.pace = resolvePace(pace);
   }
 
+  setMotionLevel(level: MotionLevel | undefined) {
+    this.level = resolveMotionLevel(level);
+    this.amplitude = motionAmplitude(level);
+  }
+
   /**
    * 把场景摆到时间 t（真实时间）的样子：效果自己的动画 → 用户换的镜头 → 用户换的入场动画。
    * 返回还原函数，画完这一帧后调用。整体节奏只影响动画速度，不影响 t 本身。
+   *
+   * 动效强度：静态时不管 t 是多少都停在定格时刻；克制、强烈时镜头相对定格时的机位按幅度缩放
+   * （所以停住的画面和标准一样），入场动作的位移也按幅度缩放。
    */
   pose(t: number): () => void {
-    const at = Math.max(0, t) * this.pace;
+    const hold = holdTime(this.duration) * this.pace;
+    const at = this.level === 'static' ? hold : Math.max(0, t) * this.pace;
+    const cam = this.camera;
+    const amp = this.amplitude;
+    const rest = amp !== 1 && this.level !== 'static' ? this.restCamera(hold) : undefined;
+    this.placeCamera(at);
+    if (rest) {
+      cam.position.lerpVectors(rest.position, cam.position, amp);
+      cam.quaternion.slerpQuaternions(rest.quaternion, cam.quaternion, amp);
+      cam.fov = THREE.MathUtils.clamp(rest.fov + (cam.fov - rest.fov) * amp, 5, 120);
+    }
+    cam.updateProjectionMatrix();
+    this.chrome.place(cam);
+    const undoElements = this.slots?.applyMotions(at, amp);
+    const undoObjects = this.objects?.applyMotions(at, amp);
+    return () => { undoObjects?.(); undoElements?.(); };
+  }
+
+  /** 镜头在动画时间 at 的位置：效果自己的镜头，用户换了镜头时用用户的 */
+  private placeCamera(at: number) {
     const cam = this.camera;
     cam.position.set(0, 0, 10);
     cam.fov = 35;
@@ -190,11 +257,18 @@ export class SlideView {
       cam.fov = p.fov;
       cam.lookAt(...p.target);
     }
-    cam.updateProjectionMatrix();
-    const undoElements = this.slots?.applyMotions(at);
-    const undoObjects = this.objects?.applyMotions(at);
-    return () => { undoObjects?.(); undoElements?.(); };
   }
+
+  /** 定格时刻的机位（动效强度缩放镜头运动的基准），存进复用的对象里 */
+  private restCamera(at: number) {
+    this.placeCamera(at);
+    const r = this.rest;
+    r.position.copy(this.camera.position);
+    r.quaternion.copy(this.camera.quaternion);
+    r.fov = this.camera.fov;
+    return r;
+  }
+  private readonly rest = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 35 };
 
   /** 画出时间 t 的一帧。toTexture 为 true 时画到离屏贴图并返回（转场用） */
   draw(t: number, fade: number, toTexture: true): THREE.Texture;
@@ -336,6 +410,8 @@ export class SlideView {
     this.background?.dispose();
     this.background = undefined;
     this.backgroundKey = '';
+    this.chrome.clear();
+    this.chromeKey = '';
     this.scene.background = new THREE.Color(0x000000);
   }
 
