@@ -18,10 +18,13 @@ import { quoteEffect } from './quote';
 import { pricingEffect } from './pricing';
 import { contactEffect } from './contact';
 import { blankEffect } from './blank';
+import { deviceEffect } from './device';
+import { productEffect } from './product';
+import { headlineEffect } from './headline';
 
 /** 内置效果，顺序就是编辑器里的显示顺序 */
 export const BUILTIN_EFFECTS: EffectPlugin[] = [
-  titleEffect, sectionEffect, revealEffect, imagetextEffect, photoEffect, numberEffect, statsEffect, bulletsEffect,
+  titleEffect, headlineEffect, sectionEffect, revealEffect, deviceEffect, productEffect, imagetextEffect, photoEffect, numberEffect, statsEffect, bulletsEffect,
   teamEffect, timelineEffect, compareEffect, chartEffect, quoteEffect, pricingEffect, contactEffect, outroEffect, blankEffect,
 ];
 
