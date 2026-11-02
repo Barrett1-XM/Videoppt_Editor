@@ -14,7 +14,7 @@ export const LAUNCH_TEMPLATES: TemplateDef[] = [
     styles: CINEMATIC,
     slides: [
       page('title', { title: '重新定义影像', subtitle: 'NOVA X1 · 2026 秋季发布会' }),
-      page('reveal', { title: '全新 NOVA X1', subtitle: '一体成型航空铝机身 · 仅重 189 克' }),
+      page('headline', { kicker: '全新', title: 'NOVA X1', subtitle: '一体成型航空铝机身 · 仅重 189 克' }, { variant: 'product' }),
       page('imagetext', { tag: '夜景模式', title: '把夜晚拍成白天', body: '多帧合成与 AI 降噪协同工作，手持也能拍出干净通透的夜景，路灯不再糊成一团。' }),
       page('bullets', {
         title: '三大突破',
@@ -56,7 +56,7 @@ export const LAUNCH_TEMPLATES: TemplateDef[] = [
     music: { src: 'builtin:drive', volume: 0.75 },
     styles: ENERGETIC,
     slides: [
-      page('title', { title: '声入其境', subtitle: 'PULSE BUDS 3 · 新品首发' }, { variant: 'left' }),
+      page('headline', { kicker: 'PULSE BUDS 3 · 新品首发', title: '声入其境', subtitle: '一副耳机，把整条街调成静音' }, { variant: 'sweep' }),
       page('reveal', { title: 'PULSE BUDS 3', subtitle: '主动降噪 · 空间音频 · 9 克轻盈' }, { variant: 'left' }),
       page('number', { value: 52, decimals: 0, unit: 'dB', caption: '深度降噪，地铁里也能听清每个音符' }, { variant: 'side' }),
       page('bullets', {
@@ -115,7 +115,7 @@ export const LAUNCH_TEMPLATES: TemplateDef[] = [
     music: { src: 'builtin:pulse', volume: 0.6 },
     styles: TECH,
     slides: [
-      page('title', { title: '驶向下一个十年', subtitle: '星舰 S7 · 智能电动轿跑 全球首发' }, { variant: 'left' }),
+      page('headline', { kicker: '星舰 S7 · 全球首发', title: '驶向下一个十年', subtitle: '智能电动轿跑' }, { variant: 'mask' }),
       page('reveal', { title: '星舰 S7', subtitle: '0.198 风阻系数 · 全域 800V 高压平台' }),
       page('number', { value: 1050, decimals: 0, unit: '公里', caption: 'CLTC 纯电续航，北京到上海一次开到' }, { variant: 'giant' }),
       page('bullets', {
@@ -266,7 +266,7 @@ export const LAUNCH_TEMPLATES: TemplateDef[] = [
     styles: STEADY,
     slides: [
       page('title', { title: '薄，到极致', subtitle: 'Lumen Pad Pro · 秋季新品' }),
-      page('reveal', { title: 'Lumen Pad Pro', subtitle: '5.1 毫米 · 13 英寸 OLED · 全天续航' }),
+      page('device', { title: 'Lumen Pad Pro', subtitle: '5.1 毫米 · 13 英寸 OLED · 全天续航', device: 'tablet', finish: 'silver' }),
       page('imagetext', { tag: '全新屏幕', title: '每一帧都更真实', body: '13 英寸 Tandem OLED，峰值亮度 1600 尼特，阳光下也看得清；ProMotion 自适应刷新，滑动丝般顺滑。' }, { variant: 'right' }),
       page('bullets', {
         title: '更轻，更强，更久',
@@ -286,6 +286,35 @@ export const LAUNCH_TEMPLATES: TemplateDef[] = [
         note: '教育优惠低至 ¥7199',
       }),
       page('outro', { brand: 'Lumen', slogan: '轻轻一握，全部都在' }),
+    ],
+  },
+  {
+    id: 'launch-sound',
+    name: '声学新品',
+    category: 'launch',
+    description: '酒红暗场、金色宋体、棚拍灯光，产品转着从下方升起，适合音箱、家电、香水这类实体新品。',
+    theme: { accent: '#d4a256', pace: 0.95, look: 'gala' },
+    music: { src: 'builtin:epic', volume: 0.6 },
+    styles: CINEMATIC,
+    slides: [
+      page('headline', { kicker: 'ARIA 声学 · 2026 新品发布', title: '让声音\n有了形状', subtitle: '' }, { variant: 'mask' }),
+      page('product', { title: 'ARIA One 智能音箱', subtitle: '360° 环绕声 · 一句话控制全屋' }),
+      page('bullets', {
+        title: '好声音的三个秘密',
+        items: [
+          { head: '七单元阵列', desc: '一高音四中音两低音，声音从每个方向都一样饱满。' },
+          { head: '空间校准', desc: '开机自动测量房间回声，摆在角落也不发闷。' },
+          { head: '织物声学罩', desc: '意大利羊毛混纺，透声又耐脏，可拆洗。' },
+        ],
+      }, { variant: 'numbered' }),
+      page('product', { title: '小身材，大声场', subtitle: '直径 12 厘米，放在书架、床头、厨房都刚好；两台还能组成立体声。', spin: 'still' }, { variant: 'right' }),
+      page('number', { value: 36, decimals: 0, unit: 'Hz', caption: '下潜到 36 赫兹，鼓点打在胸口' }, { variant: 'giant' }),
+      page('pricing', {
+        title: 'ARIA One',
+        plans: [{ name: '首发价', price: '¥1999', unit: '', features: '岩灰、月白两种颜色\n两台组立体声立减 300\n两年只换不修', badge: '首发' }],
+        note: '11 月 11 日 0 点 全渠道开售',
+      }, { variant: 'hero' }),
+      page('outro', { brand: 'ARIA', slogan: '听见每一个细节' }, { variant: 'slogan' }),
     ],
   },
 ];

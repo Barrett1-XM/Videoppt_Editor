@@ -23,7 +23,7 @@ export const PITCH_TEMPLATES: TemplateDef[] = [
           { head: '工具太贵', desc: '大型 ERP 动辄几十万，小店用不起也学不会。' },
         ],
       }, { variant: 'rows' }),
-      page('reveal', { title: '云栈：一个 App 管好整家店', subtitle: '收银、库存、会员、营销，开箱即用' }),
+      page('device', { title: '云栈：一个 App 管好整家店', subtitle: '收银、库存、会员、营销，开箱即用' }, { variant: 'duo' }),
       page('number', { prefix: '', value: 3200, decimals: 0, unit: '万家', caption: '中国小微零售门店总数，数字化率不足 15%' }),
       page('chart', {
         title: '月活门店', note: '11 个月从 1200 家涨到 1.83 万家，没有花一分钱投放。', chartType: 'line', unit: '千',
@@ -277,7 +277,7 @@ export const PITCH_TEMPLATES: TemplateDef[] = [
           { head: '太贵', desc: '国外工具按人头收费，小团队用不起。' },
         ],
       }, { variant: 'split' }),
-      page('reveal', { title: '一句话生成表单', subtitle: 'AI 自动出题、自动汇总、自动出报告' }, { variant: 'left' }),
+      page('device', { title: '一句话生成表单', subtitle: 'AI 自动出题、自动汇总、自动出报告', device: 'laptop', finish: 'silver' }, { variant: 'left' }),
       page('chart', {
         title: '付费团队', chartType: 'bar', unit: '家',
         data: [
@@ -352,7 +352,7 @@ export const PITCH_TEMPLATES: TemplateDef[] = [
       page('title', { title: '给每一吨碳一个去处', subtitle: '碳迹科技 · A 轮融资' }),
       page('number', { value: 110, decimals: 0, unit: '亿吨', caption: '中国每年的碳排放量' }),
       page('quote', { quote: '碳管理不该是一笔成本，而是一份竞争力。', author: '周远', role: '碳迹科技 创始人' }),
-      page('reveal', { title: '碳迹企业碳管理平台', subtitle: '自动核算 · 减排建议 · 交易撮合' }),
+      page('device', { title: '碳迹企业碳管理平台', subtitle: '自动核算 · 减排建议 · 交易撮合', device: 'laptop' }),
       page('chart', {
         title: '平台管理的碳排放', note: '四年增长 20 倍，客户覆盖钢铁、化工、汽车三大高排放行业。', chartType: 'bar', unit: '万吨',
         data: [

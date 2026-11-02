@@ -34,6 +34,10 @@ export const CINEMATIC: StyleKit = {
   pricing: { camera: { preset: 'low-reveal', intensity: 0.6 }, transition: { preset: 'zoom' } },
   contact: { camera: { preset: 'drift', intensity: 0.6 }, transition: { preset: 'crossfade' } },
   outro: { camera: { preset: 'pull-out', intensity: 0.8, duration: 5 }, transition: { preset: 'leak', duration: 1.2 } },
+  // 产品主角页（发布会大字、设备样机、3D 产品）用页面自己设计的镜头，套件只定转场
+  headline: { transition: { preset: 'black', duration: 0.8 } },
+  device: { transition: { preset: 'zoom' } },
+  product: { transition: { preset: 'leak', duration: 1.2 } },
 };
 
 /** 沉稳：几乎不动的镜头、叠化转场、文字平稳上浮。适合路演和汇报，信息优先 */
@@ -60,6 +64,9 @@ export const STEADY: StyleKit = {
   pricing: { camera: { preset: 'static' }, transition: { preset: 'crossfade' }, motions: staggered('plan', 3, { preset: 'rise', easing: 'smooth' }, 0.6, 0.3) },
   contact: { camera: { preset: 'static' }, transition: { preset: 'crossfade', duration: 1 } },
   outro: { camera: { preset: 'drift' }, transition: { preset: 'crossfade', duration: 1.2 } },
+  headline: { transition: { preset: 'black' } },
+  device: { transition: { preset: 'crossfade' } },
+  product: { transition: { preset: 'crossfade', duration: 1 } },
 };
 
 /**
@@ -98,6 +105,9 @@ export const ENERGETIC: StyleKit = {
   pricing: { camera: { preset: 'crane-up', intensity: 0.8, duration: 2.5 }, transition: { preset: 'whip' }, motions: staggered('plan', 3, { preset: 'pop', easing: 'bouncy' }, 0.5, 0.2) },
   contact: { camera: { preset: 'push-in', intensity: 0.8 }, transition: { preset: 'zoom' } },
   outro: { camera: { preset: 'push-in', intensity: 1.2 }, transition: { preset: 'zoom' } },
+  headline: { transition: { preset: 'black', duration: 0.3 } },
+  device: { transition: { preset: 'whip' } },
+  product: { transition: { preset: 'zoom' } },
 };
 
 /** 优雅：缓慢推近、叠化与模糊转场，文字逐字浮现、缩小落定。适合杂志感、生活方式、水墨 */
@@ -138,6 +148,9 @@ export const ELEGANT: StyleKit = {
   pricing: { camera: { preset: 'drift', intensity: 0.4 }, transition: { preset: 'crossfade', duration: 1 } },
   contact: { camera: { preset: 'drift', intensity: 0.4 }, transition: { preset: 'crossfade', duration: 1.2 } },
   outro: { camera: { preset: 'pull-out', intensity: 0.5, duration: 6 }, transition: { preset: 'crossfade', duration: 1.4 } },
+  headline: { transition: { preset: 'black', duration: 1 } },
+  device: { transition: { preset: 'crossfade', duration: 1.2 } },
+  product: { transition: { preset: 'leak', duration: 1.4 } },
 };
 
 /** 利落：镜头不动，横向滑入、干脆的转场，像剪辑过的短片。适合极简、商务、黑白 */
@@ -182,6 +195,9 @@ export const SNAPPY: StyleKit = {
     camera: { preset: 'static' }, transition: { preset: 'black', duration: 0.6 },
     motions: { logo: { preset: 'zoom-out', easing: 'crisp', duration: 0.8 } },
   },
+  headline: { transition: { preset: 'black', duration: 0.4 } },
+  device: { transition: { preset: 'whip', duration: 0.4 } },
+  product: { transition: { preset: 'crossfade', duration: 0.5 } },
 };
 
 /** 活泼：弹出、翻转、旋入，镜头跟着跳。适合潮玩、团队、轻松的场合 */
@@ -224,6 +240,9 @@ export const PLAYFUL: StyleKit = {
     camera: { preset: 'push-in', intensity: 0.8 }, transition: { preset: 'zoom' },
     motions: { logo: { preset: 'pop', easing: 'elastic', duration: 1.2 } },
   },
+  headline: { transition: { preset: 'zoom' } },
+  device: { transition: { preset: 'whip' } },
+  product: { transition: { preset: 'zoom' } },
 };
 
 /** 科技：横移、变焦推拉，标题打字机出现，模糊和穿越转场。适合硬科技、数据汇报 */
@@ -259,4 +278,7 @@ export const TECH: StyleKit = {
   pricing: { camera: { preset: 'dolly-zoom', intensity: 0.5 }, transition: { preset: 'blur' }, motions: staggered('plan', 3, { preset: 'push', easing: 'smooth' }, 0.5, 0.2) },
   contact: { camera: { preset: 'truck', intensity: 0.5 }, transition: { preset: 'zoom' } },
   outro: { camera: { preset: 'dolly-zoom', intensity: 0.8 }, transition: { preset: 'zoom' } },
+  headline: { transition: { preset: 'blur' } },
+  device: { transition: { preset: 'zoom' } },
+  product: { transition: { preset: 'blur' } },
 };

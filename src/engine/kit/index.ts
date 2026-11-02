@@ -9,3 +9,7 @@ export * from './glow';
 export * from './bounds';
 export * from './compose';
 export * from './format';
+export * from './studio';
+export * from './heroText';
+export * from './devices';
+export * from './cutout';

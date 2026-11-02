@@ -17,9 +17,9 @@ import { LOOKS, findLook } from '../src/core/looks';
 describe('内置模板', () => {
   const all = TemplateCatalog.list();
 
-  it('44 套模板：发布会、路演、汇报各 8 套，活动、品牌、分享各 6 套，答辩 2 套，id 不重复', () => {
-    expect(all).toHaveLength(44);
-    const expected: Record<string, number> = { launch: 8, pitch: 8, review: 8, event: 6, brand: 6, course: 6, defense: 2 };
+  it('45 套模板：发布会 9 套，路演、汇报各 8 套，活动、品牌、分享各 6 套，答辩 2 套，id 不重复', () => {
+    expect(all).toHaveLength(45);
+    const expected: Record<string, number> = { launch: 9, pitch: 8, review: 8, event: 6, brand: 6, course: 6, defense: 2 };
     for (const c of TEMPLATE_CATEGORIES) expect(all.filter((t) => t.category === c.id), c.id).toHaveLength(expected[c.id]);
     expect(new Set(all.map((t) => t.id)).size).toBe(all.length);
   });
@@ -122,9 +122,9 @@ describe('内置模板', () => {
 describe('模板风格与页面设置', () => {
   it('页面自己的设置优先于模板默认', () => {
     const doc = presentationFromTemplate(TemplateCatalog.get('launch-flagship')!);
-    const reveal = doc.slides[1];
-    expect(styledSlide(doc, reveal).camera?.preset).toBe('low-reveal');
-    const own = { ...reveal, camera: { preset: 'static' } };
+    const number = doc.slides.find((s) => s.effect === 'number')!;
+    expect(styledSlide(doc, number).camera?.preset).toBe('dolly-zoom');
+    const own = { ...number, camera: { preset: 'static' } };
     expect(styledSlide(doc, own).camera?.preset).toBe('static');
   });
 

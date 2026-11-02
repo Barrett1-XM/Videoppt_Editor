@@ -13,6 +13,10 @@ export interface EffectContext {
    * 已加载好的图片。键是 image 类型字段的名字；列表里的图片用 imageKey(列表名, 序号, 字段名)
    */
   images: Record<string, HTMLImageElement | undefined>;
+  /** 已加载好的 3D 模型（model 类型字段，键是字段名）。是这一页自己的副本，可以随意改材质、加到场景里 */
+  models: Record<string, THREE.Object3D | undefined>;
+  /** 棚拍环境贴图：金属、玻璃材质的反射（kit/studio.ts 的 withEnvironment）。所有页面共用，不要释放 */
+  environment: THREE.Texture;
   /** 这一页的版式（效果元数据 variants 里的 id，已经解析过，不会是未知值） */
   variant: string;
   /**

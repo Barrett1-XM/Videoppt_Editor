@@ -27,10 +27,10 @@ describe('版式', () => {
     }
   });
 
-  it('17 种页面（含空白页）、45 个版式', () => {
+  it('20 种页面（含空白页）、55 个版式', () => {
     const metas = EffectCatalog.list();
-    expect(metas).toHaveLength(17);
-    expect(metas.reduce((n, m) => n + m.variants.length, 0)).toBe(45);
+    expect(metas).toHaveLength(20);
+    expect(metas.reduce((n, m) => n + m.variants.length, 0)).toBe(55);
   });
 
   it('不认识的版式按第一个处理；默认版式不写进文件', () => {
@@ -211,5 +211,11 @@ describe('折行', () => {
   it('不拆英文单词和数字', () => {
     const lines = breakLines('续航 2026 小时 Battery', 8, 3, measure);
     expect(lines.join('|')).not.toMatch(/\d\|\d|[a-z]\|[a-z]/i);
+  });
+
+  it('用户自己换的行照用，即使一行放得下；超出行数的并进最后一行', () => {
+    expect(breakLines('让声音\n有了形状', 20, 2, measure)).toEqual(['让声音', '有了形状']);
+    expect(breakLines('一\n二\n三', 20, 2, measure)).toEqual(['一', '二 三']);
+    expect(breakLines('一\n\n二', 20, 1, measure)).toEqual(['一 二']);
   });
 });

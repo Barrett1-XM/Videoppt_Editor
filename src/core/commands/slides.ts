@@ -99,11 +99,11 @@ export function changeSlideEffect(id: string, effect: string): Command {
         if (s.effect === effect) return s;
         const meta = EffectCatalog.require(effect);
         const raw: Record<string, unknown> = { ...meta.defaults };
-        // 同名、同类的字段沿用（例如标题）；图片不跨效果沿用。
+        // 同名、同类的字段沿用（例如标题）；图片、模型不跨效果沿用。
         // 列表只在两边条目有相同字段时沿用（时间线的"时间、事件"不会变成数据组的"数值"），再按新效果规范化
         for (const f of meta.fields) {
           const old = s.props[f.key];
-          if (old === undefined || f.kind === 'image') continue;
+          if (old === undefined || f.kind === 'image' || f.kind === 'model') continue;
           if (f.kind !== 'list') { if (!Array.isArray(old)) raw[f.key] = old; continue; }
           const keys = new Set(f.fields.map((x) => x.key));
           if (Array.isArray(old) && old.some((it) => Object.keys(it).some((k) => keys.has(k)))) raw[f.key] = old;

@@ -2,6 +2,7 @@ import type { Presentation } from '../model/types';
 import { migrate } from '../model/migrate';
 import { normalizePresentation } from '../model/validate';
 import { ASSET_PREFIX, isAssetRef } from '../music/catalog';
+import { EffectCatalog } from '../effects/catalog';
 
 /** 工程文件（.vppt.json）的读写。所有外部来源的文档都走 parseProject：迁移 → 校验修复。 */
 
@@ -23,10 +24,16 @@ export function parseProjectBundle(text: string): { doc: Presentation; assets: R
   return { doc, assets };
 }
 
-/** 文档引用了哪些本机素材（id 列表） */
+/** 文档引用了哪些本机素材（id 列表，不重复）：上传的音乐、页面里的 3D 模型 */
 export function assetRefs(doc: Presentation): string[] {
-  const src = doc.music?.src;
-  return src && isAssetRef(src) ? [src.slice(ASSET_PREFIX.length)] : [];
+  const refs = new Set<string>();
+  const add = (v: unknown) => { if (typeof v === 'string' && isAssetRef(v)) refs.add(v.slice(ASSET_PREFIX.length)); };
+  add(doc.music?.src);
+  for (const slide of doc.slides) {
+    const meta = EffectCatalog.get(slide.effect);
+    for (const f of meta?.fields ?? []) if (f.kind === 'model') add(slide.props[f.key]);
+  }
+  return [...refs];
 }
 
 export function parseProject(text: string): Presentation {
