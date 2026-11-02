@@ -1,4 +1,5 @@
 import type { Command } from './types';
+import { MORPH_TRANSITION } from '../morph/morph';
 import type { PropValue, Slide } from '../model/types';
 import { cloneSlide, createSlide } from '../model/factory';
 import { normalizeProps } from '../effects/props';
@@ -24,14 +25,19 @@ export function insertSlide(effect: string, afterId: string | null, props?: Slid
   };
 }
 
-export function duplicateSlide(id: string): Command {
+/**
+ * 复制一页（放在它后面）。morph 为真时副本用"平滑"转场进入：元素保留 id，
+ * 用户在副本里挪动、缩放、改颜色，放映时就会平滑地变过去（PowerPoint 做平滑切换也是这个流程）。
+ */
+export function duplicateSlide(id: string, o: { morph?: boolean } = {}): Command {
   let newId: string | null = null;
   return {
-    label: '复制页面',
+    label: o.morph ? '复制页面用于平滑切换' : '复制页面',
     run: (doc) => {
       const i = indexOfSlide(doc, id);
       if (i < 0) return doc;
       const copy = cloneSlide(doc.slides[i]);
+      if (o.morph) copy.transition = { preset: MORPH_TRANSITION };
       newId = copy.id;
       return { ...doc, slides: [...doc.slides.slice(0, i + 1), copy, ...doc.slides.slice(i + 1)] };
     },

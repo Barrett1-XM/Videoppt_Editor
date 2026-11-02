@@ -125,6 +125,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: 'alt+f5', label: '演讲者视图', inInputs: true, run: (_s, ui) => ui.present('console') },
   { keys: 'mod+a', label: '全选', run: selectAll },
   { keys: 'mod+d', label: '复制当前页', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(duplicateSlide(id)); } },
+  { keys: 'mod+shift+d', label: '复制当前页，用平滑切换进入', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(duplicateSlide(id, { morph: true })); } },
   { keys: 'delete|backspace', label: '删除当前页', run: (s) => { const id = s.getState().selectedId; if (id) s.dispatch(removeSlide(id)); } },
   { keys: 'arrowup', label: '上一页', run: (s) => selectAt(s, selectedIndex(s) - 1) },
   { keys: 'arrowdown', label: '下一页', run: (s) => selectAt(s, selectedIndex(s) + 1) },

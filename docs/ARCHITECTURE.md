@@ -455,13 +455,26 @@ AI 分三段，每段只管一件事：
 - **先看再用。** 改写和讲稿先显示结果，用户点"替换"才写进文档；整套生成用 `replaceDocument`，可以撤销。
 - **没有服务器。** 用户自己的密钥存在本机（`localStorage`，不进演示文件），请求从浏览器直接发给服务商。
 
+### 平滑切换和一镜到底（v1.10，`core/morph`）
+
+| 部分 | 职责 |
+|---|---|
+| `core/morph/morph.ts` | 纯函数：`matchObjects` 配对前后两页的自由元素（名字 → id → 同种元素内容），`lerpBox` 插值，`morphEntry` 处理平滑进入的页面（配上对的元素去掉入场动画，镜头没设置时固定），`morphNames` 给 PowerPoint 导出起 `!!` 名字 |
+| `core/templates/resolve.ts` | `styledSlide` 对平滑进入的页面自动调用 `morphEntry`，所以编辑器、放映、导出拿到的都是处理过的页面 |
+| `core/timeline/plan.ts` | 画面计划的 `transition` 带上 `pairs`（只有平滑才有） |
+| `engine/Engine.ts`、`SlideView.ts`、`objects/ObjectLayer.ts` | 转场时按进度算出每对元素的插值框（`easeInOutCubic`），两页各自把配对的元素摆到这个框（`applyMorph`），再交给合成器叠化：位置、大小、角度一致，颜色和字号的差别随叠化过渡 |
+| `engine/transitions/compositor.ts` | `morph` 模式（中段集中的叠化）；`pan` 模式把两页放在同一个平面上（间隔 `PAN_GAP`），镜头拉远到 `PAN_ZOOM`、横移、再推近，横向运动模糊 |
+| `services/export/pptx` | 平滑进入的页面写 `p159:morph`（包在 `mc:AlternateContent` 里，退回淡入淡出），元素名用 `morphNames` |
+
+一镜到底是转场而不是"整场演示的 3D 空间"：任意两页之间都能用，预览、放映、视频导出共用同一段着色器。
+
 ## 十二、这套架构为后续功能留好的位置
 
 | 以后要做的 | 落在哪里 |
 |---|---|
 | AI 改单页、按页面风格配图 | v1.9 的 AI 层已经有提示词 → 校验 → 命令的通路；改单页 = 产出一个 `DraftSlide` 走 `createSlide`，再用替换页面的命令 |
 | 智能页面拆成自由元素 | 效果元素已经有统一的引用和屏幕位置；拆开 = 按当前画面生成对应的 `SlideObject`，再隐藏原元素 |
-| 平滑切换（类似 PowerPoint 的"平滑"） | 自由元素有稳定的 id 和名字，前后两页同名元素之间插值位置、大小、颜色即可 |
+| 页面自带元素参与平滑 | 先做"拆成自由元素"，拆出来的元素自动走 v1.10 的平滑配对 |
 | 用户自定义风格 | 自定义风格就是一份用户存下来的 `LookDef`；每页单独换风格（`Slide.look`）v1.3 已经有了 |
 | AI 自动挑版式 | 版式是纯数据（`variants` + 示意图 + 字段的版式归属），AI 只要输出 `variant` id |
 | 另存为模板 / 模板商店 | 从当前文档抽出 `TemplateDef`，`TemplateCatalog.register` |

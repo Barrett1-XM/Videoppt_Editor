@@ -1,5 +1,6 @@
 import type { Slide, TransitionSpec } from '../../core/model/types';
-import { setSlideTransition } from '../../core/commands';
+import { duplicateSlide, setSlideTransition } from '../../core/commands';
+import { MORPH_TRANSITION } from '../../core/morph';
 import { TRANSITIONS, TRANSITION_MAX, TRANSITION_MIN, resolveTransition } from '../../core/transitions';
 import { MOTION_LEVELS, levelOverridesTransition, transitionForLevel } from '../../core/motion';
 import { useEditor, useEditorStore } from '../state/EditorContext';
@@ -49,6 +50,16 @@ export function TransitionSection({ slide, styled, first }: { slide: Slide; styl
           在工具栏"风格"里调动效强度。
         </p>
       )}
+      {tr.preset === MORPH_TRANSITION && !first && (
+        <p className="hint note">平滑：和上一页里相同的元素（复制页面后挪动、缩放、旋转、改颜色的那些）会平滑地变过去，其他元素淡入淡出。</p>
+      )}
+      {tr.preset === 'pan' && !first && (
+        <p className="hint note">一镜到底：两页像摆在同一个空间里，镜头拉远、横移到这一页、再推近。连着几页都用它，就是一条连续的镜头。</p>
+      )}
+      <button type="button" className="btn small ghost morph-dup" title="Ctrl+Shift+D"
+        onClick={() => store.dispatch(duplicateSlide(slide.id, { morph: true }))}>
+        复制本页，做平滑切换
+      </button>
       <p className="hint">
         {first ? '第一页从黑场淡入；从第二页起可以选其他转场。' : '从上一页进入这一页的方式。'}
         {slide.transition && <> <button className="link" onClick={() => set(undefined)}>恢复默认</button></>}

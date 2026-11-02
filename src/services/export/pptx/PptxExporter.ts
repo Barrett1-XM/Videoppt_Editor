@@ -4,6 +4,7 @@ import { resolveLook, slideTheme } from '../../../core/looks/catalog';
 import { slideChrome, type SlideChrome } from '../../../core/footer';
 import { styledSlide } from '../../../core/templates';
 import { transitionForLevel } from '../../../core/motion';
+import { MORPH_TRANSITION, morphNames } from '../../../core/morph';
 import { resolveTransition, BLACK_TRANSITION } from '../../../core/transitions/catalog';
 import { requireFont } from '../../../core/fonts/catalog';
 import { resolveTextStyle } from '../../../core/objects/text';
@@ -30,7 +31,8 @@ import { NS, REL, XML_HEAD, esc, fontSize, solidFill, xfrm } from './xml';
  *   在 PowerPoint、WPS、Keynote 里可以继续改字、改数据。
  * - image：每一页整张是图片（和放映画面完全一样），加上备注。适合只拿去放映、不再修改的场合。
  *
- * 入场动画、镜头运动不导出（PowerPoint 做不出同样的效果）；转场换成 PowerPoint 的淡入淡出。
+ * 入场动画、镜头运动不导出（PowerPoint 做不出同样的效果）；转场换成 PowerPoint 的淡入淡出，
+ * 平滑转场换成 PowerPoint 的"平滑"（配上对的元素起同样的 !! 名字，PowerPoint 按名字认同一个元素）。
  */
 export type PptxMode = 'editable' | 'image';
 
@@ -51,6 +53,7 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
     onProgress: (d) => o.onProgress?.(d, total),
   });
 
+  const morphs = morphNames(doc, (i) => effectiveTransition(doc, i).preset === MORPH_TRANSITION);
   const media = new MediaStore();
   const charts: ChartPart[] = [];
   const files: ZipEntry[] = [];
@@ -67,7 +70,9 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
     const bgId = rels.image(media.add(stills[i].jpeg, 'jpeg'));
     let shapes = '';
     if (editable) {
-      shapes = await objectsXml(raw.objects ?? [], ctx);
+      const names = morphs.get(raw.id);
+      const objects = (raw.objects ?? []).map((obj) => (names?.has(obj.id) ? { ...obj, name: names.get(obj.id) } : obj));
+      shapes = await objectsXml(objects, ctx);
       shapes += await chromeXml(slideChrome(doc, i), ctx);
     }
     if (raw.notes?.trim()) {
@@ -135,13 +140,23 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
 
 // ---------- 转场 ----------
 
-/** 转场换成 PowerPoint 的淡入淡出（黑场 = 经过黑色），速度按时长 */
+/** 第 index 页实际播放的转场（模板风格、动效强度都算上） */
+function effectiveTransition(doc: Presentation, index: number) {
+  return resolveTransition(transitionForLevel(styledSlide(doc, doc.slides[index]).transition, doc.theme.motion));
+}
+
+/**
+ * 转场换成 PowerPoint 的淡入淡出（黑场 = 经过黑色），速度按时长。
+ * 平滑转场写成 PowerPoint 2019 起的"平滑"（p159:morph），旧版 PowerPoint 和 WPS 不认识时退回淡入淡出。
+ */
 function transitionXml(doc: Presentation, index: number): string {
   if (index === 0) return '';
-  const slide = styledSlide(doc, doc.slides[index]);
-  const tr = resolveTransition(transitionForLevel(slide.transition, doc.theme.motion));
+  const tr = effectiveTransition(doc, index);
   const spd = tr.duration < 0.5 ? 'fast' : tr.duration < 0.9 ? 'med' : 'slow';
-  return `<p:transition spd="${spd}">${tr.preset === BLACK_TRANSITION ? '<p:fade thruBlk="1"/>' : '<p:fade/>'}</p:transition>`;
+  const fade = `<p:transition spd="${spd}">${tr.preset === BLACK_TRANSITION ? '<p:fade thruBlk="1"/>' : '<p:fade/>'}</p:transition>`;
+  if (tr.preset !== MORPH_TRANSITION) return fade;
+  return `<mc:AlternateContent xmlns:mc="${NS.mc}"><mc:Choice xmlns:p159="${NS.p159}" Requires="p159">`
+    + `<p:transition spd="slow"><p159:morph option="byObject"/></p:transition></mc:Choice><mc:Fallback>${fade}</mc:Fallback></mc:AlternateContent>`;
 }
 
 // ---------- 页码、页脚、Logo ----------
