@@ -3,6 +3,7 @@ import { BLACK_TRANSITION, resolveTransition } from '../transitions/catalog';
 import { styledSlide } from '../templates/resolve';
 import { locateTime } from '../model/queries';
 import { transitionForLevel } from '../motion/intensity';
+import { MORPH_TRANSITION, matchObjects, type MorphPair } from '../morph/morph';
 
 /**
  * 画面计划：某一时刻屏幕上应该画什么——哪一页、页内第几秒、亮度多少，
@@ -34,7 +35,12 @@ export interface FramePlan {
   main: LayerPlan;
   /** 转场中：上一页 */
   from?: LayerPlan;
-  transition?: { preset: string; progress: number };
+  /** 转场中：方式和进度；平滑转场还有两页之间配上对的元素 */
+  transition?: { preset: string; progress: number; pairs?: MorphPair[] };
+}
+
+function transitionPlan(preset: string, progress: number, from: Slide, to: Slide): NonNullable<FramePlan['transition']> {
+  return preset === MORPH_TRANSITION ? { preset, progress, pairs: matchObjects(from.objects, to.objects) } : { preset, progress };
 }
 
 /** 第 index 页、页内时间 t 的画面（导出和编辑预览用：页与页按文档顺序衔接） */
@@ -58,7 +64,7 @@ export function planSlideFrame(doc: Presentation, index: number, t: number): Fra
   return {
     main,
     from: { slide: prev!, t: prev!.duration + t, fade: 1 },
-    transition: { preset: incoming.preset, progress: clamp01(t / incoming.duration) },
+    transition: transitionPlan(incoming.preset, clamp01(t / incoming.duration), prev!, cur),
   };
 }
 
@@ -84,7 +90,7 @@ export function planManualTransition(
   return {
     main: { slide: to, t: manualEntryTime(spec, elapsed), fade: 1 },
     from: { slide: from, t: fromT + elapsed, fade: 1 },
-    transition: { preset: tr.preset, progress: clamp01(elapsed / total) },
+    transition: transitionPlan(tr.preset, clamp01(elapsed / total), from, to),
   };
 }
 

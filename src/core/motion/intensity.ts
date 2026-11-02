@@ -30,7 +30,7 @@ const AMPLITUDE: Record<MotionLevel, number> = { static: 0, subtle: 0.5, standar
 export const STATIC_TRANSITION_DURATION = 0.4;
 
 /** 克制时换成叠化的转场 */
-const LOUD_TRANSITIONS = new Set(['zoom', 'whip', 'leak']);
+const LOUD_TRANSITIONS = new Set(['zoom', 'whip', 'leak', 'pan']);
 
 export const isMotionLevel = (v: unknown): v is MotionLevel => MOTION_LEVELS.some((l) => l.id === v);
 

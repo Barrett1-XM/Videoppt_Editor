@@ -20,6 +20,10 @@ export const TRANSITIONS: readonly TransitionInfo[] = [
   { id: 'whip', label: '甩镜', duration: 0.5 },
   { id: 'leak', label: '漏光', duration: 1.0 },
   { id: 'blur', label: '模糊推移', duration: 0.8 },
+  // 平滑：两页里同一个元素平滑地移过去（规则见 core/morph）
+  { id: 'morph', label: '平滑', duration: 1.0 },
+  // 一镜到底：两页像摆在同一个空间里，镜头拉远、横移过去、再推近
+  { id: 'pan', label: '一镜到底', duration: 1.4 },
 ];
 
 export const TRANSITION_MIN = 0.2;
