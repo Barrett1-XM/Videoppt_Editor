@@ -22,6 +22,9 @@ textarea.outline { padding: var(--space-3); font: var(--text-sm)/1.7 var(--font-
 }
 
 /* 导出 */
+.export-formats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); margin: 0 0 var(--space-4); }
+.export-formats .option-card { padding: var(--space-3); }
+@media (max-width: 640px) { .export-formats { grid-template-columns: 1fr 1fr; } }
 .export-done { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; margin-top: var(--space-4); }
 .export-done video { width: 100%; border-radius: var(--radius-lg); background: var(--color-screen); box-shadow: var(--shadow-md); }
 

@@ -37,6 +37,9 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 
 const newId = () => (crypto.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, '');
 
+/** 只在这次打开期间有效的素材（离线放映文件自带的音乐）：放在内存里，不写进 IndexedDB */
+const memory = new Map<string, StoredAsset>();
+
 export const AssetStore = {
   /** 存一个文件，返回它的 id（文档里写成 "asset:<id>"） */
   async put(blob: Blob, name: string, id = newId()): Promise<string> {
@@ -44,7 +47,7 @@ export const AssetStore = {
     return id;
   },
   async get(id: string): Promise<StoredAsset | undefined> {
-    return tx<StoredAsset | undefined>('readonly', (s) => s.get(id));
+    return memory.get(id) ?? tx<StoredAsset | undefined>('readonly', (s) => s.get(id));
   },
 };
 
@@ -85,5 +88,12 @@ export async function bundleAssets(ids: string[]): Promise<Record<string, Bundle
 export async function restoreAssets(assets: Record<string, BundledAsset>) {
   for (const [id, a] of Object.entries(assets)) {
     if (/^[\w-]{4,64}$/.test(id) && typeof a?.data === 'string') await AssetStore.put(fromBase64(a.data, a.type || ''), a.name || id, id);
+  }
+}
+
+/** 离线放映文件自带的素材：只放进内存（file:// 打开时浏览器的本机存储不一定可用） */
+export function holdAssets(assets: Record<string, BundledAsset>) {
+  for (const [id, a] of Object.entries(assets)) {
+    if (typeof a?.data === 'string') memory.set(id, { id, name: a.name || id, type: a.type || '', blob: fromBase64(a.data, a.type || '') });
   }
 }

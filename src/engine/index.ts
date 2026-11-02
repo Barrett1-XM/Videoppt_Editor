@@ -1,5 +1,5 @@
 export { Engine } from './Engine';
-export { GOOGLE_FONTS, css2Source, selfHostedSource, setFontSources, type FontSource } from './fonts';
+export { GOOGLE_FONTS, css2Source, loadedFontSheets, preferEmbeddedFonts, recordFontUse, selfHostedSource, setFontSources, type FontSource } from './fonts';
 export { FADE, fadeAt, frameCount, holdTime } from './timeline';
 export type { ElementAnchor } from './elements';
 export type { ScreenPoint, ScreenRect } from './stageGeometry';

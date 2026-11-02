@@ -17,9 +17,13 @@ export async function saveFile(filename: string, data: Blob): Promise<void> {
       return;
     }
   }
+  // 链接要先放进页面再点：不在页面里的链接，有的浏览器会忽略 download 指定的文件名
   const a = document.createElement('a');
   a.href = URL.createObjectURL(data);
   a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }

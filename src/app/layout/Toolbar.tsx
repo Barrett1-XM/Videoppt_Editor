@@ -52,7 +52,7 @@ export function Toolbar({ onTemplates, onOutline, onMusic, onExport, onPresent }
       </nav>
 
       <div className="topbar-end">
-        <button className="btn" onClick={onExport}><Icon name="download" />导出视频</button>
+        <button className="btn" onClick={onExport}><Icon name="download" />导出</button>
         <PresentButton onPresent={onPresent} />
       </div>
     </header>
