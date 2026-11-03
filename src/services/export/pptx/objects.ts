@@ -1,6 +1,8 @@
 import type {
-  IconObject, ImageObject, LineCap, LineObject, ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TextObject,
+  IconObject, ImageObject, LineCap, LineObject, ModelObject, ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TextObject, VideoObject,
 } from '../../../core/model/types';
+import { applyImageFilter } from '../../../core/objects/imageFilter';
+import { snapshotObject } from '../../../engine/objects/snapshot';
 import { STAGE } from '../../../core/layout/stage';
 import { lineEnds, objectBox, toWorld, type Box } from '../../../core/objects/geometry';
 import { objectLabel } from '../../../core/objects/items';
@@ -12,7 +14,7 @@ import { loadImage } from '../../../engine/assets';
 import { layoutRich, loadRichFonts } from '../../../engine/objects/text';
 import type { SlideContext } from './context';
 import { geometry, roundRectGeometry, textInset } from './geometry';
-import { anchorOf, textBody } from './text';
+import { anchorOf, gradFill, textBody } from './text';
 import { angle, color, emu, esc, pagePoint, solidFill, xfrm, type PptxPage } from './xml';
 import { tableXml } from './table';
 import { chartXml } from './chart';
@@ -62,6 +64,8 @@ export async function objectXml(o: SlideObject, ctx: SlideContext): Promise<Shap
     case 'table': return tableXml(o, ctx);
     case 'chart': return chartXml(o, ctx);
     case 'diagram': return diagramXml(o, ctx);
+    case 'video': return videoXml(o, ctx);
+    case 'model': return modelXml(o, ctx);
   }
 }
 
@@ -114,7 +118,7 @@ async function textXml(o: TextObject, ctx: SlideContext): Promise<Shape> {
   const base = resolveTextStyle(o.style, 'box');
   const { fit, h } = await textHeight(o, ctx);
   const box = boxOf(o, h);
-  const body = textBody(o.text, base, { ...ctx, opacity: o.opacity ?? 1 }, { anchor: anchorOf(base.valign), autoFit: !o.h || o.h <= fit });
+  const body = textBody(o.text, base, { ...ctx, opacity: o.opacity ?? 1, effect: o.effect }, { anchor: anchorOf(base.valign), autoFit: !o.h || o.h <= fit });
   const xml = `<p:sp><p:nvSpPr>${nonVisual(o, ctx)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>`
     + `<p:spPr>${xfrm(box, ctx.page, o.rotation)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>${body}</p:sp>`;
   return { xml, bounds: boundsOf(box, ctx.page) };
@@ -125,16 +129,34 @@ async function textXml(o: TextObject, ctx: SlideContext): Promise<Shape> {
 function shapeXml(o: ShapeObject, ctx: SlideContext): Shape {
   const opacity = o.opacity ?? 1;
   const box = boxOf(o, o.h);
-  const fill = o.fill === 'none' ? '<a:noFill/>' : solidFill(ctx.resolve(o.fill ?? 'accent'), opacity);
+  const fill = shapeFill(o, ctx, opacity);
   const base = resolveTextStyle(o.textStyle, 'shape');
   const area = shapeTextBox(o.shape);
   const inset = textInset(o.shape, o.w, o.h, [area.x * o.w, area.y * o.h, (1 - area.x - area.w) * o.w, (1 - area.y - area.h) * o.h], o.radius);
   const text = o.text?.length ? o.text : [{ runs: [] }];
   const body = textBody(text, base, { ...ctx, opacity }, { anchor: anchorOf(base.valign), inset });
   const xml = `<p:sp><p:nvSpPr>${nonVisual(o, ctx)}<p:cNvSpPr/><p:nvPr/></p:nvSpPr>`
-    + `<p:spPr>${xfrm(box, ctx.page, o.rotation)}${geometry(o.shape, o.w, o.h, o.radius)}${fill}${lineProps(o.stroke, ctx, opacity)}${shadowEffect(o.shadow, ctx, opacity)}</p:spPr>`
+    + `<p:spPr>${xfrm(box, ctx.page, o.rotation)}${geometry(o.shape, o.w, o.h, o.radius)}${fill}${lineProps(o.stroke, ctx, opacity)}${shapeEffects(o, ctx, opacity)}</p:spPr>`
     + `${body}</p:sp>`;
   return { xml, bounds: boundsOf(box, ctx.page) };
+}
+
+/** 形状的填充：纯色、渐变（从填充色到 gradient.to），玻璃按通透程度降低不透明度 */
+function shapeFill(o: ShapeObject, ctx: SlideContext, opacity: number): string {
+  if (o.fill === 'none') return '<a:noFill/>';
+  const from = ctx.resolve(o.fill ?? 'accent');
+  const k = opacity * (o.glass ? 0.5 - o.glass * 0.4 : 1);
+  return o.gradient ? gradFill([[0, from], [1, ctx.resolve(o.gradient.to)]], o.gradient.angle, k) : solidFill(from, k);
+}
+
+/** 形状的效果：发光边（glow）、内阴影（innerShdw）、投影（outerShdw），按 <a:effectLst> 要求的顺序 */
+function shapeEffects(o: ShapeObject, ctx: SlideContext, opacity: number): string {
+  const parts: string[] = [];
+  if (o.glow) parts.push(`<a:glow rad="${emu(o.glow.size)}">${color(ctx.resolve(o.glow.color), (0.35 + o.glow.strength * 0.5) * opacity)}</a:glow>`);
+  if (o.innerShadow) parts.push(`<a:innerShdw blurRad="${emu(o.innerShadow.blur)}" dist="0" dir="0">${color(ctx.resolve(o.innerShadow.color), o.innerShadow.opacity * opacity)}</a:innerShdw>`);
+  const shadow = shadowEffect(o.shadow, ctx, opacity);
+  if (shadow) parts.push(shadow.replace(/^<a:effectLst>|<\/a:effectLst>$/g, ''));
+  return parts.length ? `<a:effectLst>${parts.join('')}</a:effectLst>` : '';
 }
 
 // ---------- 线条 ----------
@@ -194,10 +216,25 @@ export function pictureXml(o: {
     + `<p:spPr>${xfrm(o.box, o.page, o.box.rotation)}${o.geometry}${o.extra ?? ''}</p:spPr></p:pic>`;
 }
 
+/** 调过色的图片：把调色结果画进图片文件（PowerPoint 的重新着色和我们的调色算法不同，直接带结果最准） */
+async function filteredBytes(o: ImageObject): Promise<{ data: Uint8Array; ext: string } | null> {
+  const img = await loadImage(o.src);
+  if (!img?.naturalWidth) return null;
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const g = c.getContext('2d')!;
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, c.width, c.height);
+  applyImageFilter(data.data, o.filter);
+  g.putImageData(data, 0, 0);
+  return { data: await canvasPng(c), ext: 'png' };
+}
+
 async function imageXml(o: ImageObject, ctx: SlideContext): Promise<Shape | null> {
-  const [file, img] = await Promise.all([imageBytes(o.src), loadImage(o.src)]);
+  const [file, img] = await Promise.all([o.filter ? filteredBytes(o) : imageBytes(o.src), loadImage(o.src)]);
   if (!file || !img?.naturalWidth) return null;
-  const rId = ctx.rels.image(ctx.media.add(file.data, file.ext, o.src));
+  const rId = ctx.rels.image(ctx.media.add(file.data, file.ext, o.filter ? undefined : o.src));
   const nat = { w: img.naturalWidth, h: img.naturalHeight };
   let box = boxOf(o, o.h);
   let srcRect: [number, number, number, number] | undefined;
@@ -212,7 +249,9 @@ async function imageXml(o: ImageObject, ctx: SlideContext): Promise<Shape | null
   }
   const opacity = o.opacity ?? 1;
   const geo = o.mask ? geometry(o.mask, box.w, box.h) : roundRectGeometry(box.w, box.h, o.radius);
-  const extra = (o.stroke ? lineProps(o.stroke, ctx, opacity) : '') + shadowEffect(o.shadow, ctx, opacity);
+  const soft = o.feather ? `<a:softEdge rad="${emu(o.feather)}"/>` : '';
+  const shadow = shadowEffect(o.shadow, ctx, opacity).replace(/^<a:effectLst>|<\/a:effectLst>$/g, '');
+  const extra = (o.stroke ? lineProps(o.stroke, ctx, opacity) : '') + (shadow || soft ? `<a:effectLst>${shadow}${soft}</a:effectLst>` : '');
   return { xml: pictureXml({ nv: nonVisual(o, ctx), rId, box, page: ctx.page, geometry: geo, opacity, srcRect, extra }), bounds: boundsOf(box, ctx.page) };
 }
 
@@ -235,6 +274,42 @@ async function iconXml(o: IconObject, ctx: SlideContext): Promise<Shape | null> 
   g.lineJoin = 'round';
   for (const d of info.paths) g.stroke(new Path2D(d));
   const rId = ctx.rels.image(ctx.media.add(await canvasPng(c), 'png'));
+  const box = boxOf(o, o.h);
+  return { xml: pictureXml({ nv: nonVisual(o, ctx), rId, box, page: ctx.page, geometry: geometry('rect', o.w, o.h), opacity: o.opacity }), bounds: boundsOf(box, ctx.page) };
+}
+
+// ---------- 视频、3D 模型 ----------
+
+/**
+ * 视频：放封面图（按框裁切，和画面上一样）。PowerPoint 的嵌入视频需要转码和兼容处理，这一版先导出封面，
+ * 导出对话框里会说明。没有封面时跳过。
+ */
+async function videoXml(o: VideoObject, ctx: SlideContext): Promise<Shape | null> {
+  if (!o.poster) return null;
+  const [file, img] = await Promise.all([imageBytes(o.poster), loadImage(o.poster)]);
+  if (!file || !img?.naturalWidth) return null;
+  const nat = { w: img.naturalWidth, h: img.naturalHeight };
+  let box = boxOf(o, o.h);
+  let srcRect: [number, number, number, number] | undefined;
+  if (o.fit === 'contain') {
+    const scale = Math.min(o.w / nat.w, o.h / nat.h);
+    box = { ...box, w: nat.w * scale, h: nat.h * scale };
+  } else {
+    const s = cropSource({ w: o.w, h: o.h }, nat);
+    const k = (v: number, total: number) => Math.round((v / total) * 100000);
+    srcRect = [k(s.sx, nat.w), k(s.sy, nat.h), k(nat.w - s.sx - s.sw, nat.w), k(nat.h - s.sy - s.sh, nat.h)];
+  }
+  const opacity = o.opacity ?? 1;
+  const rId = ctx.rels.image(ctx.media.add(file.data, file.ext, o.poster));
+  const extra = shadowEffect(o.shadow, ctx, opacity);
+  const geo = roundRectGeometry(box.w, box.h, o.radius);
+  return { xml: pictureXml({ nv: nonVisual(o, ctx), rId, box, page: ctx.page, geometry: geo, opacity, srcRect, extra }), bounds: boundsOf(box, ctx.page) };
+}
+
+/** 3D 模型：按现在的角度画成透明底的图片 */
+async function modelXml(o: ModelObject, ctx: SlideContext): Promise<Shape | null> {
+  const canvas = await snapshotObject(o, ctx.style, RASTER_PX_PER_UNIT);
+  const rId = ctx.rels.image(ctx.media.add(await canvasPng(canvas), 'png'));
   const box = boxOf(o, o.h);
   return { xml: pictureXml({ nv: nonVisual(o, ctx), rId, box, page: ctx.page, geometry: geometry('rect', o.w, o.h), opacity: o.opacity }), bounds: boundsOf(box, ctx.page) };
 }

@@ -20,4 +20,6 @@ export const EMPHASIS: Record<string, EmphasisImpl> = {
   'spin': (p, ease) => ({ rz: -TURN * ease(p) }),
   // 暗两下
   'flash': (p) => ({ opacity: 0.25 + 0.75 * (0.5 + 0.5 * Math.cos(2 * TURN * p)) }),
+  // 播放视频：画面不动，视频元素按这一项的开始时刻起播（见 engine/objects/video.ts）
+  'play': () => ({}),
 };

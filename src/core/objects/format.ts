@@ -1,5 +1,6 @@
 import type {
-  ChartOptions, ColorValue, DiagramColors, LineCap, RichText, RunFormat, ShadowStyle, SlideObject, StrokeStyle, TableDesign, TextStyle,
+  ChartOptions, ColorValue, DiagramColors, GlowStyle, GradientFill, ImageFilter, InnerShadowStyle, LineCap, RichText, RunFormat, ShadowStyle,
+  SlideObject, StrokeStyle, TableDesign, TextEffect, TextStyle,
 } from '../model/types';
 import { formatOf, mapFormats } from '../richtext/rich';
 
@@ -24,6 +25,12 @@ export interface ObjectFormat {
   table?: { design?: TableDesign };
   diagram?: { colors?: DiagramColors; textSize?: number };
   chart?: { options: Omit<ChartOptions, 'title' | 'unit'>; textSize?: number };
+  /** 文字特效（v1.16） */
+  textEffect?: { value?: TextEffect };
+  /** 形状效果（v1.16）：渐变、玻璃、发光边、内阴影 */
+  shapeEffects?: { gradient?: GradientFill; glass?: number; glow?: GlowStyle; innerShadow?: InnerShadowStyle };
+  /** 图片调色和柔化边缘（v1.16） */
+  picture?: { filter?: ImageFilter; feather?: number };
 }
 
 /** 富文本里第一个有字的那一截的格式（都没有字时用第一截的） */
@@ -40,12 +47,14 @@ export function copyFormat(o: SlideObject): ObjectFormat {
   switch (o.kind) {
     case 'text':
       f.text = { style: o.style, run: firstRun(o.text) };
+      f.textEffect = { value: o.effect };
       break;
     case 'shape':
       f.fill = { value: o.fill };
       f.stroke = { value: o.stroke };
       f.shadow = { value: o.shadow };
       f.radius = { value: o.radius };
+      f.shapeEffects = { gradient: o.gradient, glass: o.glass, glow: o.glow, innerShadow: o.innerShadow };
       if (o.textStyle) f.text = { style: o.textStyle, run: firstRun(o.text) };
       break;
     case 'line':
@@ -56,6 +65,13 @@ export function copyFormat(o: SlideObject): ObjectFormat {
       f.stroke = { value: o.stroke };
       f.shadow = { value: o.shadow };
       f.radius = { value: o.radius };
+      f.picture = { filter: o.filter, feather: o.feather };
+      break;
+    case 'video':
+      f.shadow = { value: o.shadow };
+      f.radius = { value: o.radius };
+      break;
+    case 'model':
       break;
     case 'icon':
       f.icon = { color: o.color, weight: o.weight };
@@ -101,12 +117,17 @@ export function applyFormat(o: SlideObject, f: ObjectFormat): SlideObject {
   switch (next.kind) {
     case 'text':
       if (f.text) next = { ...next, style: f.text.style, text: restyle(next.text, f.text.run) };
+      if (f.textEffect) next = put(next, 'effect', f.textEffect.value);
       break;
     case 'shape':
       if (f.fill) next = put(next, 'fill', f.fill.value);
       if (f.stroke) next = put(next, 'stroke', stroke(next.stroke));
       if (f.shadow) next = put(next, 'shadow', f.shadow.value);
       if (f.radius) next = put(next, 'radius', f.radius.value);
+      if (f.shapeEffects) {
+        const e = f.shapeEffects;
+        next = put(put(put(put(next, 'gradient', e.gradient), 'glass', e.glass), 'glow', e.glow), 'innerShadow', e.innerShadow);
+      }
       if (f.text) {
         next = put(next, 'textStyle', f.text.style);
         if (next.text) next = { ...next, text: restyle(next.text, f.text.run) };
@@ -120,6 +141,13 @@ export function applyFormat(o: SlideObject, f: ObjectFormat): SlideObject {
       if (f.stroke) next = put(next, 'stroke', stroke(next.stroke));
       if (f.shadow) next = put(next, 'shadow', f.shadow.value);
       if (f.radius) next = put(next, 'radius', f.radius.value);
+      if (f.picture) next = put(put(next, 'filter', f.picture.filter), 'feather', f.picture.feather);
+      break;
+    case 'video':
+      if (f.shadow) next = put(next, 'shadow', f.shadow.value);
+      if (f.radius) next = put(next, 'radius', f.radius.value);
+      break;
+    case 'model':
       break;
     case 'icon':
       if (f.icon) next = put(put(next, 'color', f.icon.color), 'weight', f.icon.weight);

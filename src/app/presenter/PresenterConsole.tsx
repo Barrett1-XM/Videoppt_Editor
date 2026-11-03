@@ -97,7 +97,7 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
   useEffect(() => {
     const canvas = canvasRef.current!;
     const ratio = deckAspect(doc);
-    const engine = new Engine(canvas, 1280, 720);
+    const engine = new Engine(canvas, 1280, 720, { media: { mode: 'live' } });
     const resize = () => fitEngine(engine, canvas, ratio);
     const ro = new ResizeObserver(resize);
     ro.observe(canvas.parentElement!);
@@ -147,7 +147,7 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
       d.head.append(style);
       const c = d.createElement('canvas');
       d.body.append(c);
-      const e = new Engine(c, 1280, 720);
+      const e = new Engine(c, 1280, 720, { media: { mode: 'live', audio: true } });
       audienceEngine = e;
       fitEngine(e, c, ratio, w);
       w.addEventListener('resize', () => fitEngine(e, c, ratio, w));

@@ -16,6 +16,7 @@ import { loadImage, loadModel } from './assets';
 import { studioEnvironment } from './studio';
 import { ElementSlots } from './elements';
 import { ObjectLayer, type ObjectSize, type Suppression } from './objects/ObjectLayer';
+import type { MediaMode } from './objects/media';
 import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect, type TextLineRect } from './stageGeometry';
 import { objectIdOf, objectRef } from '../core/objects/items';
 import { cameraPose } from './camera/presets';
@@ -51,6 +52,12 @@ const OUT_OF_FRAME_STEP = 0.25;
  */
 /** 画面比例相差超过这个比例才算"换了比例"（几种比例之间至少差 10%） */
 const ASPECT_TOLERANCE = 0.02;
+
+/** 视频元素的播放方式（见 objects/media.ts）：mode 缺省 poster（只画封面）；audio 让视频出声 */
+export interface MediaOptions {
+  mode?: MediaMode;
+  audio?: boolean;
+}
 
 export class SlideView {
   readonly scene = new THREE.Scene();
@@ -99,7 +106,7 @@ export class SlideView {
   /** 黑场转场淡向的颜色（跟随画面风格） */
   dipColor: [number, number, number] = [0, 0, 0];
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, width: number, height: number) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, width: number, height: number, private readonly media: MediaOptions = {}) {
     this.scene.background = new THREE.Color(0x000000);
     // 镜头放进场景，挂在它上面的页码层才会被画出来
     this.scene.add(this.camera);
@@ -161,7 +168,9 @@ export class SlideView {
     if (token !== this.loading) return; // 期间又有新的加载请求，放弃这次
     // 自由元素先在场景外画好，再和效果一起换上，不会出现"新页面配旧元素"的一帧
     const styleKey = JSON.stringify([slide.look, theme.accent, theme.look, theme.font]);
-    const objects = new ObjectLayer();
+    const objects = new ObjectLayer({
+      renderer: this.renderer, environment: studioEnvironment(this.renderer), media: this.media.mode ?? 'poster', audio: !!this.media.audio,
+    });
     const [background, chromeParts] = await Promise.all([
       backgroundTexture(slide.background, style, this.frameAspect),
       ChromeLayer.build(chrome, style),
@@ -295,7 +304,7 @@ export class SlideView {
     cam.updateProjectionMatrix();
     this.chrome.place(cam);
     const undoElements = this.slots?.applyMotions(at, amp, bt);
-    const undoObjects = this.objects?.applyMotions(at, amp, morph, tracks, bt);
+    const undoObjects = this.objects?.applyMotions(at, amp, morph, tracks, bt, { real: Math.max(0, t), pace: this.pace });
     const undoMorph = morph && this.objects?.applyMorph(morph);
     return () => { undoMorph?.(); undoObjects?.(); undoElements?.(); };
   }
@@ -325,6 +334,13 @@ export class SlideView {
     return r;
   }
   private readonly rest = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 35 };
+
+  /** 导出时：把这一页摆到时间 t，等视频跳到这一刻（之后再 draw） */
+  async settleMedia(t: number, opts: PoseOptions = {}): Promise<void> {
+    if (!this.objects) return;
+    this.pose(t, opts)();
+    await this.objects.settleMedia();
+  }
 
   /** 画出时间 t 的一帧到屏幕 */
   draw(t: number, fade: number, opts: PoseOptions = {}): void {

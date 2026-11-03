@@ -12,3 +12,6 @@ export * from './image';
 export * from './diagram';
 export * from './connector';
 export * from './format';
+export * from './effects';
+export * from './imageFilter';
+export * from './media';

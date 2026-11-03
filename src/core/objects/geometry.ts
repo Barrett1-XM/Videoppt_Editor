@@ -146,16 +146,25 @@ export function scaleObject(o: SlideObject, k: number, origin: Vec2): SlideObjec
     case 'diagram':
       next = { ...moved, h: s(moved.h), textSize: s(moved.textSize ?? DIAGRAM_TEXT_SIZE) };
       break;
+    case 'model':
+      next = { ...moved, h: s(moved.h) };
+      break;
     case 'shape':
-    case 'image': {
+    case 'image':
+    case 'video': {
       const scaled = { ...moved, h: s(moved.h) };
       if (scaled.radius !== undefined) scaled.radius = s(scaled.radius);
-      if (scaled.stroke) scaled.stroke = { ...scaled.stroke, width: s(scaled.stroke.width) };
+      if (scaled.kind !== 'video' && scaled.stroke) scaled.stroke = { ...scaled.stroke, width: s(scaled.stroke.width) };
       if (scaled.shadow) scaled.shadow = { ...scaled.shadow, blur: s(scaled.shadow.blur), dx: s(scaled.shadow.dx), dy: s(scaled.shadow.dy) };
-      if (scaled.kind === 'shape' && scaled.text) {
-        scaled.textStyle = { ...scaled.textStyle, size: s(resolveTextStyle(scaled.textStyle, 'shape').size) };
-        scaled.text = scaleRuns(scaled.text, k);
+      if (scaled.kind === 'shape') {
+        if (scaled.text) {
+          scaled.textStyle = { ...scaled.textStyle, size: s(resolveTextStyle(scaled.textStyle, 'shape').size) };
+          scaled.text = scaleRuns(scaled.text, k);
+        }
+        if (scaled.glow) scaled.glow = { ...scaled.glow, size: s(scaled.glow.size) };
+        if (scaled.innerShadow) scaled.innerShadow = { ...scaled.innerShadow, blur: s(scaled.innerShadow.blur) };
       }
+      if (scaled.kind === 'image' && scaled.feather) scaled.feather = s(scaled.feather);
       next = scaled;
       break;
     }

@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import type { EffectRenderer } from '../../engine/types';
 import {
-  SAFE, contactShadow, heroText, disposeTree, easeInOutCubic, easeOutCubic, lerp, meterExposure, seg, studioLights,
+  SAFE, contactShadow, heroText, disposeTree, easeInOutCubic, easeOutCubic, fitModel, lerp, meterExposure, placeholderSpeaker, seg, studioLights,
 } from '../../engine/kit';
-import { fitModel, placeholderSpeaker } from './placeholder';
 
 /** 转台慢转的角速度（弧度/秒）：一圈约 18 秒，看得清每个面又不显得慢吞吞 */
 const SPIN_SPEED = 0.35;

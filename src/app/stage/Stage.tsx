@@ -6,6 +6,7 @@ import { deckChrome } from '../../core/footer';
 import { SelectionOverlay } from './SelectionOverlay';
 import type { StageControls } from './controls';
 import { EyedropperLayer } from './EyedropperLayer';
+import { insertVideoFile } from '../actions/media';
 import { previewBus } from '../state/previewBus';
 import { stageStatus } from '../state/stageStatus';
 import { styledSlide } from '../../core/templates';
@@ -88,7 +89,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
 
   useEffect(() => {
     const canvas = canvasRef.current!;
-    const engine = new Engine(canvas, 960, 540);
+    const engine = new Engine(canvas, 960, 540, { media: { mode: 'live' } });
     engineRef.current = engine;
     const quality = new RenderQuality();
     const resize = () => {
@@ -191,19 +192,24 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   }, [freezeForEditing]);
 
   // 从电脑里把图片拖到画布上：放在松手的位置
+  // 拖进画面：图片和视频放在松手的位置（读不了的视频静默跳过，插入按钮那里会说明原因）
+  const droppable = (type: string) => type.startsWith('image/') || type.startsWith('video/');
   const onDragOver = (e: DragEvent) => {
-    if ([...e.dataTransfer.items].some((i) => i.kind === 'file' && i.type.startsWith('image/'))) {
+    if ([...e.dataTransfer.items].some((i) => i.kind === 'file' && droppable(i.type))) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
     }
   };
   const onDrop = (e: DragEvent) => {
-    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
+    const files = [...e.dataTransfer.files].filter((f) => droppable(f.type));
     if (!files.length) return;
     e.preventDefault();
     const b = wrapRef.current!.getBoundingClientRect();
     const at: [number, number] = [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height];
-    files.forEach((f) => void insertImageFile(store, f, at));
+    for (const f of files) {
+      if (f.type.startsWith('video/')) insertVideoFile(store, f, at).catch(() => {});
+      else void insertImageFile(store, f, at);
+    }
   };
 
   const onFrame = useCallback((fn: () => void) => {

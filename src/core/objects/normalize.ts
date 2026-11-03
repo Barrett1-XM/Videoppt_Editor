@@ -1,6 +1,6 @@
 import type {
-  ChartObject, ConnectorSide, DiagramObject, IconObject, ImageObject, LineAttachment, LineCap, LineObject, ObjectBase, ObjectKind, ShadowStyle,
-  ShapeObject, SlideObject, StrokeStyle, TableCell, TableObject, TextObject,
+  ChartObject, ConnectorSide, DiagramObject, IconObject, ImageObject, LineAttachment, LineCap, LineObject, ModelObject, ObjectBase, ObjectKind,
+  ShadowStyle, ShapeObject, SlideObject, StrokeStyle, TableCell, TableObject, TextObject, VideoObject,
 } from '../model/types';
 import { createId } from '../model/ids';
 import { normalizeMotion } from '../motion/motion';
@@ -14,6 +14,10 @@ import {
 } from './table';
 import { isImageMask, normalizeCrop } from './image';
 import { CHART_TEXT_MAX, CHART_TEXT_MIN, CHART_TEXT_SIZE, isChartType, normalizeChartData, normalizeChartOptions } from './chart';
+import { normalizeGlass, normalizeGlow, normalizeGradientFill, normalizeInnerShadow, normalizeTextEffect } from './effects';
+import { FEATHER_MAX, normalizeImageFilter } from './imageFilter';
+import { MODEL_PITCH_LIMIT, MODEL_SPIN_MAX, VIDEO_LENGTH_MAX, videoRange } from './media';
+import { isAssetRef } from '../music/catalog';
 import { DIAGRAM_TEXT_MAX, DIAGRAM_TEXT_MIN, DIAGRAM_TEXT_SIZE, isDiagramColors, isDiagramLayout, normalizeDiagramItems } from './diagram';
 
 /**
@@ -37,7 +41,7 @@ export const ICON_WEIGHT_MIN = 0.5;
 export const ICON_WEIGHT_MAX = 3;
 export const NAME_MAX = 40;
 
-export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon', 'table', 'chart', 'diagram'];
+export const OBJECT_KINDS: readonly ObjectKind[] = ['text', 'shape', 'line', 'image', 'icon', 'table', 'chart', 'diagram', 'video', 'model'];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** 保留 3 位小数：拖动产生的浮点噪声不进文件，精度对画面也足够 */
@@ -107,6 +111,8 @@ function text(r: Record<string, unknown>): TextObject | undefined {
   if (!style) return undefined;
   const out: TextObject = { ...base(r), kind: 'text', text: normalizeRich(r.text, isFontChoice), style };
   if (finite(r.h)) out.h = height(r);
+  const effect = normalizeTextEffect(r.effect);
+  if (effect) out.effect = effect;
   return out;
 }
 
@@ -120,6 +126,14 @@ function shape(r: Record<string, unknown>): ShapeObject | undefined {
   if (finite(r.radius) && findShape(r.shape)?.rounded) out.radius = round3(clamp(r.radius, 0, Math.min(out.w, out.h) / 2));
   const shadow = normalizeShadow(r.shadow);
   if (shadow) out.shadow = shadow;
+  const gradient = out.fill === 'none' ? undefined : normalizeGradientFill(r.gradient);
+  if (gradient) out.gradient = gradient;
+  const glass = normalizeGlass(r.glass);
+  if (glass) out.glass = glass;
+  const glow = normalizeGlow(r.glow);
+  if (glow) out.glow = glow;
+  const inner = normalizeInnerShadow(r.innerShadow);
+  if (inner) out.innerShadow = inner;
   const rich = typeof r.text === 'string' || Array.isArray(r.text) ? normalizeRich(r.text, isFontChoice) : undefined;
   // 形状里没有字（或者只剩空白）时不存文字和文字样式
   if (rich && !isBlank(rich)) {
@@ -167,6 +181,37 @@ function image(r: Record<string, unknown>): ImageObject | undefined {
   if (stroke) out.stroke = stroke;
   const shadow = normalizeShadow(r.shadow);
   if (shadow) out.shadow = shadow;
+  const filter = normalizeImageFilter(r.filter);
+  if (filter) out.filter = filter;
+  if (finite(r.feather) && r.feather > 0) out.feather = round3(clamp(r.feather, 0, Math.min(FEATHER_MAX, Math.min(out.w, out.h) / 2)));
+  return out;
+}
+
+/** 视频：文件必须在素材库里（asset:），没量出时长的丢掉 */
+function video(r: Record<string, unknown>): VideoObject | undefined {
+  if (typeof r.src !== 'string' || !isAssetRef(r.src) || !finite(r.length) || r.length <= 0) return undefined;
+  const out: VideoObject = { ...base(r), kind: 'video', src: r.src, h: height(r), length: round3(Math.min(VIDEO_LENGTH_MAX, r.length)) };
+  if (typeof r.poster === 'string' && r.poster.startsWith('data:image/')) out.poster = r.poster;
+  const range = videoRange({ length: out.length, trimStart: finite(r.trimStart) ? r.trimStart : undefined, trimEnd: finite(r.trimEnd) ? r.trimEnd : undefined });
+  if (range.start > 0) out.trimStart = round3(range.start);
+  if (range.end < out.length) out.trimEnd = round3(range.end);
+  if (r.loop === true) out.loop = true;
+  if (r.muted === true) out.muted = true;
+  if (r.fit === 'contain') out.fit = 'contain';
+  if (finite(r.radius) && r.radius > 0) out.radius = round3(clamp(r.radius, 0, Math.min(out.w, out.h) / 2));
+  const shadow = normalizeShadow(r.shadow);
+  if (shadow) out.shadow = shadow;
+  return out;
+}
+
+/** 3D 模型：src 是素材库里的 .glb，或者空字符串（示意产品） */
+function model(r: Record<string, unknown>): ModelObject | undefined {
+  if (typeof r.src !== 'string' || (r.src !== '' && !isAssetRef(r.src))) return undefined;
+  const out: ModelObject = { ...base(r), kind: 'model', src: r.src, h: height(r) };
+  if (finite(r.yaw)) out.yaw = normalizeRotation(r.yaw);
+  if (finite(r.pitch)) out.pitch = Math.round(clamp(r.pitch, -MODEL_PITCH_LIMIT, MODEL_PITCH_LIMIT));
+  if (finite(r.spin) && r.spin !== 0) { const v = Math.round(clamp(r.spin, -MODEL_SPIN_MAX, MODEL_SPIN_MAX)); if (v) out.spin = v; }
+  if (r.ground === false) out.ground = false;
   return out;
 }
 
@@ -246,6 +291,8 @@ export function normalizeObject(raw: unknown): SlideObject | undefined {
     case 'table': return table(r);
     case 'chart': return chart(r);
     case 'diagram': return diagram(r);
+    case 'video': return video(r);
+    case 'model': return model(r);
     default: return undefined;
   }
 }

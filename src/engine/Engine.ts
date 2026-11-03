@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Slide, Theme } from '../core/model/types';
 import type { FramePlan } from '../core/timeline/plan';
-import { SlideView } from './SlideView';
+import { SlideView, type MediaOptions } from './SlideView';
 import { TransitionCompositor } from './transitions/compositor';
 import { noChrome, type ChromeLookup } from '../core/footer';
 import { lerpBox, type MorphBox } from '../core/morph/morph';
@@ -20,10 +20,17 @@ export class Engine {
   private compositor = new TransitionCompositor();
   private aspect = 16 / 9;
 
-  constructor(readonly canvas: HTMLCanvasElement, width: number, height: number, opts: { preserveDrawingBuffer?: boolean } = {}) {
+  /**
+   * media：视频元素怎么播（见 engine/objects/media.ts）。编辑画布、放映用 live，导出视频用 frames，
+   * 缩略图、PDF 这些静态画面用缺省的 poster（只画封面）。只有放映的观众画面让视频出声（audio）。
+   */
+  constructor(
+    readonly canvas: HTMLCanvasElement, width: number, height: number,
+    opts: { preserveDrawingBuffer?: boolean; media?: MediaOptions } = {},
+  ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: opts.preserveDrawingBuffer });
     this.renderer.setPixelRatio(1);
-    this.views = [new SlideView(this.renderer, width, height), new SlideView(this.renderer, width, height)];
+    this.views = [new SlideView(this.renderer, width, height, opts.media), new SlideView(this.renderer, width, height, opts.media)];
     this.setSize(width, height);
   }
 
@@ -93,6 +100,16 @@ export class Engine {
       return;
     }
     main.draw(plan.main.t, plan.main.fade, { builds: plan.main.builds });
+  }
+
+  /** 导出视频：画这一帧之前，等画面里的视频跳到这一刻 */
+  async settleMedia(plan: FramePlan): Promise<void> {
+    const main = this.viewOf(plan.main.slide.id);
+    const other = plan.from && plan.transition ? this.viewOf(plan.from.slide.id) : undefined;
+    await Promise.all([
+      main?.settleMedia(plan.main.t, { builds: plan.main.builds }),
+      other && other !== main ? other.settleMedia(plan.from!.t, { builds: plan.from!.builds }) : undefined,
+    ]);
   }
 
   /**

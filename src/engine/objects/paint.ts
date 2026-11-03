@@ -94,3 +94,15 @@ export function useStroke(g: CanvasRenderingContext2D, stroke: StrokeStyle, styl
   g.lineCap = stroke.dash === 'dot' ? 'round' : 'butt';
   g.setLineDash(stroke.dash === 'dash' ? [w * 3, w * 2] : stroke.dash === 'dot' ? [0.01, w * 2] : []);
 }
+
+/** 圆角矩形的路径（左上角在原点）。和 kit/canvas 的 roundRect 画法一样（arcTo），各浏览器都支持 */
+export function roundRectPath(w: number, h: number, r: number): Path2D {
+  const p = new Path2D();
+  p.moveTo(r, 0);
+  p.arcTo(w, 0, w, h, r);
+  p.arcTo(w, h, 0, h, r);
+  p.arcTo(0, h, 0, 0, r);
+  p.arcTo(0, 0, w, 0, r);
+  p.closePath();
+  return p;
+}

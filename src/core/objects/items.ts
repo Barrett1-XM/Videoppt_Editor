@@ -51,6 +51,8 @@ export function objectLabel(o: SlideObject): string {
     case 'table': return `表格 ${o.cells.length}×${o.cols.length}`;
     case 'chart': return chartLabel(o);
     case 'diagram': return diagramLabel(o);
+    case 'video': return '视频';
+    case 'model': return o.src ? '3D 模型' : '3D 模型（示意）';
   }
 }
 

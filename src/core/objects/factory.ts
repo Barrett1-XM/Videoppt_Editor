@@ -1,4 +1,4 @@
-import type { IconObject, ImageObject, LineObject, ShapeObject, SlideObject, TextObject } from '../model/types';
+import type { IconObject, ImageObject, LineObject, ModelObject, ShapeObject, SlideObject, TextObject, VideoObject } from '../model/types';
 import { createId } from '../model/ids';
 import { STAGE } from '../layout/stage';
 import { normalizeObject } from './normalize';
@@ -64,6 +64,22 @@ export function createImage(src: string, naturalWidth: number, naturalHeight: nu
   const w = Math.min(maxW, maxH * aspect);
   const r = (v: number) => Math.round(v * 1000) / 1000;
   return { id: createId(), kind: 'image', src, x: 0, y: 0, w: r(w), h: r(w / aspect) };
+}
+
+/** 插入视频：按视频比例，比图片大一些（最长边不超过画面的 60%） */
+export function createVideo(src: string, length: number, naturalWidth: number, naturalHeight: number, poster?: string): VideoObject {
+  const aspect = naturalWidth > 0 && naturalHeight > 0 ? naturalWidth / naturalHeight : 16 / 9;
+  const maxW = STAGE.w * 0.6, maxH = STAGE.h * 0.7;
+  const w = Math.min(maxW, maxH * aspect);
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  const o: VideoObject = { id: createId(), kind: 'video', src, x: 0, y: 0, w: r(w), h: r(w / aspect), length: r(length), radius: 0.12 };
+  if (poster) o.poster = poster;
+  return o;
+}
+
+/** 插入 3D 模型（src 为空 = 示意产品），慢慢自转 */
+export function createModel(src = ''): ModelObject {
+  return { id: createId(), kind: 'model', src, x: 0, y: 0, w: 4, h: 3.6, spin: 20 };
 }
 
 export function createIcon(icon: string): IconObject {

@@ -26,6 +26,8 @@ function contentKey(o: SlideObject): string | null {
     case 'shape': return `shape:${o.shape}:${o.text ? plainText(o.text).trim() : ''}`;
     case 'image': return `image:${o.src.length}:${o.src.slice(-64)}`;
     case 'icon': return `icon:${o.icon}`;
+    case 'video': return `video:${o.src}`;
+    case 'model': return `model:${o.src}`;
     case 'chart': return `chart:${o.chart}:${o.data.categories.join('|')}`;
     case 'diagram': return `diagram:${o.layout}:${o.items.map((i) => i.text).join('|')}`;
     default: return null;

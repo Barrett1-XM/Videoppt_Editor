@@ -68,7 +68,7 @@ export async function exportVideo(deck: Presentation, o: ExportOptions): Promise
   const canvas = document.createElement('canvas');
   canvas.width = o.width;
   canvas.height = o.height;
-  const engine = new Engine(canvas, o.width, o.height, { preserveDrawingBuffer: true });
+  const engine = new Engine(canvas, o.width, o.height, { preserveDrawingBuffer: true, media: { mode: 'frames' } });
   const chrome = deckChrome(doc);
   const total = doc.slides.reduce((n, s) => n + frameCount(s.duration, o.fps), 0);
   let frame = 0;
@@ -86,6 +86,7 @@ export async function exportVideo(deck: Presentation, o: ExportOptions): Promise
           await engine.prepare(plan, doc.theme, chrome);
           prepared = want;
         }
+        await engine.settleMedia(plan);
         engine.renderPlan(plan);
         const vf = new VideoFrame(canvas, { timestamp: Math.round((frame * 1e6) / o.fps), duration: Math.round(1e6 / o.fps) });
         encoder.encode(vf, { keyFrame: frame % (o.fps * 2) === 0 });

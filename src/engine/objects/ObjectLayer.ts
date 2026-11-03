@@ -10,6 +10,8 @@ import type { BuildTrack } from '../../core/builds/schedule';
 import { objectRef } from '../../core/objects/items';
 import { dragDeltaOf, projectToScreen, screenToPlane, type ScreenPoint, type ScreenRect, rectOfPoints } from '../stageGeometry';
 import { buildObject, type BuiltObject } from './build';
+import { POSTER_CONTEXT, type ObjectContext } from './media';
+import { PLAY_PRESET } from '../../core/builds/catalog';
 import type { CellPos, TableGrid } from '../../core/objects/table';
 import type { MorphBox } from '../../core/morph/morph';
 
@@ -67,7 +69,7 @@ export class ObjectLayer {
   /** 最近一次同步的参数：暂停画某一格时要按它重画那个表格 */
   private last: { objects: readonly SlideObject[] | undefined; style: LookStyle; styleKey: string } | null = null;
 
-  constructor() {
+  constructor(private readonly context: ObjectContext = POSTER_CONTEXT) {
     this.root.name = 'objects';
   }
 
@@ -111,14 +113,14 @@ export class ObjectLayer {
   private async rebuild(slot: Slot, o: SlideObject, style: LookStyle, key: string, order: number, hiddenCell: CellPos | null) {
     const token = ++slot.token;
     slot.contentKey = key;
-    const built = await buildObject(o, style, { hiddenCell });
+    const built = await buildObject(o, style, { hiddenCell, context: this.context });
     if (token !== slot.token || this.slots.get(o.id) !== slot) {
-      disposeTree(built.object);
+      release(built);
       return;
     }
     if (slot.content) {
       slot.group.remove(slot.content.object);
-      disposeTree(slot.content.object);
+      release(slot.content);
     }
     slot.content = built;
     slot.group.add(built.object);
@@ -128,7 +130,7 @@ export class ObjectLayer {
   private drop(id: string, slot: Slot) {
     slot.token++;
     this.root.remove(slot.group);
-    if (slot.content) disposeTree(slot.content.object);
+    if (slot.content) release(slot.content);
     this.slots.delete(id);
   }
 
@@ -159,10 +161,13 @@ export class ObjectLayer {
    * tracks 是这一帧的点击动画，键是引用（obj:id）；bt 是点击动画用的时间（见 ElementSlots.applyMotions）。
    * 要等点击才出现的元素，入场动画不播；图表的数据在它出现时才开始长。
    */
-  applyMotions(t: number, amplitude = 1, skip?: ReadonlyMap<string, unknown>, tracks?: ReadonlyMap<string, BuildTrack>, bt = t): () => void {
+  applyMotions(
+    t: number, amplitude = 1, skip?: ReadonlyMap<string, unknown>, tracks?: ReadonlyMap<string, BuildTrack>, bt = t, clock?: MediaClock,
+  ): () => void {
     const undo: (() => void)[] = [];
     for (const [id, slot] of this.slots) {
       if (!slot.group.visible) continue;
+      if (slot.content?.media) slot.content.media(clock ? mediaLocal(tracks?.get(objectRef(id)), slot.motion?.delay, clock) : null);
       const track = skip?.has(id) ? undefined : tracks?.get(objectRef(id));
       const enter = track?.hiddenAtStart ? track.events.find((e) => e.kind === 'enter') : undefined;
       slot.content?.animate?.(enter ? Math.max(0, bt - enter.begin) + (slot.motion?.delay ?? OBJECT_ENTER_AT) : t);
@@ -170,6 +175,13 @@ export class ObjectLayer {
       if (track) undo.push(applyBuildTrack(slot.group, track, bt, amplitude));
     }
     return () => { for (let i = undo.length - 1; i >= 0; i--) undo[i](); };
+  }
+
+  /** 导出时：等所有视频跳到这一帧（applyMotions 之后、画之前） */
+  settleMedia(): Promise<void> {
+    const jobs: Promise<void>[] = [];
+    for (const slot of this.slots.values()) if (slot.group.visible && slot.content?.settle) jobs.push(slot.content.settle());
+    return Promise.all(jobs).then(() => {});
   }
 
   /**
@@ -254,6 +266,31 @@ export class ObjectLayer {
     const slot = this.slots.get(id);
     return slot ? dragDeltaOf(slot.group, from, to, camera) : [0, 0];
   }
+}
+
+/** 换掉、删掉一个元素的内容：three 物体和视频、离屏贴图都释放 */
+function release(content: BuiltObject) {
+  content.release?.();
+  disposeTree(content.object);
+}
+
+/** 视频起播用的时钟：真实时间（页内秒）和整体节奏（动画时间 = 真实时间 × pace） */
+export interface MediaClock {
+  real: number;
+  pace: number;
+}
+
+/**
+ * 视频开始播放以后过了多少秒（真实时间，负数 = 还没开始）。enterDelay 是它入场动画的开始时刻。起播时刻（动画时间）：
+ * 动画窗格里有"播放视频"这一项时是它的开始时刻（还没点到时是 Infinity）；否则是元素出现的时刻
+ * （点击出现的按那一项，带入场动画的按动画开始，都没有就是自由元素缺省的入场时刻）。
+ */
+export function mediaLocal(track: BuildTrack | undefined, enterDelay: number | undefined, clock: MediaClock): number | null {
+  const play = track?.events.find((e) => e.kind === 'emphasis' && e.preset === PLAY_PRESET);
+  const enter = track?.hiddenAtStart ? track.events.find((e) => e.kind === 'enter') : undefined;
+  const begin = play?.begin ?? enter?.begin ?? enterDelay ?? OBJECT_ENTER_AT;
+  if (!Number.isFinite(begin)) return null;
+  return clock.real - begin / clock.pace;
 }
 
 /**

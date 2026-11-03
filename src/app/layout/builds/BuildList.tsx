@@ -1,16 +1,23 @@
 import { useState, type DragEvent } from 'react';
 import type { Build, BuildKind, BuildStart, Slide } from '../../../core/model/types';
 import {
-  BUILD_DELAY_MAX, BUILD_DURATION_MAX, BUILD_DURATION_MIN, BUILD_KINDS, BUILD_STARTS, buildDuration, findBuildPreset, presetsFor, stepNumbers,
+  BUILD_DELAY_MAX, BUILD_DURATION_MAX, BUILD_DURATION_MIN, BUILD_KINDS, BUILD_STARTS, buildDuration, findBuildPreset, presetsForItem, stepNumbers,
 } from '../../../core/builds';
 import { moveBuild, removeBuild, updateBuild } from '../../../core/commands';
-import { slideItems } from '../../../core/objects';
+import { objectIdOf, slideItems } from '../../../core/objects';
 import { useEditor, useEditorStore } from '../../state/EditorContext';
 import { previewBus } from '../../state/previewBus';
 import { Icon, type IconName } from '../../ui/Icon';
 import { NumberInput } from '../../ui/NumberInput';
 
 export const KIND_ICONS: Record<BuildKind, IconName> = { enter: 'buildEnter', emphasis: 'star', exit: 'buildExit' };
+
+
+/** 这个引用指的是视频吗（只有视频能选"播放视频"） */
+const isVideoRef = (slide: Slide, ref: string) => {
+  const id = objectIdOf(ref);
+  return !!id && slide.objects?.some((o) => o.id === id && o.kind === 'video') === true;
+};
 
 /**
  * 点击动画列表（动画窗格的主体）：每一项一行——步号、种类、作用的东西、效果；点一下展开详细设置。
@@ -99,7 +106,7 @@ function BuildEditor({ slide, build, index, count, onRemoved }: { slide: Slide; 
       <label className="field" htmlFor={id('preset')}>
         <span>效果</span>
         <select id={id('preset')} value={build.preset} onChange={(e) => set({ preset: e.target.value, easing: undefined })}>
-          {presetsFor(build.kind).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          {presetsForItem(build.kind, isVideoRef(slide, build.ref)).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
       </label>
       <label className="field" htmlFor={id('start')}>

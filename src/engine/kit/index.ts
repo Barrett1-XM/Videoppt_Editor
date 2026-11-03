@@ -13,3 +13,4 @@ export * from './studio';
 export * from './heroText';
 export * from './devices';
 export * from './cutout';
+export * from './productModel';

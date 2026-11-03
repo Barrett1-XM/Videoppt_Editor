@@ -24,7 +24,7 @@ export function parseProjectBundle(text: string): { doc: Presentation; assets: R
   return { doc, assets };
 }
 
-/** 文档引用了哪些本机素材（id 列表，不重复）：上传的音乐、页面里的 3D 模型 */
+/** 文档引用了哪些本机素材（id 列表，不重复）：上传的音乐、页面里的 3D 模型、视频和 3D 模型元素 */
 export function assetRefs(doc: Presentation): string[] {
   const refs = new Set<string>();
   const add = (v: unknown) => { if (typeof v === 'string' && isAssetRef(v)) refs.add(v.slice(ASSET_PREFIX.length)); };
@@ -32,6 +32,7 @@ export function assetRefs(doc: Presentation): string[] {
   for (const slide of doc.slides) {
     const meta = EffectCatalog.get(slide.effect);
     for (const f of meta?.fields ?? []) if (f.kind === 'model') add(slide.props[f.key]);
+    for (const o of slide.objects ?? []) if (o.kind === 'video' || o.kind === 'model') add(o.src);
   }
   return [...refs];
 }

@@ -3,6 +3,31 @@
 版本号规则：大功能加第二位（1.1 → 1.2），修问题加第三位（1.1.0 → 1.1.1）。
 每次合进 main 并发版时，在 main 上打 `vX.Y.Z` 标签。
 
+## v1.16.0（2026-11-03）
+
+- 文档模型（结构仍是 v7，新增可选字段）：`TextObject.effect?: TextEffect`（`gradient { from, to, angle }`、`metal { tone }`、`glow { color, size }`、`outline { width, color? }`、`extrude { depth, angle, color? }`）；`ShapeObject.gradient?: GradientFill`、`glass?`、`glow?: GlowStyle`、`innerShadow?: InnerShadowStyle`；`ImageObject.filter?: ImageFilter`（亮度、对比度、饱和度、色温、褪色）、`feather?`；新的自由元素 `VideoObject`（`src`、`length`、`poster?`、`trimStart?` / `trimEnd?`、`loop?`、`muted?`、`fit?`、`radius?`、`shadow?`）和 `ModelObject`（`src`，空表示示意产品；`yaw?`、`pitch?`、`spin?`、`ground?`）
+- 纯函数（`core/objects`）：
+  - `effects.ts`：`TEXT_EFFECT_PRESETS`（10 种）和 `matchTextEffectPreset`、`METAL_TONES`、`normalizeTextEffect`、`textEffectBleed`（特效探出字框的余量）、`extrudeDirection`、`gradientLine`（任意角度铺满框的渐变线）；`normalizeGradientFill`、`normalizeGlow`、`normalizeInnerShadow`、`normalizeGlass`、`glowPadding`
+  - `imageFilter.ts`：`FILTER_CONTROLS`、`IMAGE_FILTER_PRESETS`、`normalizeImageFilter`、`matchFilterPreset`、`filterPixel` / `applyImageFilter`（逐像素调色，透明像素不动）、`FEATHER_MAX`
+  - `media.ts`：`videoRange`、`videoStateAt`（某一刻视频该在第几秒、是否在播）、`formatMediaTime`、`modelPoseAt`（转角是时间的纯函数）
+  - `normalize`、`geometry.scaleObject`（发光、内阴影、柔化边缘跟着缩放）、`items`、`morph`、`format`（格式刷带上文字特效、形状效果、图片调色）、`factory.createVideo` / `createModel` 都认识新字段和新种类；`projectFile.assetRefs` 打包视频和模型文件
+- 点击动画：`builds/catalog.ts` 新增 `play`（"播放视频"，`media: true`，只给视频用）；`builds/edit.ts` 的 `isPlayBuild`、`playBuildsOf`、`presetsForItem`；视频有"播放视频"时按它开始播，没有时跟着出现
+- 引擎：
+  - `objects/text.ts`：`resolveTextEffect` 把特效换成画法，`drawGlyph` 逐字画渐变、金属、发光、镂空、立体；`buildRichText` 按 `textEffectBleed` 给贴图留出余量
+  - `objects/build.ts`：形状的发光边、渐变填充、玻璃（`drawGlass`：半透明主体、上半高光、亮边）、内阴影；图片调色和柔化边缘（阴影模糊做遮罩）；`roundRectPath` 移到 `paint.ts`
+  - `objects/video.ts`：视频元素 = 封面贴图 + `VideoTexture`（圆角用 alphaMap）；`live` 模式按页面时间同步（容差内不跳、检测时钟是否在走），`frames` 模式逐帧跳到那一刻、`settle` 等跳完；`objects/media.ts` 的 `MediaMode`、`ObjectContext`
+  - `objects/model.ts`：3D 模型在自己的小场景（棚拍灯光、地面阴影、窄视角镜头）里画到离屏贴图（多重采样、半精度浮点），只在转角变化时重画；示意产品移到 `kit/productModel.ts`
+  - `objects/snapshot.ts`：`snapshotObject` 把一个元素画成图片（导出 PowerPoint 用）
+  - `ObjectLayer`：内容的 `media` / `settle` / `release` 钩子，`mediaLocal`（元素自己的时间）、`settleMedia`；`SlideView`、`Engine` 的 `media` 选项和 `settleMedia(plan)`；`assets.loadVideoUrl`
+- 服务：`VideoExporter` 用 `frames` 模式，每帧先 `settleMedia`；导出 PowerPoint：文字特效（渐变和金属 → `gradFill`，发光 → `glow`，镂空 → 轮廓线无填充，立体 → 硬投影）、形状效果（渐变填充、玻璃 → 半透明、`glow`、`innerShdw`）、调过色的图片、柔化边缘 → `softEdge`、视频 → 封面图、3D 模型 → 当前角度的图片
+- 应用：
+  - `actions/media.ts`：`readVideoFile`（量时长、截封面、存进素材库）、`insertVideoFile`、`readModelFile`、`insertModelFile`、`insertSampleModel`
+  - 功能区新增"视频""3D 模型"（`InsertTools` 的 `FileInsertTool`、`VideoTool`、`ModelTool`）；画布支持拖入视频
+  - 属性面板：`layout/objects/EffectsSection.tsx`（`TextEffectSection` 特效画廊和细调、`ShapeEffectsSection`、`ImageAdjustSection` 带缩略图的调色预设）、`layout/objects/MediaSection.tsx`（`VideoSection` 播放方式、裁剪、循环、静音、替换；`ModelSection` 转角、俯仰、自转、地面阴影、替换）；外观里视频的适应方式、圆角、投影
+  - 引擎实例：编辑画布、演讲者控制台 `live` 静音，观众画面 `live` 出声
+  - 新图标 video、effects；样式 `.form-error`、`.insert-file`、特效和调色画廊
+- 新增测试 17 个（文字特效 5、形状效果 3、图片调色 3、视频 4、3D 模型 2），共 453 个
+
 ## v1.15.0（2026-11-03）
 
 - 文档模型（结构仍是 v7，新增可选字段）：`Slide.hidden?: true`；`Presentation.sections?: Section[]`（`Section { id, name, start }`，一节从 `start` 那一页开始到下一节之前）；`Presentation.guides?: Guide[]`（`Guide { id, axis: x | y, at }`，舞台坐标）；`validate.ts` 规范化三者
