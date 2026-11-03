@@ -15,6 +15,7 @@ import { zip, type ZipEntry } from '../zip';
 import { MediaStore, Rels, slideContext, type ChartPart, type SlideContext } from './context';
 import { canvasPng, objectsXml, pictureXml } from './objects';
 import { geometry } from './geometry';
+import { buildTargets, timingXml } from './timing';
 import { chartRels } from './chart';
 import { textBody, typeface } from './text';
 import {
@@ -33,6 +34,7 @@ import { NS, REL, XML_HEAD, esc, fontSize, pptxPage, solidFill, xfrm } from './x
  *
  * 入场动画、镜头运动不导出（PowerPoint 做不出同样的效果）；转场换成 PowerPoint 的淡入淡出，
  * 平滑转场换成 PowerPoint 的"平滑"（配上对的元素起同样的 !! 名字，PowerPoint 按名字认同一个元素）。
+ * 自由元素的点击动画写成 PowerPoint 的动画（见 timing.ts），放映时照样一下一下点出来。
  */
 export type PptxMode = 'editable' | 'image';
 
@@ -71,11 +73,13 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
 
     const bgId = rels.image(media.add(stills[i].jpeg, 'jpeg'));
     let shapes = '';
+    let timing = '';
     if (editable) {
       const names = morphs.get(raw.id);
       const objects = (raw.objects ?? []).map((obj) => (names?.has(obj.id) ? { ...obj, name: names.get(obj.id) } : obj));
       shapes = await objectsXml(objects, ctx);
       shapes += await chromeXml(slideChrome(doc, i), ctx);
+      timing = timingXml(raw, buildTargets(raw, ctx.shapeIds), doc.theme.pace ?? 1, doc.theme.motion);
     }
     if (raw.notes?.trim()) {
       rels.add(REL.notesSlide, `../notesSlides/notesSlide${n}.xml`);
@@ -86,7 +90,7 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
     const slideXml = `${XML_HEAD}<p:sld xmlns:a="${NS.a}" xmlns:r="${NS.r}" xmlns:p="${NS.p}">`
       + `<p:cSld><p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="${bgId}"/><a:srcRect/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>`
       + `<p:spTree>${SP_TREE_HEAD}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>`
-      + `${transitionXml(doc, i)}</p:sld>`;
+      + `${transitionXml(doc, i)}${timing}</p:sld>`;
     files.push({ path: `ppt/slides/slide${n}.xml`, data: slideXml });
     files.push({ path: `ppt/slides/_rels/slide${n}.xml.rels`, data: relsXml(rels) });
     o.onProgress?.(doc.slides.length + n, total);

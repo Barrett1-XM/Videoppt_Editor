@@ -23,6 +23,8 @@ import { CameraSection } from './CameraSection';
 import { TransitionSection } from './TransitionSection';
 import { BackgroundSection } from './BackgroundSection';
 import { FooterSection } from './FooterSection';
+import { BuildsSection } from './builds/BuildsSection';
+import { ItemBuilds } from './builds/ItemBuilds';
 
 const PAGE_TABS = [
   { id: 'design', label: '设计' },
@@ -34,8 +36,8 @@ const PAGE_TAB_IDS = PAGE_TABS.map((t) => t.id);
 
 /**
  * 右侧属性面板。选中了自由元素时是格式面板（ObjectInspector）；否则是这一页的设置，分三个标签：
- * 设计（页面类型、版式、内容、本页风格、背景、页码页脚）| 动画（转场、镜头、时长）| 图层。
- * 选中了效果元素（标题、卡片……）时，设计的最上面是它的位置大小，动画的最上面是它的入场动画。
+ * 设计（页面类型、版式、内容、本页风格、背景、页码页脚）| 动画（点击动画、转场、镜头、时长）| 图层。
+ * 选中了效果元素（标题、卡片……）时，设计的最上面是它的位置大小，动画的最上面是它的入场动画和点击动画。
  */
 export function Inspector() {
   const doc = useDocument();
@@ -74,8 +76,10 @@ export function Inspector() {
           {element && (
             <PanelSection title={element.label} badge="选中的元素">
               <ItemMotionPanel slide={slide} styled={styled} item={element} />
+              <ItemBuilds slide={slide} itemRef={element.ref} />
             </PanelSection>
           )}
+          <BuildsSection slide={slide} />
           <TransitionSection slide={slide} styled={styled} first={index === 0} />
           <CameraSection slide={slide} styled={styled} />
           <DurationSection slide={slide} />

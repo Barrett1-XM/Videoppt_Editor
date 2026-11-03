@@ -67,10 +67,12 @@ export async function objectXml(o: SlideObject, ctx: SlideContext): Promise<Shap
 
 // ---------- 公共部分 ----------
 
-/** <p:cNvPr>：id、名字（PowerPoint 的选择窗格里显示）、隐藏 */
+/** <p:cNvPr>：id、名字（PowerPoint 的选择窗格里显示）、隐藏。是自由元素本身时记下它的形状 id */
 export function nonVisual(o: Pick<SlideObject, 'hidden' | 'name'> & Partial<SlideObject>, ctx: SlideContext, fallback?: string): string {
   const name = o.name ?? (o.kind ? objectLabel(o as SlideObject) : fallback ?? '对象');
-  return `<p:cNvPr id="${ctx.nextId()}" name="${esc(name)}"${o.hidden ? ' hidden="1"' : ''}/>`;
+  const id = ctx.nextId();
+  if (o.id && !ctx.shapeIds.has(o.id)) ctx.shapeIds.set(o.id, id);
+  return `<p:cNvPr id="${id}" name="${esc(name)}"${o.hidden ? ' hidden="1"' : ''}/>`;
 }
 
 /** 旋转后的框占的范围（EMU，左上角原点） */
@@ -239,14 +241,17 @@ async function iconXml(o: IconObject, ctx: SlideContext): Promise<Shape | null> 
 
 // ---------- 组合 ----------
 
-export function groupXml(members: Shape[], ctx: SlideContext, name = '组合'): Shape {
+/** objectId：整个组合就是一个自由元素（智能图示）时，记下组合的形状 id */
+export function groupXml(members: Shape[], ctx: SlideContext, name = '组合', objectId?: string): Shape {
   const b: Shape['bounds'] = [
     Math.min(...members.map((m) => m.bounds[0])), Math.min(...members.map((m) => m.bounds[1])),
     Math.max(...members.map((m) => m.bounds[2])), Math.max(...members.map((m) => m.bounds[3])),
   ];
   const off = `<a:off x="${b[0]}" y="${b[1]}"/><a:ext cx="${Math.max(1, b[2] - b[0])}" cy="${Math.max(1, b[3] - b[1])}"/>`;
   const child = `<a:chOff x="${b[0]}" y="${b[1]}"/><a:chExt cx="${Math.max(1, b[2] - b[0])}" cy="${Math.max(1, b[3] - b[1])}"/>`;
-  const xml = `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${ctx.nextId()}" name="${esc(name)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>`
+  const id = ctx.nextId();
+  if (objectId) ctx.shapeIds.set(objectId, id);
+  const xml = `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id}" name="${esc(name)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>`
     + `<p:grpSpPr><a:xfrm>${off}${child}</a:xfrm></p:grpSpPr>${members.map((m) => m.xml).join('')}</p:grpSp>`;
   return { xml, bounds: b };
 }

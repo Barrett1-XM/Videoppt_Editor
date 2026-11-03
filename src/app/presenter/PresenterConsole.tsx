@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Engine } from '../../engine';
-import type { Presentation } from '../../core/model/types';
+import type { Build, Presentation, Slide } from '../../core/model/types';
+import { buildKindInfo, findBuildPreset } from '../../core/builds';
+import { slideItems } from '../../core/objects';
 import { useThumbnails } from '../thumbnails/useThumbnails';
 import { Icon } from '../ui/Icon';
 import { Show, turnKey } from './show';
 import { fitEngine } from './Presenter';
 import { deckAspect } from '../../core/layout/aspect';
+import { ShowTools, handleToolKey } from './showTools';
+import { InkLayer } from './InkLayer';
+import { JumpBadge, ShowOverview, ShowToolButtons, useShowTools } from './ShowControls';
 
 /** 观众窗口的状态：开着；被浏览器拦截了；被关掉了 */
 type Audience = 'open' | 'blocked' | 'closed';
@@ -52,16 +57,31 @@ function useStopwatch() {
   };
 }
 
+/** 下一次点击要播的几项，写成一句话："出现：要点 2、要点 3" */
+function describeStep(slide: Slide, step: readonly Build[]): string {
+  const labels = new Map(slideItems(slide).map((i) => [i.ref, i.label]));
+  const groups = new Map<string, string[]>();
+  for (const b of step) {
+    const verb = buildKindInfo(b.kind).verb;
+    const what = `${labels.get(b.ref) ?? ''}${b.kind === 'emphasis' ? `（${findBuildPreset(b.kind, b.preset)?.label ?? ''}）` : ''}`;
+    groups.set(verb, [...(groups.get(verb) ?? []), what]);
+  }
+  return [...groups].map(([verb, items]) => `${verb}：${items.join('、')}`).join('；');
+}
+
 /**
  * 演讲者视图：观众在另一个窗口（拖到投影仪或第二块屏幕上，双击全屏）看放映画面，
- * 演讲的人在这里看当前页、下一页、备注、计时和时钟，在这里翻页（键盘、翻页笔、按钮都行）。
- * 浏览器拦截了弹出窗口时，这里照样可以用来排练。
+ * 演讲的人在这里看当前页、下一步（点击动画或下一页）、备注、计时和时钟，在这里翻页（键盘、翻页笔、按钮都行）。
+ * 在这里的当前页上用激光笔、画笔，观众窗口里同步出现。浏览器拦截了弹出窗口时，这里照样可以用来排练。
  */
 export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; start: number; onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const showRef = useRef<Show | null>(null);
   const openAudienceRef = useRef<() => void>(() => {});
+  const tools = useShowTools(useMemo(() => new ShowTools(), []));
   const [index, setIndex] = useState(start);
+  /** 当前页点到了第几步（变了要重新渲染"下一步"） */
+  const [, setStep] = useState(0);
   const [audience, setAudience] = useState<Audience>('open');
   const [notesSize, setNotesSize] = useState(readNotesSize);
   const [clock, setClock] = useState(() => new Date());
@@ -84,13 +104,23 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
 
     const show = new Show(doc, start);
     showRef.current = show;
-    show.onChange(setIndex);
+    let shown = start;
+    show.onChange((i) => {
+      // 翻页时擦掉画的线（点击动画的一步不擦）
+      if (i !== shown) tools.clearInk();
+      shown = i;
+      setIndex(i);
+      setStep(show.step);
+    });
     void show.begin([engine]);
+    const ink = new InkLayer(canvas, tools, true);
 
     const go = (d: 1 | -1) => { if (!show.go(d)) onExit(); };
+    const nav = { count: show.count, goTo: (i: number) => show.goTo(i) };
     const onKey = (e: KeyboardEvent) => {
       const d = turnKey(e);
-      if (d) { e.preventDefault(); go(d); }
+      if (handleToolKey(e, tools, nav, !!d)) e.preventDefault();
+      else if (d) { e.preventDefault(); go(d); }
       else if (e.key === 'Escape') onExit();
     };
     window.addEventListener('keydown', onKey);
@@ -98,7 +128,10 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
     // ---- 观众窗口 ----
     let win: Window | null = null;
     let audienceEngine: Engine | null = null;
+    let audienceInk: InkLayer | null = null;
     const closeAudience = () => {
+      audienceInk?.dispose();
+      audienceInk = null;
       if (audienceEngine) { show.detach(audienceEngine); audienceEngine.dispose(); audienceEngine = null; }
     };
     const openAudience = () => {
@@ -118,8 +151,9 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
       fitEngine(e, c, ratio, w);
       w.addEventListener('resize', () => fitEngine(e, c, ratio, w));
       w.addEventListener('keydown', onKey);
-      // 观众窗口里单击翻页，双击全屏（拖到投影仪上以后双击一下就行）
-      c.addEventListener('click', (ev) => go(ev.clientX < w.innerWidth * 0.2 ? -1 : 1));
+      // 观众窗口里单击翻页（黑屏时回到画面），双击全屏（拖到投影仪上以后双击一下就行）
+      c.addEventListener('click', (ev) => (tools.blank ? tools.unblank() : go(ev.clientX < w.innerWidth * 0.2 ? -1 : 1)));
+      audienceInk = new InkLayer(c, tools, false);
       c.addEventListener('dblclick', () => { d.documentElement.requestFullscreen?.().catch(() => {}); });
       w.addEventListener('pagehide', () => { closeAudience(); setAudience('closed'); });
       setAudience('open');
@@ -140,6 +174,7 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
       window.removeEventListener('keydown', onKey);
       closeAudience();
       win?.close();
+      ink.dispose();
       show.stop();
       showRef.current = null;
       engine.dispose();
@@ -149,6 +184,9 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
   const go = (d: 1 | -1) => { if (showRef.current && !showRef.current.go(d)) onExit(); };
   const slide = doc.slides[index];
   const next = doc.slides[index + 1];
+  const show = showRef.current;
+  const nextStep = show?.nextStep();
+  const stepsLeft = show ? show.steps - show.step : 0;
   const resize = (step: 1 | -1) => {
     const i = Math.max(0, Math.min(NOTES_SIZES.length - 1, NOTES_SIZES.indexOf(notesSize) + step));
     setNotesSize(NOTES_SIZES[i]);
@@ -186,12 +224,24 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
         <section className="console-current">
           <div className="console-screen"><canvas ref={canvasRef} /></div>
           <div className="console-nav">
-            <button type="button" onClick={() => go(-1)} disabled={index === 0}><Icon name="chevronLeft" size={16} />上一页</button>
-            <span className="console-page">第 {index + 1} / {doc.slides.length} 页</span>
-            <button type="button" className="primary" onClick={() => go(1)}>{next ? '下一页' : '结束'}<Icon name="chevronRight" size={16} /></button>
+            <button type="button" onClick={() => go(-1)} disabled={index === 0 && !show?.step}><Icon name="chevronLeft" size={16} />上一步</button>
+            <span className="console-page">
+              第 {index + 1} / {doc.slides.length} 页
+              {show && show.steps > 0 && <span className="console-steps">点击 {show.step} / {show.steps}</span>}
+            </span>
+            <button type="button" className="primary" onClick={() => go(1)}>{stepsLeft > 0 ? '下一步' : next ? '下一页' : '结束'}<Icon name="chevronRight" size={16} /></button>
+            <span className="console-tools" role="toolbar" aria-label="放映工具">
+              <ShowToolButtons tools={tools} className="console-icon tool" />
+            </span>
           </div>
         </section>
         <aside className="console-side">
+          {nextStep && (
+            <div className="console-step">
+              <p className="console-label">下一次点击</p>
+              <p className="console-step-text"><Icon name="click" size={16} />{describeStep(slide, nextStep)}</p>
+            </div>
+          )}
           <div className="console-next">
             <p className="console-label">下一页</p>
             {next
@@ -210,6 +260,8 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
           </div>
         </aside>
       </div>
+      <JumpBadge tools={tools} count={doc.slides.length} />
+      <ShowOverview doc={doc} tools={tools} current={index} onPick={(i) => showRef.current?.goTo(i)} />
     </div>
   );
 }

@@ -82,7 +82,7 @@ export async function diagramXml(o: DiagramObject, ctx: SlideContext): Promise<S
     shapes.push({ xml, bounds: boundsOf(box, ctx.page) });
   }
   if (!shapes.length) return { xml: '', bounds: boundsOf({ x: o.x, y: o.y, w: o.w, h: o.h, rotation: 0 }, ctx.page) };
-  return groupXml(shapes, ctx, o.name ?? '智能图示');
+  return groupXml(shapes, ctx, o.name ?? '智能图示', o.id);
 }
 
 /** 多边形顶点（元素坐标）→ 相对自己外接框的 SVG 路径 */

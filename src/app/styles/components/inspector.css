@@ -196,3 +196,53 @@ details.advanced > summary:hover, details.advanced[open] > summary { color: var(
 .diagram-item input.diagram-detail { font-size: var(--text-xs); color: var(--color-text-secondary); height: calc(var(--control-h-sm) - 4px); }
 .diagram-items + .list-add { margin-top: var(--space-2); }
 .diagram-colors { margin-top: var(--space-3); }
+
+/* 点击动画（动画窗格）：每项一行，步号 + 种类 + 作用的东西 + 效果，点开是详细设置 */
+.build-list { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.build-row { position: relative; border-radius: var(--radius-md); transition: background var(--duration-fast) var(--ease); }
+.build-row:hover { background: var(--color-surface-hover); }
+.build-row.on { background: var(--color-accent-soft); }
+.build-row.open { background: var(--color-surface-muted); box-shadow: inset 0 0 0 1px var(--color-border-subtle); }
+.build-row.stale .build-target { color: var(--color-text-disabled); text-decoration: line-through; }
+.build-row.drop-before::before, .build-row.drop-after::after {
+  content: ''; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 1px; background: var(--color-accent);
+}
+.build-row.drop-before::before { top: -2px; }
+.build-row.drop-after::after { bottom: -2px; }
+.build-head {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 36px; padding: 2px 8px 2px 4px;
+  background: transparent; border: 0; text-align: left; cursor: pointer; color: var(--color-text);
+}
+.build-grip { color: var(--color-text-disabled); cursor: grab; flex: none; }
+.build-row:hover .build-grip { color: var(--color-text-tertiary); }
+.build-step {
+  display: grid; place-items: center; min-width: 22px; height: 20px; padding: 0 5px; flex: none;
+  border-radius: 10px; background: var(--color-surface-pressed); font-size: var(--text-2xs); font-weight: var(--weight-semibold);
+  color: var(--color-text-secondary); font-variant-numeric: tabular-nums;
+}
+.build-step.cont { background: transparent; }
+.build-kind { flex: none; }
+.kind-enter .build-kind { color: var(--color-build-enter); }
+.kind-emphasis .build-kind { color: var(--color-build-emphasis); }
+.kind-exit .build-kind { color: var(--color-build-exit); }
+.build-text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.3; }
+.build-target { font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.build-meta { font-size: var(--text-2xs); color: var(--color-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.build-caret { color: var(--color-text-tertiary); flex: none; transition: transform var(--duration-fast) var(--ease); }
+.build-row.open .build-caret { transform: rotate(180deg); }
+.build-editor { padding: var(--space-2) var(--space-3) var(--space-2); }
+.build-editor .chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.build-editor .field { margin-bottom: var(--space-2); }
+.build-actions, .build-toolbar { display: flex; align-items: center; gap: 2px; }
+.build-actions .spacer, .build-toolbar .spacer { flex: 1; }
+.build-toolbar { margin-bottom: var(--space-2); }
+.build-toolbar .btn { gap: 4px; }
+.build-add { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-1); }
+.build-add .btn { justify-content: center; gap: 4px; padding: 0 6px; }
+.item-builds { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--color-border-subtle); }
+.item-builds .build-list { margin-bottom: var(--space-2); }
+.build-steps { margin-top: var(--space-2); }
+.build-steps .btn { gap: 4px; }
+.build-steps .check { margin-top: var(--space-2); }
+.btn.danger { color: var(--color-danger); }
+.btn.danger:hover:not(:disabled) { background: var(--color-danger-soft); }

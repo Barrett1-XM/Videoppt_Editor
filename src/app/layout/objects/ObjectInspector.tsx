@@ -15,6 +15,9 @@ import { ArrangeSection } from './ArrangeSection';
 import { TableSection } from './TableSection';
 import { ChartSection } from './ChartSection';
 import { DiagramSection } from './DiagramSection';
+import { ItemBuilds } from '../builds/ItemBuilds';
+import { BuildsSection } from '../builds/BuildsSection';
+import { StepByStepObjects } from '../builds/StepByStepObjects';
 
 const OBJECT_TABS = [
   { id: 'format', label: '格式' },
@@ -26,8 +29,9 @@ const OBJECT_TAB_IDS = OBJECT_TABS.map((t) => t.id);
 
 /**
  * 选中了自由元素时的属性面板，分三个标签：
- * 格式（表格、图表或图示、文字、外观、位置和大小、排列）| 动画（入场动画）| 图层。
- * 选中多个时，改动应用到全部，显示的是第一个的值；位置大小、入场动画只在选中一个时显示。
+ * 格式（表格、图表或图示、文字、外观、位置和大小、排列）| 动画（入场动画、点击动画、整页的动画窗格）| 图层。
+ * 选中多个时，改动应用到全部，显示的是第一个的值；位置大小、入场动画只在选中一个时显示，
+ * 选中多个时动画标签里可以让它们按顺序逐个点出。
  */
 export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide }) {
   const store = useEditorStore();
@@ -66,13 +70,19 @@ export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide
         </>
       )}
 
-      {tab === 'motion' && (item ? (
-        <section className="panel-section">
-          <ItemMotionPanel slide={slide} styled={styled} item={item} />
-        </section>
-      ) : (
-        <p className="hint inspector-empty">选中多个时不能一起设置入场动画，请只选一个。</p>
-      ))}
+      {tab === 'motion' && (
+        <>
+          {item ? (
+            <section className="panel-section">
+              <ItemMotionPanel slide={slide} styled={styled} item={item} />
+              <ItemBuilds slide={slide} itemRef={item.ref} />
+            </section>
+          ) : (
+            <StepByStepObjects slide={slide} selection={selection} />
+          )}
+          <BuildsSection slide={slide} />
+        </>
+      )}
 
       {tab === 'layers' && <LayerSection slide={slide} />}
     </div>
