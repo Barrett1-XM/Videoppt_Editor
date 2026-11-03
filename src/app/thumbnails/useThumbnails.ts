@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Engine, holdTime } from '../../engine';
+import { Engine, holdTime, type ScreenRect, type TextLineRect } from '../../engine';
 import type { Presentation, Slide } from '../../core/model/types';
 import { styledSlide } from '../../core/templates';
 import { deckChrome, type SlideChrome } from '../../core/footer';
@@ -45,6 +45,36 @@ export function renderThumbnail(doc: Presentation, raw: Slide, chrome?: SlideChr
     const url = e.canvas.toDataURL('image/jpeg', 0.8);
     cache.set(key, url);
     return url;
+  });
+  queue = job.catch(() => {});
+  return job;
+}
+
+/**
+ * 量出一页里各个效果元素定格时在画面上的位置（画面比例 0～1，左上角原点）。拆成自由元素时用：
+ * 按这里量到的位置摆放拆出来的文字和图片。和缩略图共用一个引擎，同样要排队。
+ */
+export interface MeasuredElement {
+  rect: ScreenRect;
+  /** 元素里每一行字的矩形和字号（见 SlideView.textLineRects） */
+  lines: TextLineRect[];
+}
+
+export function measureElements(doc: Presentation, raw: Slide): Promise<Map<string, MeasuredElement>> {
+  const s = styledSlide(doc, raw);
+  const job = queue.then(async () => {
+    const e = engine();
+    const { width, height } = framePixels(deckAspect(doc), THUMB_SCALE);
+    if (e.canvas.width !== width || e.canvas.height !== height) e.setSize(width, height);
+    const plan = { main: { slide: s, t: holdTime(s.duration), fade: 1, builds: LAYOUT_PLAYBACK } };
+    await e.prepare(plan, doc.theme);
+    e.renderPlan(plan);
+    const out = new Map<string, MeasuredElement>();
+    for (const ref of e.view.itemRefs()) {
+      const rect = e.view.itemRect(ref);
+      if (rect) out.set(ref, { rect, lines: e.view.textLineRects(ref) });
+    }
+    return out;
   });
   queue = job.catch(() => {});
   return job;

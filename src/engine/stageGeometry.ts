@@ -19,6 +19,12 @@ export interface ScreenRect {
   h: number;
 }
 
+/** 画面上的一行字（或自动折行的一段）：矩形、字号（和 h 同一个单位）、折成了几行 */
+export interface TextLineRect extends ScreenRect {
+  size: number;
+  rows: number;
+}
+
 const _v = new THREE.Vector3();
 const _box = new THREE.Box3();
 const _plane = new THREE.Plane();

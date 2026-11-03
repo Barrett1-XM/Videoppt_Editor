@@ -26,6 +26,37 @@ export function insertSlide(effect: string, afterId: string | null, props?: Slid
 }
 
 /**
+ * 插入别处来的若干页（导入 PowerPoint 时加到当前演示后面），放在 afterId 后面（null = 最后），选中插进来的第一页。
+ * 页面原样插入：id 由调用方保证不重复（导入时都是新生成的）。
+ */
+export function insertSlides(slides: readonly Slide[], afterId: string | null, label = '插入页面'): Command {
+  return {
+    label,
+    run: (doc) => {
+      if (!slides.length) return doc;
+      const i = indexOfSlide(doc, afterId);
+      const at = i < 0 ? doc.slides.length : i + 1;
+      return { ...doc, slides: [...doc.slides.slice(0, at), ...slides, ...doc.slides.slice(at)] };
+    },
+    select: () => slides[0]?.id ?? null,
+  };
+}
+
+/** 整页换成 next（按 id 对应）：拆成自由元素这类一次改动整页内容的操作用 */
+export function replaceSlide(next: Slide, label = '修改页面'): Command {
+  return {
+    label,
+    run: (doc) => {
+      const i = indexOfSlide(doc, next.id);
+      if (i < 0) return doc;
+      const slides = [...doc.slides];
+      slides[i] = next;
+      return { ...doc, slides };
+    },
+  };
+}
+
+/**
  * 复制一页（放在它后面）。morph 为真时副本用"平滑"转场进入：元素保留 id，
  * 用户在副本里挪动、缩放、改颜色，放映时就会平滑地变过去（PowerPoint 做平滑切换也是这个流程）。
  */

@@ -7,7 +7,7 @@ import { openProjectFile, saveProjectFile } from '../actions/project';
 import { Icon } from '../ui/Icon';
 import { Popover } from '../ui/Popover';
 
-/** 标题栏的"文件"菜单：新建、保存和打开工程文件、恢复示例 */
+/** 标题栏的"文件"菜单：新建、保存和打开工程文件、导入 PowerPoint、恢复示例 */
 export function FileMenu() {
   const store = useEditorStore();
   const [open, setOpen] = useState(false);
@@ -30,6 +30,9 @@ export function FileMenu() {
           </button>
           <button role="menuitem" onClick={() => fileRef.current?.click()}>
             <Icon name="folder" />打开工程文件
+          </button>
+          <button role="menuitem" onClick={() => { close(); dialogs.open('import'); }}>
+            <Icon name="fileImport" />导入 PowerPoint…
           </button>
           <div className="menu-sep" />
           {confirmReset ? (

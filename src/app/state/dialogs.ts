@@ -3,7 +3,7 @@
  * 对话框开关只是界面状态，不属于文档，所以不放进 EditorStore。
  */
 export type DialogName =
-  | 'new' | 'templates' | 'add' | 'outline' | 'music' | 'export' | 'footer' | 'shortcuts'
+  | 'new' | 'templates' | 'add' | 'outline' | 'import' | 'stagify' | 'music' | 'export' | 'footer' | 'shortcuts'
   | 'ai-deck' | 'ai-chart' | 'ai-settings';
 
 type Listener = (name: DialogName) => void;

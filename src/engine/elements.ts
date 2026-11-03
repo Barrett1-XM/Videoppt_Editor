@@ -5,7 +5,7 @@ import type { ElementDef } from '../core/effects/types';
 import { applyEnterMotion } from './motion/apply';
 import { applyBuildTrack } from './motion/builds';
 import type { BuildTrack } from '../core/builds/schedule';
-import { dragDeltaOf, screenRectOfTree, type ScreenPoint, type ScreenRect } from './stageGeometry';
+import { dragDeltaOf, screenRectOfTree, type ScreenPoint, type ScreenRect, type TextLineRect } from './stageGeometry';
 
 /** 元素的默认位置（舞台单位）。缩放以这个点为中心，所以应当放在元素的视觉中心 */
 export interface ElementAnchor {
@@ -128,6 +128,25 @@ export class ElementSlots {
   screenRect(key: string, camera: THREE.Camera): ScreenRect | null {
     const slot = this.slots.get(key);
     return slot && slot.group.visible ? screenRectOfTree(slot.group, camera) : null;
+  }
+
+  /**
+   * 元素里每一行字（kit/text 的 TextLine、滚动数字、正文段落这类登记了 userData.textEm 的部件）在画面上的矩形、
+   * 字号和行数（textEm 是部件高度是字号的多少倍，textRows 是一段正文折成了几行）。
+   * 拆成自由元素时用它量出真实的字号和文字的位置；元素里没有这种文字时是空的。
+   */
+  textLineRects(key: string, camera: THREE.Camera): TextLineRect[] {
+    const slot = this.slots.get(key);
+    if (!slot || !slot.group.visible) return [];
+    const out: TextLineRect[] = [];
+    slot.group.traverseVisible((o) => {
+      const em = o.userData.textEm;
+      if (typeof em !== 'number') return;
+      const r = screenRectOfTree(o, camera);
+      const rows = typeof o.userData.textRows === 'number' ? o.userData.textRows : 1;
+      if (r) out.push({ ...r, size: r.h / em, rows });
+    });
+    return out;
   }
 
   /** 画面上某一点处的元素。重叠时取面积最小的，这样压在大元素上的小元素也能点中 */

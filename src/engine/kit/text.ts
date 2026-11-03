@@ -146,6 +146,8 @@ export class TextLine {
     });
     // 让入场动画的"逐字"预设能找到每个字
     this.group.userData.motionUnits = this.chars.map((ch) => ch.mesh);
+    // 一行字的高是字号的多少倍（拆成自由元素时由此量出字号，见 ElementSlots.textLineRects）
+    this.group.userData.textEm = 1.35;
   }
 
   /** 统一设置扫光位置（世界坐标 x）和强度。强度乘上画面风格的扫光倍数（浅色风格为 0，不扫） */

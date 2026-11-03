@@ -307,6 +307,9 @@ export class LookStyle {
     const width = c.width / PX, height = c.height / PX;
     const mat = new THREE.MeshBasicMaterial({ map: canvasTexture(c), transparent: true, depthWrite: false });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+    // 拆成自由元素时由此量出字号和行数（见 ElementSlots.textLineRects）
+    mesh.userData.textEm = c.height / fontPx;
+    mesh.userData.textRows = Math.max(1, lines.length);
     return { mesh, mat, width, height, lines: lines.length };
   }
 
@@ -413,6 +416,8 @@ export class LookStyle {
     const mat = makeTextMaterial(tex);
     const k = size / px;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(c.width * k, c.height * k), mat);
+    // 平面高是字号的 1.3 倍（拆成自由元素时由此量出字号）
+    mesh.userData.textEm = 1.3;
     const color = o.color ?? this.textColor(o.role ?? 'ink');
     const align = o.align ?? 'center';
     const draw = (s: string) => {
