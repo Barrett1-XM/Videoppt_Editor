@@ -2,6 +2,7 @@ import type { Presentation, Slide } from '../../core/model/types';
 import { styledSlide } from '../../core/templates';
 import { deckChrome, noChrome } from '../../core/footer';
 import { Engine, holdTime } from '../../engine';
+import { LAYOUT_PLAYBACK } from '../../core/builds';
 
 /**
  * 每一页的定格画面（入场动画播完、停住的那一帧），PDF、PPTX 导出用。
@@ -36,7 +37,8 @@ export async function renderStills(doc: Presentation, o: StillOptions): Promise<
       if (o.signal?.aborted) throw new DOMException('已取消', 'AbortError');
       const styled = styledSlide(doc, raw);
       const slide = o.objects === false ? withoutObjects(styled) : styled;
-      const plan = { main: { slide, t: holdTime(slide.duration), fade: 1 } };
+      // 导出图片、PDF 是每页的完整画面：点击动画不播，所有东西都在
+      const plan = { main: { slide, t: holdTime(slide.duration), fade: 1, builds: LAYOUT_PLAYBACK } };
       await engine.prepare(plan, doc.theme, chrome);
       engine.renderPlan(plan);
       out.push({ slide: raw, jpeg: await canvasJpeg(canvas, o.quality ?? 0.92) });

@@ -13,6 +13,8 @@ import { normalizeBackground } from '../background/background';
 import { normalizeNotes } from './notes';
 import { normalizeFooter } from '../footer/footer';
 import { normalizeAspect } from '../layout/aspect';
+import { normalizeBuilds } from '../builds/normalize';
+import { objectRef } from '../objects/items';
 import { TemplateCatalog } from '../templates/catalog';
 import { normalizeFontId, normalizeLookId } from '../looks/catalog';
 import type { Presentation, Slide, Theme } from './types';
@@ -76,6 +78,9 @@ export function normalizePresentation(p: Presentation): Presentation {
     const notes = normalizeNotes(s.notes);
     if (notes) slide.notes = notes;
     if (s.hideFooter === true) slide.hideFooter = true;
+    // 点击动画只能指向这一页可能有的东西：效果的元素，或者这一页的自由元素
+    const builds = normalizeBuilds(s.builds, new Set([...keys, ...(slide.objects ?? []).map((o) => objectRef(o.id))]));
+    if (builds) slide.builds = builds;
     return slide;
   });
   const doc: Presentation = {

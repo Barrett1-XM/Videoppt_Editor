@@ -37,6 +37,12 @@ describe('快捷键一览', () => {
     for (const g of sheet) expect(new Set(g.rows.map((r) => r.label)).size).toBe(g.rows.length);
   });
 
+  it('"放映"一组里也列出放映中的按键（v1.13）', () => {
+    const show = shortcutSheet().find((g) => g.group === '放映')!.rows;
+    expect(show.find((r) => r.label === '放映中：激光笔')?.combos).toEqual([['L']]);
+    expect(show.find((r) => r.label === '放映中：跳到第几页')?.combos).toEqual([['0-9', 'Enter']]);
+  });
+
   it('按 ? 打开一览（有没有按住 Shift 都认），在输入框里打问号不触发', () => {
     const s = new EditorStore(samplePresentation());
     const sc = matchShortcut(key('?'), s);

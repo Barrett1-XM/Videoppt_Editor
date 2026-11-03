@@ -15,6 +15,7 @@ import { useEditorStore } from '../state/EditorContext';
 import { insertImageFile } from '../actions/objects';
 import { RenderQuality } from './renderQuality';
 import { deckAspect } from '../../core/layout/aspect';
+import { AUTO_PLAYBACK, LAYOUT_PLAYBACK } from '../../core/builds';
 
 /** 时间轴展开状态记在本机（只是个人习惯，不属于文档） */
 const TIMELINE_KEY = 'vppt.timeline';
@@ -38,7 +39,8 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   const [playing, setPlaying] = useState(true);
   const [time, setTime] = useState(0);
   const [timelineOpen, setTimelineOpen] = useState(readTimelineOpen);
-  const state = useRef({ playing: true, t: 0, last: 0, duration: slide.duration });
+  /** layout：停在编辑用的定格画面，点击动画不播，所有东西都在原位，方便点选（见 core/builds） */
+  const state = useRef({ playing: true, t: 0, last: 0, duration: slide.duration, layout: false });
   state.current.playing = playing;
   state.current.duration = slide.duration;
   /** 渲染循环每帧按最新的文档和页码出画面计划 */
@@ -49,6 +51,10 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   /** 暂停时下一帧要不要重画。文档每次变化（这里每次渲染）都要 */
   const redraw = useRef(true);
   redraw.current = true;
+
+  /** 预览画面：播放和拖时间轴时点击动画自动按顺序点，编辑时的定格画面不播 */
+  const framePlan = (t: number, layout: boolean) =>
+    planSlideFrame(docRef.current.doc, docRef.current.index, t, layout ? LAYOUT_PLAYBACK : AUTO_PLAYBACK);
 
   /** 按画布宽度和画面比例重设渲染尺寸 */
   const resizeRef = useRef<() => void>(() => {});
@@ -86,7 +92,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
       if (engine.ready && due) {
         redraw.current = false;
         lastDraw = now;
-        engine.renderPlan(planSlideFrame(docRef.current.doc, docRef.current.index, s.t));
+        engine.renderPlan(framePlan(s.t, s.layout));
         frameListeners.current.forEach((fn) => fn());
       }
       raf = requestAnimationFrame(loop);
@@ -117,14 +123,15 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     });
   }, [prepareKey]);
 
-  // 别处（例如换了入场动画）请求从头播放
+  // 别处（例如换了入场动画、点了"预览点击动画"）请求从头播放
   useEffect(() => previewBus.onReplay(() => {
     state.current.t = 0;
     state.current.playing = true;
+    state.current.layout = false;
     setPlaying(true);
   }), []);
 
-  const seek = (t: number) => { state.current.t = t; setTime(t); redraw.current = true; };
+  const seek = (t: number) => { state.current.t = t; state.current.layout = false; setTime(t); redraw.current = true; };
 
   // 进入编辑：停在定格帧，并立刻画出来，保证接下来的点选用的就是这一帧的画面
   const freezeForEditing = useCallback(() => {
@@ -133,10 +140,10 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     setPlaying(false);
     s.playing = false;
     s.t = holdTime(s.duration);
+    s.layout = true;
     setTime(s.t);
     const engine = engineRef.current;
-    const { doc, index } = docRef.current;
-    if (engine?.ready) engine.renderPlan(planSlideFrame(doc, index, s.t));
+    if (engine?.ready) engine.renderPlan(framePlan(s.t, true));
   }, []);
 
   // 给属性面板、功能区用的操作：当前时间、跳转、取机位、量位置（对齐、插入到画面中心）
@@ -189,7 +196,7 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
         <SelectionOverlay slide={slide} controls={controls} paused={!playing} />
       </div>
       <div className="transport">
-        <button className="play-btn" onClick={() => setPlaying(!playing)} aria-label={playing ? '暂停' : '播放'} title={playing ? '暂停' : '播放'}>
+        <button className="play-btn" onClick={() => { state.current.layout = false; setPlaying(!playing); }} aria-label={playing ? '暂停' : '播放'} title={playing ? '暂停' : '播放'}>
           <Icon name={playing ? 'pause' : 'play'} size={14} />
         </button>
         <input

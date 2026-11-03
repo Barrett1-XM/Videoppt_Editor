@@ -4,6 +4,9 @@ import { arcToCubics, customGeometry, geometry, parseSvgPath, textInset } from '
 import { workbook } from '../src/services/export/pptx/chart';
 import { EMU_PER_UNIT, SLIDE_H, SLIDE_W, angle, color, esc, fontSize, frame, pptxPage, rgb } from '../src/services/export/pptx/xml';
 import { crc32 } from '../src/services/export/zip';
+import { buildTargets, timingXml } from '../src/services/export/pptx/timing';
+import { createSlide } from '../src/core/model/factory';
+import { createShape, createText } from '../src/core/objects';
 
 /** 按中央目录读出 ZIP 里的文本文件 */
 function unzipText(bytes: Uint8Array): Record<string, string> {
@@ -143,5 +146,67 @@ describe('PPTX：图表的嵌入工作簿', () => {
     expect(sheet).toContain('<c r="B2"><v>120</v></c>');
     expect(sheet).not.toContain('r="B3"');
     expect(sheet).toContain('<c r="C3"><v>55.5</v></c>');
+  });
+});
+
+describe('PPTX：点击动画', () => {
+  /** 标签是否成对、正确嵌套（node 环境没有 DOMParser） */
+  function balanced(xml: string): boolean {
+    const stack: string[] = [];
+    for (const m of xml.matchAll(/<(\/?)([\w:]+)[^>]*?(\/?)>/g)) {
+      if (m[3]) continue;
+      if (!m[1]) stack.push(m[2]);
+      else if (stack.pop() !== m[2]) return false;
+    }
+    return stack.length === 0;
+  }
+
+  const setup = () => {
+    const a = createText('body');
+    const b = createShape('rect');
+    const g1 = { ...createShape('rect'), group: 'g' };
+    const slide = {
+      ...createSlide('blank'),
+      objects: [a, b, g1],
+      builds: [
+        { id: '1', ref: `obj:${a.id}`, kind: 'enter' as const, preset: 'rise', start: 'click' as const },
+        { id: '2', ref: `obj:${b.id}`, kind: 'enter' as const, preset: 'zoom-in', start: 'with' as const, delay: 0.5 },
+        { id: '3', ref: 'title', kind: 'enter' as const, preset: 'fade', start: 'click' as const },
+        { id: '4', ref: `obj:${g1.id}`, kind: 'enter' as const, preset: 'fade', start: 'click' as const },
+        { id: '5', ref: `obj:${a.id}`, kind: 'emphasis' as const, preset: 'dim', start: 'click' as const },
+        { id: '6', ref: `obj:${b.id}`, kind: 'exit' as const, preset: 'slide-left', start: 'after' as const },
+      ],
+    };
+    const ids = new Map([[a.id, 2], [b.id, 3], [g1.id, 4]]);
+    return { slide, targets: buildTargets(slide, ids) };
+  };
+
+  it('只给不在组合里的自由元素写动画，每次点击一个 par', () => {
+    const { slide, targets } = setup();
+    expect([...targets.values()].map((t) => t.spid)).toEqual([2, 3]);
+    const xml = timingXml(slide, targets, 1, undefined);
+    expect(balanced(xml)).toBe(true);
+    // 两次点击：出现（a + 同时 b）、强调 a（之后 b 飞出）
+    expect(xml.match(/<p:cond delay="indefinite"\/>/g)).toHaveLength(2);
+    expect(xml).toContain('nodeType="clickEffect"');
+    expect(xml).toContain('nodeType="withEffect"');
+    expect(xml).toContain('nodeType="afterEffect"');
+    expect(xml).toContain('presetClass="exit" presetSubtype="8"');
+    expect(xml).toContain('<p:strVal val="0.3"/>');
+    expect(xml).toContain('<p:cond delay="500"/>');
+    // 文本框和形状要写 bldP
+    expect(xml).toContain('<p:bldP spid="2" grpId="0" animBg="1"/><p:bldP spid="3" grpId="0" animBg="1"/>');
+    // 节点 id 不重复
+    const nodeIds = [...xml.matchAll(/<p:cTn id="(\d+)"/g)].map((m) => m[1]);
+    expect(new Set(nodeIds).size).toBe(nodeIds.length);
+  });
+
+  it('静态强度下只出现、消失；整体节奏换算成真实时间；没有能导出的项时不写', () => {
+    const { slide, targets } = setup();
+    const still = timingXml(slide, targets, 1, 'static');
+    expect(still).not.toContain('<p:anim ');
+    expect(still).toContain('presetID="1"');
+    expect(timingXml(slide, targets, 2, undefined)).toContain('<p:cond delay="250"/>');
+    expect(timingXml({ ...slide, builds: slide.builds.filter((b) => b.ref === 'title') }, targets, 1, undefined)).toBe('');
   });
 });

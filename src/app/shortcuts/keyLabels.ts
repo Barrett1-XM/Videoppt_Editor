@@ -1,4 +1,5 @@
 import { SHORTCUTS, SHORTCUT_GROUPS, type ShortcutGroup } from './keymap';
+import { SHOW_KEY_ROWS } from '../presenter/showTools';
 
 /**
  * 把快捷键表里的写法（"mod+shift+z"）变成给人看的按键（Ctrl Shift Z，或 Mac 上的 ⌘ ⇧ Z），
@@ -48,6 +49,7 @@ export function shortcutSheet(mac = false): { group: ShortcutGroup; rows: Shortc
     const entries = [
       ...(group === '常用' ? CLIPBOARD_ROWS : []),
       ...SHORTCUTS.filter((s) => s.group === group),
+      ...(group === '放映' ? SHOW_KEY_ROWS : []),
     ];
     for (const s of entries) {
       const first = s.keys.split('|')[0];

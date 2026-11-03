@@ -32,7 +32,7 @@ export function ShowApp({ doc }: { doc: Presentation }) {
           </button>
         </div>
         <p className="show-hint">
-          放映时点击或按 → 翻页，← 返回，Esc 退出。<br />
+          放映时点击或按 → 下一步，← 返回，Esc 退出；L 激光笔，P 画笔，B 黑屏，G 所有页面，输入页码按回车跳页。<br />
           演讲者视图会打开一个观众窗口：把它拖到投影仪或大屏上，双击全屏；这边看备注、下一页和计时。
         </p>
       </div>

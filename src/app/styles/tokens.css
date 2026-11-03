@@ -31,6 +31,7 @@
   --red-200: #ffc9c2;
   --red-600: #e5402b;
   --green-600: #12a37a;
+  --amber-600: #d98a00;
   --pink-500: #ff3d9a;
 
   /* ---- 语义色 ---- */
@@ -66,6 +67,10 @@
   --color-danger-soft: var(--red-50);
   --color-danger-border: var(--red-200);
   --color-success: var(--green-600);
+  /* 点击动画的三种：出现、强调、消失 */
+  --color-build-enter: var(--green-600);
+  --color-build-emphasis: var(--amber-600);
+  --color-build-exit: var(--red-600);
   --color-guide: var(--pink-500);
   /* 画布上的选择：框选的底色、悬停虚线（叠在任意演示画面上） */
   --color-selection-wash: rgb(79 99 255 / 0.12);

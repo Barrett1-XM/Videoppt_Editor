@@ -54,6 +54,8 @@ export interface ElementDef {
    * 第 i 条的 enterAt = enterAt + i × stagger。
    */
   list?: { field: string; stagger: number };
+  /** 列表元素展开后（见 elementsOf）：对应列表字段 field 的第 index 条（从 0 开始） */
+  item?: { field: string; index: number };
   /** 只在这些版式里有这个元素。没有 = 所有版式都有 */
   variants?: readonly string[];
 }
@@ -128,7 +130,7 @@ export function elementsOf(meta: EffectMeta, props: SlideProps, variant: string 
     if (e.variants && !e.variants.includes(v)) continue;
     if (!e.list) { out.push(e); continue; }
     listItems(merged, e.list.field).forEach((_, i) => {
-      out.push({ key: `${e.key}${i + 1}`, label: `${e.label} ${i + 1}`, enterAt: e.enterAt + i * e.list!.stagger });
+      out.push({ key: `${e.key}${i + 1}`, label: `${e.label} ${i + 1}`, enterAt: e.enterAt + i * e.list!.stagger, item: { field: e.list!.field, index: i } });
     });
   }
   return out;

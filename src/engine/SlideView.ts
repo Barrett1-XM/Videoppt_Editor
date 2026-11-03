@@ -27,6 +27,18 @@ import { backgroundTexture } from './background';
 import { DECOR_TAG } from './kit/backdrop';
 import { ChromeLayer } from './chrome';
 import type { SlideChrome } from '../core/footer';
+import { LAYOUT_PLAYBACK, tracksFor, type BuildPlayback } from '../core/builds/schedule';
+
+/** 静态强度下点击动画用的时间：已经点过的步都当作早已播完 */
+const BUILDS_SETTLED = 1e4;
+
+/** 摆一帧画面时的选项 */
+export interface PoseOptions {
+  /** 平滑转场里配上对的自由元素此刻的框 */
+  morph?: ReadonlyMap<string, MorphBox>;
+  /** 点击动画怎么播（见 core/builds）；缺省不播，所有东西都在原位 */
+  builds?: BuildPlayback;
+}
 
 /** 元素超出画面多少（占画面的比例）才算"出画"，切掉一点点边缘不提示 */
 const FRAME_TOLERANCE = 0.02;
@@ -82,6 +94,8 @@ export class SlideView {
   private readonly chrome = new ChromeLayer();
   /** 当前页码层对应的 [内容, 风格]，没变就不重画 */
   private chromeKey = '';
+  /** 当前页面（点击动画按它排程：要知道哪些东西还在） */
+  private page?: Slide;
   /** 黑场转场淡向的颜色（跟随画面风格） */
   dipColor: [number, number, number] = [0, 0, 0];
 
@@ -187,6 +201,7 @@ export class SlideView {
   }
 
   private applyStyle(slide: Slide) {
+    this.page = slide;
     this.setLayout(slide.elements);
     this.setMotions(slide.motions);
     this.setCamera(slide.camera);
@@ -252,15 +267,20 @@ export class SlideView {
   }
 
   /**
-   * 把场景摆到时间 t（真实时间）的样子：效果自己的动画 → 用户换的镜头 → 用户换的入场动画。
+   * 把场景摆到时间 t（真实时间）的样子：效果自己的动画 → 用户换的镜头 → 用户换的入场动画 → 点击动画。
    * 返回还原函数，画完这一帧后调用。整体节奏只影响动画速度，不影响 t 本身。
    *
-   * 动效强度：静态时不管 t 是多少都停在定格时刻；克制、强烈时镜头相对定格时的机位按幅度缩放
-   * （所以停住的画面和标准一样），入场动作的位移也按幅度缩放。
+   * 动效强度：静态时不管 t 是多少都停在定格时刻，已经点过的点击动画直接是播完的样子；
+   * 克制、强烈时镜头相对定格时的机位按幅度缩放（所以停住的画面和标准一样），入场动作的位移也按幅度缩放。
    */
-  pose(t: number, morph?: ReadonlyMap<string, MorphBox>): () => void {
+  pose(t: number, opts: PoseOptions = {}): () => void {
+    const { morph, builds = LAYOUT_PLAYBACK } = opts;
     const hold = holdTime(this.duration) * this.pace;
     const at = this.level === 'static' ? hold : Math.max(0, t) * this.pace;
+    const bt = this.level === 'static' ? BUILDS_SETTLED : at;
+    // 点击动画要在效果 update 之前设好：要等点击才出现的元素，效果自带的入场直接跳到结束
+    const tracks = this.page ? tracksFor(this.page, builds, hold, this.pace) : new Map();
+    this.slots?.setTracks(tracks);
     const cam = this.camera;
     const amp = this.amplitude;
     const rest = amp !== 1 && this.level !== 'static' ? this.restCamera(hold) : undefined;
@@ -274,8 +294,8 @@ export class SlideView {
     cam.fov = fitFov(cam.fov, cam.aspect);
     cam.updateProjectionMatrix();
     this.chrome.place(cam);
-    const undoElements = this.slots?.applyMotions(at, amp);
-    const undoObjects = this.objects?.applyMotions(at, amp, morph);
+    const undoElements = this.slots?.applyMotions(at, amp, bt);
+    const undoObjects = this.objects?.applyMotions(at, amp, morph, tracks, bt);
     const undoMorph = morph && this.objects?.applyMorph(morph);
     return () => { undoMorph?.(); undoObjects?.(); undoElements?.(); };
   }
@@ -306,14 +326,23 @@ export class SlideView {
   }
   private readonly rest = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 35 };
 
-  /** 画出时间 t 的一帧。toTexture 为 true 时画到离屏贴图并返回（转场用） */
-  draw(t: number, fade: number, toTexture: true, morph?: ReadonlyMap<string, MorphBox>): THREE.Texture;
-  draw(t: number, fade: number, toTexture?: false): void;
-  draw(t: number, fade: number, toTexture = false, morph?: ReadonlyMap<string, MorphBox>): THREE.Texture | void {
-    const restore = this.pose(t, morph);
+  /** 画出时间 t 的一帧到屏幕 */
+  draw(t: number, fade: number, opts: PoseOptions = {}): void {
+    const restore = this.pose(t, opts);
     this.pipeline.setFade(fade);
     try {
-      return toTexture ? this.pipeline.renderToTexture() : this.pipeline.renderToScreen();
+      this.pipeline.renderToScreen();
+    } finally {
+      restore();
+    }
+  }
+
+  /** 画出时间 t 的一帧到离屏贴图并返回（转场时两页各画一张再合成） */
+  drawToTexture(t: number, fade: number, opts: PoseOptions = {}): THREE.Texture {
+    const restore = this.pose(t, opts);
+    this.pipeline.setFade(fade);
+    try {
+      return this.pipeline.renderToTexture();
     } finally {
       restore();
     }

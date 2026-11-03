@@ -4,6 +4,7 @@ import type { Presentation, Slide } from '../../core/model/types';
 import { styledSlide } from '../../core/templates';
 import { deckChrome, type SlideChrome } from '../../core/footer';
 import { deckAspect, framePixels } from '../../core/layout/aspect';
+import { LAYOUT_PLAYBACK } from '../../core/builds';
 
 /** 缩略图是成片的 1/5（16:9 时 384 × 216） */
 const THUMB_SCALE = 0.2;
@@ -27,7 +28,7 @@ const cache = new Map<string, string>();
  */
 export function renderThumbnail(doc: Presentation, raw: Slide, chrome?: SlideChrome): Promise<string> {
   const s = styledSlide(doc, raw);
-  const { id: _id, transition: _tr, notes: _notes, ...look } = s; // 转场、备注不影响定格帧
+  const { id: _id, transition: _tr, notes: _notes, builds: _builds, ...look } = s; // 转场、备注、点击动画不影响定格帧
   const aspect = deckAspect(doc);
   const key = JSON.stringify([look, doc.theme, chrome, aspect]);
   const hit = cache.get(key);
@@ -38,7 +39,7 @@ export function renderThumbnail(doc: Presentation, raw: Slide, chrome?: SlideChr
     const e = engine();
     const { width, height } = framePixels(aspect, THUMB_SCALE);
     if (e.canvas.width !== width || e.canvas.height !== height) e.setSize(width, height);
-    const plan = { main: { slide: s, t: holdTime(s.duration), fade: 1 } };
+    const plan = { main: { slide: s, t: holdTime(s.duration), fade: 1, builds: LAYOUT_PLAYBACK } };
     await e.prepare(plan, doc.theme, () => chrome);
     e.renderPlan(plan);
     const url = e.canvas.toDataURL('image/jpeg', 0.8);

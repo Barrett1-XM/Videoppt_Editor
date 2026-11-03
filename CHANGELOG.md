@@ -3,6 +3,22 @@
 版本号规则：大功能加第二位（1.1 → 1.2），修问题加第三位（1.1.0 → 1.1.1）。
 每次合进 main 并发版时，在 main 上打 `vX.Y.Z` 标签。
 
+## v1.13.0（2026-11-03）
+
+- 点击动画（`core/builds`）：`Slide.builds` 是按放映顺序排好的序列，每项 `Build { id, ref, kind: enter | emphasis | exit, preset, start: click | with | after, easing?, delay?, duration? }`；目录 `catalog.ts`（`BUILD_KINDS`、`BUILD_STARTS`、`EXIT_PRESETS` 用入场预设倒放、`EMPHASIS_PRESETS`），规范化 `normalize.ts`（打开文件时只留这一页的元素和自由元素），编辑 `edit.ts`（`createBuild`、`stepNumbers`、`stepByStep`、`listItemRefs`）
+- 排程 `schedule.ts`：`scheduleBuilds(builds, clicks)` 按"单击开始新的一步、同时 / 之后跟着上一项"排出每项的开始时刻（还没点的是 Infinity）；`autoClickTimes` 自动点击（第一次不早于 1.2 秒，每步播完隔 0.5 秒，放不下时按比例提前）；`buildTracks` / `trackStateAt` 算每个东西某一时刻的可见性和强调；`BuildPlayback`（`layout` | `auto` | `clicks`）和 `tracksFor`
+- 画面计划：`LayerPlan.builds`；`planSlideFrame(doc, i, t, builds = AUTO_PLAYBACK)`，`planManualTransition(..., { from, to })`；缩略图、导出图片和 PDF 用 `LAYOUT_PLAYBACK`
+- 引擎：`engine/motion/builds.ts` 的 `applyBuildTrack`（出现 = 入场动画换开始时刻，点击前不画；消失 = 入场倒放，播完不画；强调叠加）；`engine/motion/emphasis.ts`；`ElementSlots.setTracks`，要等点击才出现的元素 `entranceTime` 返回结束、不播页面入场；`ObjectLayer.applyMotions` 接收点击动画，图表在出现时才开始长；`SlideView.pose(t, { morph, builds })`、`draw` / `drawToTexture`；静态强度下点过的步直接是播完的样子
+- 放映（`presenter/show.ts`）：`go(1)` 先播点击动画再翻页，`go(-1)` 先撤回；`goTo(i)`；`step`、`steps`、`nextStep()`；往回翻到的页点击全部完成
+- 放映工具：`presenter/showTools.ts`（`ShowTools` 状态、`handleToolKey`：L P E B W G 数字 + 回车、Esc 逐层退回）、`InkLayer`（盖在画布上的 DOM 层，画线、激光点、黑白屏，观众窗口同步）、`ShowControls`（工具按钮、跳页提示、页面总览）；全屏放映左下角浮动工具条，鼠标停下后隐藏；演讲者视图显示"下一次点击"和点击进度
+- 编辑界面：属性面板"动画"新增动画窗格 `layout/builds/BuildsSection`（拖动排序、展开编辑、预览、清空、逐条点出 + 上一条变暗、时长不够提示）、`ItemBuilds`（选中东西加点击出现 / 强调 / 点击消失）、`StepByStepObjects`（多选自由元素逐个点出）；编辑画布暂停时用 `layout`，播放和拖时间轴用 `auto`
+- 命令：`addBuild`、`updateBuild`（换种类时自动换预设）、`removeBuild`、`moveBuild`、`clearBuilds`、`setStepByStep`
+- 导出 PowerPoint：`pptx/timing.ts` 写 `<p:timing>`（主序列每次点击一个 par，"之后"开新 par，"同时"并列；淡入、浮入、飞入飞出、缩放、放大缩小、透明、陀螺旋、跷跷板、闪烁；静态强度只出现 / 消失；整体节奏换算成真实时间）；`SlideContext.shapeIds` 记下自由元素的形状 id
+- `ElementDef.item`：列表元素展开后记下是第几条；新图标 click、buildEnter、buildExit、star、grip、laser、pen、eraser、grid、screenOff；令牌 `--color-build-*`
+- 快捷键一览的"放映"组列出放映中的按键（`SHOW_KEY_ROWS`）
+- 新增测试 25 个（排程、自动点击、可见性和强调、逐条点出、命令和撤销、文件校验、画面计划、引擎叠加和还原、PowerPoint 动画、放映工具按键、放映进度），共 380 个
+- 文档结构仍是 v7，只多一个可选字段
+
 ## v1.12.0（2026-11-02）
 
 - 界面结构改为 标题栏 → 功能区 → 三栏 → 状态栏：`layout/TitleBar`（文件菜单、撤销重做、居中的演示标题、导出、放映）和 `layout/Ribbon`（页面 | 插入 | 设计 | AI 四组）取代原来的 `Toolbar`

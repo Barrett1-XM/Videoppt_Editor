@@ -61,7 +61,7 @@
 
 ```ts
 Presentation  { schemaVersion, id, title, theme: { accent, pace?, look?, font?, motion? }, slides: Slide[], templateId?, music?, footer? }
-Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition?, objects?, background?, notes?, hideFooter? }
+Slide         { id, effect, duration, props, variant?, look?, elements?, motions?, camera?, transition?, objects?, background?, notes?, hideFooter?, builds? }
 SlideProps    Record<string, string | number | PropItem[]>      // 列表字段的值是 PropItem[]
 PropItem      Record<string, string | number>                   // 列表里的一条
 ElementLayout { dx?, dy?, scale?, hidden? }                    // elements 的值，键是元素名
@@ -72,6 +72,7 @@ MusicSpec     { src: 'builtin:<id>' | 'asset:<id>', volume? }
 SlideObject   文字 | 形状 | 线条 | 图片 | 图标（v6 起）| 表格 | 图表（v7 起）| 智能图示（v1.6），见"自由元素"一节
 DeckFooter    { number?, total?, text?, logo?, logoAt?, onCover? }  // 页码、页脚文字、Logo（v1.6）
 SlideBackground 纯色 | 渐变 | 图片（v7 起）                // 这一页自己的背景
+Build         { id, ref, kind: enter|emphasis|exit, preset, start: click|with|after, easing?, delay?, duration? }  // 点击动画（v1.13）
 ```
 
 - `variant`：版式（v5 起），效果元数据 `variants` 里的 id。**默认版式（第一个）不写进文件**，不认识的 id 校验时去掉。
@@ -109,6 +110,8 @@ SlideBackground 纯色 | 渐变 | 图片（v7 起）                // 这一页
 - `footer`：页码、页脚文字、Logo（v1.6），整份统一；`hideFooter` 是单页关掉。哪一页显示什么由 `core/footer` 的
   `slideChrome(doc, index)` 决定（封面缺省不显示，`total` 时页码是"3 / 12"），渲染端画在贴着镜头的一层上（`engine/chrome.ts`）。
 - `templateId`：使用的模板。模板只提供**默认风格**，见第七节"模板"。
+- `builds`：点击动画（v1.13），按放映顺序排好的序列，`ref` 用页面里东西的统一引用（效果元素名或 `obj:<id>`）。
+  校验时只留这一页可能有的东西（效果的所有元素名 + 这一页的自由元素），见下面"点击动画"一节。
 
 - `schemaVersion`：结构版本。**改结构必须** +1，并在 `migrate.ts` 里加一步 `n → n+1`。旧步骤永远不改。
 - 所有外部来的数据（工程文件、本地草稿、以后的云端）一律走 `parseProject / loadProject`：
@@ -495,6 +498,23 @@ AI 分三段，每段只管一件事：
 | 导出 | 尺寸都从 `framePixels` / `stageFrame` 来；PowerPoint 的坐标换算带上 `PptxPage`（页面左上角在舞台坐标里的位置） |
 
 新增全屏铺满的效果时记得用 `bleedSize(z, ctx.aspect)`，否则超宽屏两边会露底。
+
+### 点击动画（v1.13，`core/builds`）
+
+入场动画（`motions`）是翻到这一页时自动播的；点击动画（`builds`）等演讲人点击。两者的关系只有一条：
+一个东西的第一项"出现 / 消失"是出现时，它在被点出来之前不显示，页面自带的入场和用户换的入场都不播。
+
+| 部分 | 职责 |
+|---|---|
+| `core/builds/schedule.ts` | 纯函数。序列按"步"划分（每个"单击时"开始新的一步，之前的是第 0 步，翻页时自动播）；`scheduleBuilds(builds, clicks)` 给每项算出开始时刻（动画时间，还没点到的步是 Infinity）；`autoClickTimes` 是预览和视频用的自动点击；`trackStateAt` 给出某一时刻每个东西由哪一项决定可见性、哪些强调在起作用 |
+| `BuildPlayback` | 画面计划多了一样输入：`layout`（不播，编辑定格、缩略图、图片和 PDF）、`auto`（自动点击，预览和视频）、`clicks`（放映里真实的点击时刻）。所以画面仍然是"时间 + 点击时刻"的纯函数，三处一致 |
+| `engine/motion/builds.ts`、`emphasis.ts` | 和入场动画一样，在画之前临时叠加、画完还原：出现 = 入场预设换开始时刻；消失 = 入场预设倒放；强调叠在上面 |
+| `engine/elements.ts`、`objects/ObjectLayer.ts` | 每帧先 `setTracks`，再让效果 `update`（要等点击才出现的元素自带入场直接跳到结束），最后叠加 |
+| `app/presenter/show.ts` | 放映进度：每页记下点击时刻；"下一步"先点完这一页再翻页，"上一步"先撤回 |
+| `app/presenter/showTools.ts`、`InkLayer.ts` | 放映工具的状态（激光笔、画笔、黑白屏、跳页、总览）只有一份，每个画面一层 DOM 按它画，演讲者视图和观众窗口同步 |
+| `services/export/pptx/timing.ts` | 自由元素的点击动画写成 PowerPoint 的 `<p:timing>` 主序列 |
+
+新增一种强调：`EMPHASIS_PRESETS` 加目录项，`engine/motion/emphasis.ts` 加实现（单元测试保证两边对应），`pptx/timing.ts` 加一个对应的 PowerPoint 动画（没有就不导出）。
 
 ## 十二、这套架构为后续功能留好的位置
 

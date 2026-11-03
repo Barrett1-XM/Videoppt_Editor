@@ -60,6 +60,8 @@ export interface SlideContext extends TextContext {
   page: PptxPage;
   /** 这一页里下一个形状 id（1 是整页的形状树） */
   nextId(): number;
+  /** 自由元素 id → 它在这一页里的形状 id（写点击动画时按它指向形状） */
+  shapeIds: Map<string, number>;
 }
 
 export function slideContext(o: {
@@ -70,5 +72,6 @@ export function slideContext(o: {
     ...o,
     resolve: (c: ColorValue) => o.style.color(c),
     nextId: () => ++id,
+    shapeIds: new Map(),
   };
 }
