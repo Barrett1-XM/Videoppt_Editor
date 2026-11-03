@@ -4,17 +4,21 @@ import { normalizePresentation } from '../../../core/model/validate';
 import { aspectInfo, DEFAULT_ASPECT } from '../../../core/layout/aspect';
 import { MAX_OBJECTS } from '../../../core/objects/normalize';
 import { luminance } from './colors';
+import { LOOK_FOR_TONE } from '../../../core/looks/catalog';
 import { ImportReport, readMaster, type MasterScope, type SlideScope } from './context';
 import { IDENTITY, PageMapper, nearestAspect } from './geometry';
 import { PptxPackage } from './package';
 import { readTree } from './shapes';
 import { readBackground, readNotes, readTransition } from './slide';
+import { brandFromMaster } from './brand';
 import { unzip, ZipError } from './unzip';
 import { path } from './xml';
 
 /**
  * 导入 PowerPoint（.pptx）：每一页变成一个空白页面，上面是可以直接改的自由元素——文字、形状、线条、图片、
- * 表格、图表、智能图示，版式和母版上的装饰也一起带过来（锁定，免得误拖）；背景、转场、演讲备注、画面比例照搬。
+ * 表格、图表、智能图示；背景、转场、演讲备注、画面比例照搬。
+ * 母版上的装饰（Logo、色条……）进我们的母版（v1.17 起，见 core/master），版式上的装饰锁定在各页底层；
+ * 主题的配色和标题字体成为品牌套件。用了第二套母版的页面，那套母版的装饰也锁定在页面上。
  *
  * 只认 .pptx（Office 2007 起的格式）；老的 .ppt 是另一种二进制格式，请用户先另存为 .pptx。
  * 导入时没法完全还原的地方（自定义形状、合并单元格、EMF 图片……）记在报告里告诉用户。
@@ -51,8 +55,8 @@ export interface PptxImport {
 }
 
 /** 浅色背景用"纯白棚拍"，深色背景用"黑白高定"（文字颜色都从 PowerPoint 照搬，风格只影响以后新加的东西） */
-const LIGHT_LOOK = 'studio';
-const DARK_LOOK = 'mono';
+const LIGHT_LOOK = LOOK_FOR_TONE.light;
+const DARK_LOOK = LOOK_FOR_TONE.dark;
 
 /** 老的 .ppt（OLE 复合文档）的文件头 */
 const OLE_MAGIC = [0xd0, 0xcf, 0x11, 0xe0];
@@ -64,7 +68,7 @@ export function toDataUrl(bytes: Uint8Array, mime: string): string {
   return `data:${mime};base64,${btoa(bin)}`;
 }
 
-async function openPackage(bytes: Uint8Array): Promise<PptxPackage> {
+export async function openPackage(bytes: Uint8Array): Promise<PptxPackage> {
   if (OLE_MAGIC.every((b, i) => bytes[i] === b)) throw new ImportError('这是老版本的 .ppt 文件。请先在 PowerPoint 或 WPS 里"另存为" .pptx 再导入。');
   let files: Map<string, Uint8Array>;
   try {
@@ -98,6 +102,8 @@ export async function importPptx(bytes: Uint8Array, fileName: string, o: PptxImp
   const slides: Slide[] = [];
   const tones: (string | undefined)[] = [];
   let accent: string | undefined;
+  /** 第一页用的母版成为我们的母版，它的装饰只读一次 */
+  let primary: { path: string; decor: SlideObject[] } | undefined;
 
   for (const [i, slidePath] of slidePaths.entries()) {
     if (o.signal?.aborted) throw new DOMException('已取消', 'AbortError');
@@ -113,8 +119,11 @@ export async function importPptx(bytes: Uint8Array, fileName: string, o: PptxImp
     const objects: SlideObject[] = [];
     const showLayout = sld?.attrs.showMasterSp !== '0';
     const showMaster = showLayout && layout?.attrs.showMasterSp !== '0';
+    const readMasterDecor = () => readTree(path(master.xml, 'p:cSld/p:spTree'), { ...scope, part: masterPath! }, IDENTITY, { decorOnly: true });
+    if (masterPath && !primary) primary = { path: masterPath, decor: await readMasterDecor() };
+    const onPrimary = !!masterPath && masterPath === primary?.path;
     const decor: SlideObject[] = [];
-    if (showMaster && masterPath) decor.push(...(await readTree(path(master.xml, 'p:cSld/p:spTree'), { ...scope, part: masterPath }, IDENTITY, { decorOnly: true })));
+    if (showMaster && masterPath && !onPrimary) decor.push(...(await readMasterDecor()));
     if (showLayout && layoutPath) decor.push(...(await readTree(path(layout, 'p:cSld/p:spTree'), { ...scope, part: layoutPath }, IDENTITY, { decorOnly: true })));
     objects.push(...decor.map((d) => ({ ...d, locked: true as const })));
     objects.push(...(await readTree(path(sld, 'p:cSld/p:spTree'), scope, IDENTITY)));
@@ -126,6 +135,8 @@ export async function importPptx(bytes: Uint8Array, fileName: string, o: PptxImp
 
     const slide = createSlide('blank');
     slide.objects = objects.slice(0, MAX_OBJECTS);
+    // 母版装饰在我们的母版上；这一页不显示母版装饰、或者用的是另一套母版时，关掉母版
+    if (!(showMaster && onPrimary) && primary?.decor.length) slide.hideMaster = true;
     slide.background = bg.background;
     slide.transition = readTransition(sld);
     const notes = readNotes(scope, slidePath);
@@ -154,6 +165,9 @@ export async function importPptx(bytes: Uint8Array, fileName: string, o: PptxImp
     slides,
     ...(aspect !== DEFAULT_ASPECT ? { aspect } : {}),
   });
+  if (primary?.decor.length) doc.master = { objects: primary.decor };
+  const brand = primary && brandFromMaster(masterOf(primary.path), title);
+  if (brand) doc.brand = brand;
   return { doc: normalizePresentation(doc), summary: summarize(report) };
 }
 

@@ -7,6 +7,7 @@ import { PageMapper, groupMap, nearestAspect, IDENTITY } from '../src/services/i
 import { fontIdOf } from '../src/services/import/pptx/text';
 import { layoutOf } from '../src/services/import/pptx/smartart';
 import { ImportError, importPptx } from '../src/services/import/pptx/PptxImporter';
+import { styledSlide } from '../src/core/templates';
 import { zip } from '../src/services/export/zip';
 import { EMU, PNG_1PX, buildPptx, shape, textBox, type FixtureSlide } from './fixtures/pptxBuilder';
 
@@ -206,11 +207,16 @@ ${shape({ prst: 'rect', x: 0, y: 0, cx: 2 * EMU, cy: 2 * EMU, fill })}${shape({ 
     expect(b.x).toBeCloseTo(-5.6 + 1.5 * EMU * k169);
   });
 
-  it('母版上的装饰带到每一页（锁定）；showMasterSp="0" 的页不要', async () => {
+  it('母版上的装饰进我们的母版，每一页都画出来；showMasterSp="0" 的页关掉母版（v1.17）', async () => {
     const logo = shape({ prst: 'rect', x: 0, y: 0, cx: EMU, cy: EMU, fill: '<a:solidFill><a:srgbClr val="FF8800"/></a:solidFill>' });
     const res = await importSlides([{ shapes: '' }, { shapes: '', attrs: 'showMasterSp="0"' }], { masterShapes: logo });
-    expect(res.doc.slides[0].objects).toEqual([expect.objectContaining({ kind: 'shape', fill: '#ff8800', locked: true })]);
-    expect(res.doc.slides[1].objects ?? []).toEqual([]);
+    expect(res.doc.master?.objects).toEqual([expect.objectContaining({ kind: 'shape', fill: '#ff8800' })]);
+    expect(res.doc.slides[0].objects ?? []).toEqual([]);
+    expect(res.doc.slides[0].hideMaster).toBeUndefined();
+    expect(res.doc.slides[1].hideMaster).toBe(true);
+    // 画出来的第一页垫着母版装饰（锁定），第二页没有
+    expect(styledSlide(res.doc, res.doc.slides[0]).objects).toEqual([expect.objectContaining({ kind: 'shape', fill: '#ff8800', locked: true })]);
+    expect(styledSlide(res.doc, res.doc.slides[1]).objects ?? []).toEqual([]);
   });
 });
 

@@ -5,6 +5,7 @@ import { useEditor } from '../state/EditorContext';
 import { dialogs } from '../state/dialogs';
 import { Icon } from '../ui/Icon';
 import { sectionOfSlide } from '../../core/sections';
+import { isMasterSlideId, pagesUsingMaster } from '../../core/master';
 import { useViewPrefs, viewPrefs, ZOOM_MAX, ZOOM_MIN } from '../state/viewPrefs';
 
 /**
@@ -19,11 +20,18 @@ export function StatusBar() {
   const section = slide ? sectionOfSlide(doc, slide.id)?.section.name : undefined;
   const prefs = useViewPrefs();
   const normal = prefs.view === 'normal';
+  const master = isMasterSlideId(selectedId);
   return (
     <footer className="statusbar">
-      <span>第 {i + 1} / {doc.slides.length} 页</span>
-      {section && <span>{section}</span>}
-      <span>{slide ? EffectCatalog.get(slide.effect)?.name : ''}{slide?.hidden ? '（隐藏）' : ''}</span>
+      {master ? (
+        <span className="status-master"><Icon name="master" size={14} />母版视图 · {pagesUsingMaster(doc)} 页在用母版</span>
+      ) : (
+        <>
+          <span>第 {i + 1} / {doc.slides.length} 页</span>
+          {section && <span>{section}</span>}
+          <span>{slide ? EffectCatalog.get(slide.effect)?.name : ''}{slide?.hidden ? '（隐藏）' : ''}{slide?.hideMaster ? '（不用母版）' : ''}</span>
+        </>
+      )}
       <span>总时长 {Math.round(totalDuration(doc))} 秒</span>
       <span>画面 {aspectInfo(doc.aspect).id}</span>
       <span className="spacer" />

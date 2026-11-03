@@ -14,6 +14,7 @@ import { renderStills } from '../stills';
 import { zip, type ZipEntry } from '../zip';
 import { MediaStore, Rels, slideContext, type ChartPart, type SlideContext } from './context';
 import { canvasPng, objectsXml, pictureXml } from './objects';
+import { applyMaster } from '../../../core/master/master';
 import { geometry } from './geometry';
 import { buildTargets, timingXml } from './timing';
 import { chartRels } from './chart';
@@ -76,7 +77,8 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
     let timing = '';
     if (editable) {
       const names = morphs.get(raw.id);
-      const objects = (raw.objects ?? []).map((obj) => (names?.has(obj.id) ? { ...obj, name: names.get(obj.id) } : obj));
+      // 母版元素（core/master）垫在每一页自己的元素下面，导出成每页上的普通形状
+      const objects = (applyMaster(doc, raw).objects ?? []).map((obj) => (names?.has(obj.id) ? { ...obj, name: names.get(obj.id) } : obj));
       shapes = await objectsXml(objects, ctx);
       shapes += await chromeXml(slideChrome(doc, i), ctx);
       timing = timingXml(raw, buildTargets(raw, ctx.shapeIds), doc.theme.pace ?? 1, doc.theme.motion);

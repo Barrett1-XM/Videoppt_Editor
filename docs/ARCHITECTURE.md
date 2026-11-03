@@ -112,6 +112,10 @@ Build         { id, ref, kind: enter|emphasis|exit, preset, start: click|with|af
 - `templateId`：使用的模板。模板只提供**默认风格**，见第七节"模板"。
 - `builds`：点击动画（v1.13），按放映顺序排好的序列，`ref` 用页面里东西的统一引用（效果元素名或 `obj:<id>`）。
   校验时只留这一页可能有的东西（效果的所有元素名 + 这一页的自由元素），见下面"点击动画"一节。
+- `brand`（整份，v1.17）：品牌套件 `{ name?, colors, font?, logo? }`，`colors` 第一个是主色、最多 8 个；只是"记下来"，
+  真正改样子要经过 `applyBrand`（主题色、字体、页脚 Logo）。规范化在 `core/brand`。
+- `master`（整份，v1.17）：母版 `{ objects?, background? }`，元素和页面上的自由元素同一种结构，但没有入场动画；`hideMaster` 是单页不用母版。
+  见下面"品牌和母版"一节。
 
 - `schemaVersion`：结构版本。**改结构必须** +1，并在 `migrate.ts` 里加一步 `n → n+1`。旧步骤永远不改。
 - 所有外部来的数据（工程文件、本地草稿、以后的云端）一律走 `parseProject / loadProject`：
@@ -318,7 +322,7 @@ LineObject.from / to: { id, side: 'auto' | 'n' | 'e' | 's' | 'w' }      // 连�
 | `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出；可画到屏幕或离屏贴图 |
 | `timeline.ts` | 帧数、定格时刻等时间纯函数（淡入淡出在 core/timeline） |
 | `elements.ts` | 元素槽位：应用用户布局和入场动画；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
-| `objects/` | 自由元素层（`ObjectLayer`，v1.16 起还有视频 `video.ts`、3D 模型 `model.ts`）：每个元素一个槽位，位置、旋转、显示隐藏、入场动画设在槽位上，只有内容变了才重画（`build.ts` 按种类画进贴图，`text.ts` 排富文本，`table.ts` 画表格，`chart.ts` 画图表，`diagram.ts` 画智能图示，`paint.ts` 描边投影）。总是画在效果内容上面（关掉深度测试，叠放只看 `renderOrder`）。换页时新层在场景外画好再换上 |
+| `objects/` | 自由元素层（`ObjectLayer`，v1.16 起还有视频 `video.ts`、3D 模型 `model.ts`）：每个元素一个槽位，位置、旋转、显示隐藏、入场动画设在槽位上，只有内容变了才重画（`build.ts` 按种类画进贴图，`text.ts` 排富文本，`table.ts` 画表格，`chart.ts` 画图表，`diagram.ts` 画智能图示，`paint.ts` 描边投影）。总是画在效果内容上面（关掉深度测试，叠放只看 `renderOrder`）；v1.17 起母版元素例外：画在效果内容下面，并固定在标准机位。换页时新层在场景外画好再换上 |
 | `stageGeometry.ts` | 舞台和画面之间的换算（投影、画面点打到平面上、拖动位移），效果元素和自由元素共用 |
 | `motion/` | 入场动画：15 种预设、6 种曲线和自定义贝塞尔曲线的实现，以及叠加/还原 |
 | `chrome.ts` | 页码、页脚、Logo 层（`ChromeLayer`）：挂在镜头上，每帧按镜头的视野放到画面四角，所以不跟运镜动；按 1080p 清晰度画字，不参与深度测试 |
@@ -566,6 +570,26 @@ AI 分三段，每段只管一件事：
 
 新增一种文字特效：在 `TextEffect` 里加一种、`normalizeTextEffect` 和 `textEffectBleed` 里处理，`engine/objects/text.ts` 的 `drawGlyph` 里画出来，`services/export/pptx/text.ts` 的 `effectProps` 里写成 PowerPoint 的效果；要进画廊就加到 `TEXT_EFFECT_PRESETS`。新增一种会动的元素（比如动图）：内容返回 `media(t)`，导出时要等的话再给 `settle(t)`。
 
+### 品牌和母版、我的模板（v1.17）
+
+母版是一张**虚拟页面**：`masterSlide(doc)` 把 `doc.master` 包成一页（id 是 `MASTER_SLIDE_ID`），`findSlide` 和 `mapSlide` / `mapSlides` 认识这个 id，
+所以插入、格式、对齐、图层、撤销这些命令不用改就能编辑母版。页面怎么显示母版只在一个地方决定：`styledSlide` 最后调用 `applyMaster`，
+把母版元素（id 加 `master:` 前缀、锁定、去掉动画）放到页面元素前面；母版背景只在页面没有背景时用。
+
+| 部分 | 职责 |
+|---|---|
+| `core/master` | `masterSlide`、`mapMaster`、`withMaster`、`applyMaster`（按母版缓存）、`moveToMaster`（从页面移到母版：重名换 id、去掉动画、连线断开指向留在页面上的元素） |
+| `core/brand` | `normalizeBrand`、`applyBrand`（主题色、字体、页脚 Logo 可以分别选）、`brandColors`（取色器的品牌色） |
+| `core/commands/brand.ts` | `setBrand`、`applyBrandKit`、`setMaster`、`setSlidesMasterHidden`、`moveObjectsToMaster`、`importBrandAndMaster`（母版有元素时不再放页脚 Logo；导入的背景和当前风格深浅不同时按 `LOOK_FOR_TONE` 换风格） |
+| `core/templates/userTemplate.ts` | `templateOfDeck`（存为模板，缺省去掉备注）、`deckFromUserTemplate`（换新 id，分节跟着换，再规范化） |
+| `engine/objects/ObjectLayer` | 母版元素不参与点选；挂在 `pinned` 组上，每帧 `pin(camera)` 放回标准机位下的位置，所以不跟运镜动；画在效果内容下面（`renderOrder` 从 -2000 起，开深度测试、不写深度） |
+| `services/import/pptx` | 导入时主母版的装饰进 `doc.master`，没显示母版的页设 `hideMaster`，`brandFromMaster` 读主题配色和字体；`importPptxMaster` 只读母版（品牌对话框用），`logoOf` 挑最小的图片当 Logo |
+| `services/storage/library.ts` | 本机的 IndexedDB 库（`vppt-library`）：我的模板（整份文档 + 封面）、我的品牌；`Library.subscribe` 让对话框跟着刷新 |
+| `app/actions/master.ts`、`MasterPanel`、`MasterInspector`、`BrandDialog`、`SaveTemplateDialog` | 母版视图（`selectedId === MASTER_SLIDE_ID`，记住进来前的那一页）、品牌对话框（品牌套件、我的品牌、从 PowerPoint 导入）、存为模板 |
+
+渲染、缩略图、放映、导出 PDF 和视频都经过 `styledSlide`，所以都自动带上母版；导出 PowerPoint 用 `applyMaster(doc, slide).objects` 写成每页的形状。
+新增一种"每页都有"的东西：放进 `SlideMaster`，在 `normalizeMaster` 里规范化，在 `applyMaster` 里合到页面上。
+
 ## 十二、这套架构为后续功能留好的位置
 
 | 以后要做的 | 落在哪里 |
@@ -574,7 +598,7 @@ AI 分三段，每段只管一件事：
 | 页面自带元素参与平滑 | v1.14 已经能"拆成自由元素"，拆出来的元素自动走 v1.10 的平滑配对；下一步是不拆也能配对 |
 | 用户自定义风格 | 自定义风格就是一份用户存下来的 `LookDef`；每页单独换风格（`Slide.look`）v1.3 已经有了 |
 | AI 自动挑版式 | 版式是纯数据（`variants` + 示意图 + 字段的版式归属），AI 只要输出 `variant` id |
-| 另存为模板 / 模板商店 | 从当前文档抽出 `TemplateDef`，`TemplateCatalog.register` |
+| 模板商店、团队共享模板和品牌 | v1.17 的"我的模板"就是一份整的文档（`templateOfDeck`），"我的品牌"是 `BrandKit`；换成云端的 `Library` 实现即可共享 |
 | 云端保存、分享链接 | 新的 `StorageAdapter` + 账号；文档格式已经版本化 |
 | 多人协同 | 命令已经是可序列化的操作单元，可以转成 OT/CRDT 操作 |
 | 付费效果包 / 第三方效果 | `registerEffects([...])` 接收任意插件列表 |

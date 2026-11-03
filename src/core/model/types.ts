@@ -54,6 +54,8 @@ export interface Slide {
   builds?: Build[];
   /** 隐藏的页（v1.15 起）：放映、导出视频时跳过，编辑时照常显示（缩略图变淡）。没有 = 不隐藏 */
   hidden?: true;
+  /** 这一页不显示母版上的元素和母版背景（v1.17 起），例如封面、全屏图片页。没有 = 显示 */
+  hideMaster?: true;
 }
 
 /**
@@ -671,6 +673,35 @@ export interface Presentation {
   sections?: Section[];
   /** 参考线（v1.15 起）：从标尺上拖出来的对齐线，每页都有，拖动元素时会吸附。没有 = 没有参考线 */
   guides?: Guide[];
+  /** 品牌套件（v1.17 起）：品牌色、标题字体、Logo。颜色选择里多一排"品牌色"；应用时换掉主题色、字体和页脚 Logo。规则见 core/brand */
+  brand?: BrandKit;
+  /** 母版（v1.17 起）：每一页最底层共用的元素和背景，改一处每页都变。规则见 core/master */
+  master?: SlideMaster;
+}
+
+/**
+ * 品牌套件：一家公司（或一个活动）的视觉规范。
+ * colors 第一个是主色（应用时成为主题色），其余是辅助色；font 是标题字体（字体目录的 id）。
+ */
+export interface BrandKit {
+  /** 品牌名（"我的品牌"列表里显示） */
+  name?: string;
+  /** 品牌色 #rrggbb，1～8 个，第一个是主色 */
+  colors: string[];
+  /** 标题字体 */
+  font?: string;
+  /** Logo 图片（data URL） */
+  logo?: string;
+}
+
+/**
+ * 母版：每一页最底层的元素（Logo、色条、装饰线、角标……）和背景。
+ * 母版元素画在页面自己的元素下面，不能在普通视图里选中，在"母版视图"里编辑；没有入场动画。
+ * 母版背景只用在没有自己背景的页面上。页面可以单独不用母版（Slide.hideMaster）。
+ */
+export interface SlideMaster {
+  objects?: SlideObject[];
+  background?: SlideBackground;
 }
 
 /** 一节 */

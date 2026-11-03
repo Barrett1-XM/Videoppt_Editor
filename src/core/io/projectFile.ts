@@ -34,6 +34,8 @@ export function assetRefs(doc: Presentation): string[] {
     for (const f of meta?.fields ?? []) if (f.kind === 'model') add(slide.props[f.key]);
     for (const o of slide.objects ?? []) if (o.kind === 'video' || o.kind === 'model') add(o.src);
   }
+  for (const o of doc.master?.objects ?? []) if (o.kind === 'video' || o.kind === 'model') add(o.src);
+  add(doc.brand?.logo);
   return [...refs];
 }
 

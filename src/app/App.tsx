@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { insertSlide, replaceDocument } from '../core/commands';
 import { indexOfSlide } from '../core/model/queries';
 import { useDocument, useEditorStore, useSelectedSlide } from './state/EditorContext';
@@ -34,6 +34,12 @@ import { SlideSorter } from './layout/SlideSorter';
 import { FindPanel } from './dialogs/FindPanel';
 import { findPanel, useFindPanel } from './state/findPanel';
 import { useViewPrefs } from './state/viewPrefs';
+import { isMasterSlideId, masterSlide } from '../core/master';
+import { closeMasterView } from './actions/master';
+import { MasterPanel } from './layout/MasterPanel';
+import { BrandDialog } from './dialogs/BrandDialog';
+import { SaveTemplateDialog } from './dialogs/SaveTemplateDialog';
+import { Icon } from './ui/Icon';
 
 /** 应用外壳：只负责布局和对话框开关，具体功能都在各自的组件里 */
 export function App() {
@@ -53,6 +59,10 @@ export function App() {
     setDialog(name);
   }), []);
   const [show, setShow] = useState<{ start: number; console: boolean } | null>(null);
+  // 母版视图：选中的是母版这张虚拟页面（见 core/master）。画布画一份只有母版这一页的文档
+  const inMaster = isMasterSlideId(slide.id);
+  const masterDoc = useMemo(() => (inMaster ? { ...doc, slides: [masterSlide(doc)] } : null), [inMaster, doc]);
+  useEffect(() => { if (inMaster && view === 'sorter') closeMasterView(store); }, [inMaster, view, store]);
 
   const present = useCallback((mode: PresentMode = 'current') => {
     const { doc, selectedId } = store.getState();
@@ -76,10 +86,17 @@ export function App() {
         </main>
       ) : (
         <main className="workspace">
-          <SlidePanel onAdd={() => setDialog('add')} />
+          {masterDoc ? <MasterPanel /> : <SlidePanel onAdd={() => setDialog('add')} />}
           <section className="center">
-            <Stage doc={doc} index={Math.max(0, indexOfSlide(doc, slide.id))} />
-            <NotesPane slide={slide} />
+            {masterDoc && (
+              <div className="master-banner" role="status">
+                <Icon name="master" size={16} />
+                <span><strong>正在编辑母版</strong>　这里放的东西会出现在每一页的最底层</span>
+                <button type="button" className="btn small" onClick={() => closeMasterView(store)}>关闭母版视图</button>
+              </div>
+            )}
+            {masterDoc ? <Stage doc={masterDoc} index={0} /> : <Stage doc={doc} index={Math.max(0, indexOfSlide(doc, slide.id))} />}
+            {!masterDoc && <NotesPane slide={slide} />}
           </section>
           <aside className="side"><Inspector /></aside>
         </main>
@@ -102,6 +119,8 @@ export function App() {
       {dialog === 'music' && <MusicDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog doc={doc} onClose={() => setDialog(null)} />}
       {dialog === 'footer' && <FooterDialog onClose={() => setDialog(null)} />}
+      {dialog === 'brand' && <BrandDialog onClose={() => setDialog(null)} />}
+      {dialog === 'save-template' && <SaveTemplateDialog onClose={() => setDialog(null)} />}
       {dialog === 'ai-deck' && <AiDeckDialog accent={doc.theme.accent} onClose={() => setDialog(null)} />}
       {dialog === 'ai-chart' && <AiChartDialog onClose={() => setDialog(null)} />}
       {dialog === 'ai-settings' && <AiSettingsDialog onClose={() => { setDialog(back.current); back.current = null; }} />}

@@ -204,3 +204,49 @@ kbd.key {
 .find-text { font-size: var(--text-xs); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .find-text mark { background: #ffe58a; color: inherit; border-radius: 2px; padding: 0 1px; }
 .find-more { padding: var(--space-2); font-size: var(--text-xs); color: var(--color-text-tertiary); }
+
+/* ---- 品牌（v1.17） ---- */
+.modal-foot .push-left { margin-right: auto; }
+.brand-form, .brand-import { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
+.brand-form .field > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.brand-colors { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.brand-color {
+  display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 4px 0 4px;
+  border-radius: var(--radius-md); background: var(--color-surface-muted); box-shadow: inset 0 0 0 1px var(--color-border);
+  font-size: var(--text-xs); color: var(--color-text-secondary); font-variant-numeric: tabular-nums;
+}
+.brand-color.add { padding: 0 var(--space-3); border: 1px dashed var(--color-border-strong); box-shadow: none; background: transparent; cursor: pointer; color: var(--color-text-secondary); }
+.brand-color.add:hover { color: var(--color-accent-text); border-color: var(--color-accent); }
+.brand-color-swatch { position: relative; width: 28px; height: 28px; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); cursor: pointer; overflow: hidden; }
+.brand-color-swatch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.brand-color-label { min-width: 52px; }
+.font-chips { grid-template-columns: repeat(5, 1fr); }
+.brand-logo-preview { height: 32px; max-width: 120px; object-fit: contain; padding: 4px; border-radius: var(--radius-sm); background: var(--color-surface-muted); box-shadow: inset 0 0 0 1px var(--color-border); }
+.brand-apply { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border-subtle); }
+.brand-apply .check { margin: 0; }
+.brand-note { display: flex; align-items: center; gap: 6px; color: var(--color-success, var(--color-accent-text)); }
+
+.brand-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
+.brand-card { display: flex; flex-direction: column; border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-border), var(--shadow-xs); overflow: hidden; }
+.brand-card-actions { display: flex; gap: var(--space-2); padding: 0 var(--space-3) var(--space-3); }
+.brand-card-actions .danger { margin-left: auto; }
+.brand-sample { display: flex; flex-direction: column; }
+.brand-strip { display: flex; height: 28px; }
+.brand-strip span { flex: 1; }
+.brand-strip span:first-child { flex: 2; }
+.brand-sample-body { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); min-width: 0; }
+.brand-sample-body img { height: 24px; max-width: 72px; object-fit: contain; }
+.brand-sample-body strong { font-size: var(--text-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-sample-body .hint { margin-left: auto; white-space: nowrap; }
+.brand-found { display: flex; flex-direction: column; gap: var(--space-2); }
+.brand-found .brand-sample { max-width: 420px; border-radius: var(--radius-md); overflow: hidden; box-shadow: 0 0 0 1px var(--color-border); margin: 0 0 var(--space-2) 24px; }
+.empty-note { margin: var(--space-6) 0; padding: var(--space-6); text-align: center; border-radius: var(--radius-lg); background: var(--color-surface-muted); color: var(--color-text-secondary); font-size: var(--text-sm); line-height: 1.7; }
+@media (max-width: 720px) { .font-chips { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---- 存为模板、我的模板（v1.17） ---- */
+.save-template { display: grid; grid-template-columns: 220px 1fr; gap: var(--space-5); align-items: start; margin-bottom: var(--space-3); }
+.save-template-form { display: flex; flex-direction: column; gap: var(--space-2); }
+@media (max-width: 640px) { .save-template { grid-template-columns: 1fr; } }
+.mine-head { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-4) 0 0; }
+.mine-head .hint { margin: 0; flex: 1; }
+.template-rename { width: 100%; font: inherit; font-weight: var(--weight-semibold); }
