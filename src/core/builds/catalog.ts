@@ -43,6 +43,8 @@ export interface BuildPresetInfo {
   easing: string;
   /** 强调：播完保持（放大、变暗），否则播完回到原样（脉冲、抖动） */
   holds?: boolean;
+  /** 只对视频有用（播放视频） */
+  media?: boolean;
 }
 
 /** 消失：入场预设倒着播。逐字的预设倒放不自然，不列 */
@@ -67,7 +69,12 @@ export const EMPHASIS_PRESETS: readonly BuildPresetInfo[] = [
   { id: 'shake', label: '抖动', easing: 'smooth' },
   { id: 'spin', label: '旋转一圈', easing: 'heavy' },
   { id: 'flash', label: '闪烁', easing: 'smooth' },
+  // 视频：到这一步才开始播（画面上没有动作，视频元素按这一项的开始时刻起播）
+  { id: 'play', label: '播放视频', easing: 'smooth', holds: true, media: true },
 ];
+
+/** "播放视频"这一项的预设 id */
+export const PLAY_PRESET = 'play';
 
 /** 某种点击动画可选的预设 */
 export function presetsFor(kind: BuildKind): readonly BuildPresetInfo[] {

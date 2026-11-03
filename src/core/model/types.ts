@@ -277,6 +277,61 @@ export interface ShadowStyle {
   dy: number;
 }
 
+// ---------- 视觉效果（v1.16 起） ----------
+
+/**
+ * 文字特效（文本框，一次一种，像艺术字）。大小都以字号为单位，字号变了效果跟着等比变。
+ * - gradient 渐变字：from → to，angle 是渐变方向（度，0 = 从左到右，90 = 从上到下）
+ * - metal 金属字：银、金、玫瑰金、钛灰四种质感（多段高光渐变 + 细描边）
+ * - glow 发光字：字周围一圈 color 的光，size 是光晕半径
+ * - outline 镂空字：只有轮廓，width 是线宽；color 缺省 = 文字颜色
+ * - extrude 立体字：往 angle 方向（度，0 = 向右，90 = 向下）挤出 depth 厚度，侧面是 color（缺省 = 文字颜色压暗）
+ */
+export type TextEffect =
+  | { kind: 'gradient'; from: ColorValue; to: ColorValue; angle: number }
+  | { kind: 'metal'; tone: MetalTone }
+  | { kind: 'glow'; color: ColorValue; size: number }
+  | { kind: 'outline'; width: number; color?: ColorValue }
+  | { kind: 'extrude'; depth: number; angle: number; color?: ColorValue };
+
+export type TextEffectKind = TextEffect['kind'];
+export type MetalTone = 'silver' | 'gold' | 'rose' | 'titanium';
+
+/** 渐变填充：从元素的填充色渐变到 to，angle 同文字渐变 */
+export interface GradientFill {
+  to: ColorValue;
+  angle: number;
+}
+
+/** 外发光（形状的发光边）：size 是光晕半径（舞台单位），strength 0～1 */
+export interface GlowStyle {
+  color: ColorValue;
+  size: number;
+  strength: number;
+}
+
+/** 内阴影：沿着形状边缘往里的一圈暗影 */
+export interface InnerShadowStyle {
+  color: ColorValue;
+  /** 0～1 */
+  opacity: number;
+  /** 往里多深（舞台单位） */
+  blur: number;
+}
+
+/**
+ * 图片调色。每项 -1～1，0 = 不变（存的时候省略）。fade 0～1：黑色变灰、整体变淡（胶片褪色感）。
+ * 滤镜预设（黑白、复古、冷调……）只是这些数值的组合，见 core/objects/imageFilter.ts。
+ */
+export interface ImageFilter {
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  /** 色温：负数偏冷（蓝），正数偏暖（黄） */
+  warmth?: number;
+  fade?: number;
+}
+
 /** 所有自由元素共有的字段 */
 export interface ObjectBase {
   id: string;
@@ -307,6 +362,8 @@ export interface TextObject extends ObjectBase {
   style: TextStyle;
   /** 手动拉高后的框高。文字比它高时框跟着文字变高；没有 = 和文字一样高 */
   h?: number;
+  /** 文字特效（v1.16 起） */
+  effect?: TextEffect;
 }
 
 /** 形状，可以在里面打字 */
@@ -321,6 +378,14 @@ export interface ShapeObject extends ObjectBase {
   /** 圆角半径（只对圆角矩形有效） */
   radius?: number;
   shadow?: ShadowStyle;
+  /** 渐变填充（v1.16 起）：从 fill 渐变到 gradient.to。fill 是 'none' 时无效 */
+  gradient?: GradientFill;
+  /** 玻璃质感（v1.16 起）：半透明的填充、顶部高光和亮边。0～1 是玻璃的通透程度，越大越透 */
+  glass?: number;
+  /** 发光边（v1.16 起） */
+  glow?: GlowStyle;
+  /** 内阴影（v1.16 起） */
+  innerShadow?: InnerShadowStyle;
   /** 形状里的字（v7 起是富文本） */
   text?: RichText;
   textStyle?: TextStyle;
@@ -369,6 +434,10 @@ export interface ImageObject extends ObjectBase {
   radius?: number;
   stroke?: StrokeStyle;
   shadow?: ShadowStyle;
+  /** 调色（v1.16 起） */
+  filter?: ImageFilter;
+  /** 柔化边缘（v1.16 起）：边缘往里多宽逐渐变透明（舞台单位） */
+  feather?: number;
 }
 
 /**
@@ -516,7 +585,52 @@ export interface DiagramObject extends ObjectBase {
   textSize?: number;
 }
 
-export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject | TableObject | ChartObject | DiagramObject;
+/**
+ * 视频（v1.16 起）。文件存在本机素材库（src 是 "asset:<id>"，和上传的音乐、3D 模型一样，保存工程文件时一起打包）。
+ * 播放：缺省在元素出现时自动开始；动画窗格里给它加一项"播放视频"的强调，就变成点到那一步才开始。
+ * 时间都是秒（视频自己的时间）。
+ */
+export interface VideoObject extends ObjectBase {
+  kind: 'video';
+  src: string;
+  h: number;
+  /** 视频的总时长（插入时量出来的） */
+  length: number;
+  /** 封面：插入时截的一帧（JPEG data URL）。缩略图、PDF、PowerPoint 里显示它 */
+  poster?: string;
+  /** 裁剪：从第几秒开始。缺省 0 */
+  trimStart?: number;
+  /** 裁剪：到第几秒结束。缺省 = 播到最后 */
+  trimEnd?: number;
+  /** 循环播放 */
+  loop?: true;
+  /** 静音（放映时也不出声） */
+  muted?: true;
+  /** contain：完整放下（框和视频比例不同时留边）。缺省 cover 裁满 */
+  fit?: 'contain';
+  radius?: number;
+  shadow?: ShadowStyle;
+}
+
+/**
+ * 3D 模型（v1.16 起）：上传的 .glb 放在页面上，像图片一样拖动、缩放，可以转角度、慢慢自转。
+ * src 是 "asset:<id>"；空字符串 = 示意产品（还没上传时先占位）。
+ */
+export interface ModelObject extends ObjectBase {
+  kind: 'model';
+  src: string;
+  h: number;
+  /** 水平转角（度），正数向右转。缺省 -30（3/4 侧面） */
+  yaw?: number;
+  /** 俯仰（度），正数从上往下看。缺省 10 */
+  pitch?: number;
+  /** 自转速度（度/秒），0 或没有 = 不转 */
+  spin?: number;
+  /** 地面上的接触阴影。缺省有，false = 不要 */
+  ground?: false;
+}
+
+export type SlideObject = TextObject | ShapeObject | LineObject | ImageObject | IconObject | TableObject | ChartObject | DiagramObject | VideoObject | ModelObject;
 export type ObjectKind = SlideObject['kind'];
 
 /** 动效强度：静态（不做动画）、克制、标准、强烈 */

@@ -1,13 +1,18 @@
 import * as THREE from 'three';
 import type { IconObject, ImageObject, LineCap, LineObject, ShapeObject, SlideObject, TextObject } from '../../core/model/types';
+import { glowPadding, gradientLine } from '../../core/objects/effects';
+import { applyImageFilter } from '../../core/objects/imageFilter';
 import { findShape, shapePath, shapeTextBox } from '../../core/objects/shapes';
 import { cropSource } from '../../core/objects/image';
 import { resolveTextStyle, type TextVAlign } from '../../core/objects/text';
 import { ICON_BOX, ICON_STROKE, findIcon } from '../../core/icons/catalog';
 import { loadImage } from '../assets';
 import type { LookStyle } from '../look';
-import { makeSheet, paddingFor, sheetMesh, useShadow, useStroke } from './paint';
-import { buildRichText, layoutRich, loadRichFonts } from './text';
+import { makeSheet, paddingFor, roundRectPath, sheetMesh, useShadow, useStroke, withAlpha } from './paint';
+import { buildRichText, layoutRich, loadRichFonts, resolveTextEffect } from './text';
+import { buildVideo } from './video';
+import { buildModel } from './model';
+import { POSTER_CONTEXT, type ObjectContext } from './media';
 import { buildTable } from './table';
 import { buildChart } from './chart';
 import { buildDiagram } from './diagram';
@@ -33,11 +38,19 @@ export interface BuiltObject {
    * 和入场动画一样只取决于时间。
    */
   animate?(t: number): void;
+  /** 视频：开始播放以后过了多少秒（null = 还没开始），每帧调用一次 */
+  media?(local: number | null): void;
+  /** 导出时等视频跳到这一帧（media 之后、画之前） */
+  settle?(): Promise<void>;
+  /** 释放 three 物体以外的东西（视频元素、离屏贴图）。换掉或删除这个元素时调用 */
+  release?(): void;
 }
 
 export interface BuildOptions {
   /** 正在画面上编辑的表格单元格：这一格的字先不画 */
   hiddenCell?: CellPos | null;
+  /** 视频、3D 模型的运行环境；缺省只画封面、不画模型 */
+  context?: ObjectContext;
 }
 
 /** 一段高 inner 的文字放进高 outer 的区域时，文字中心离区域中心的竖直距离（向上为正） */
@@ -49,7 +62,8 @@ const opacityOf = (o: SlideObject) => o.opacity ?? 1;
 async function text(o: TextObject, style: LookStyle): Promise<BuiltObject> {
   const s = resolveTextStyle(o.style, 'box');
   await loadRichFonts(o.text, s, style);
-  const block = buildRichText(layoutRich(o.text, s, o.w, style), opacityOf(o));
+  const effect = resolveTextEffect(o.effect, (c) => style.color(c));
+  const block = buildRichText(layoutRich(o.text, s, o.w, style), opacityOf(o), effect);
   const h = Math.max(block.height, o.h ?? 0);
   block.group.position.y = valignOffset(s.valign, h, block.height);
   const group = new THREE.Group();
@@ -58,17 +72,25 @@ async function text(o: TextObject, style: LookStyle): Promise<BuiltObject> {
 }
 
 async function shape(o: ShapeObject, style: LookStyle): Promise<BuiltObject> {
-  const sheet = makeSheet(o.w, o.h, paddingFor(o.stroke, o.shadow));
+  const sheet = makeSheet(o.w, o.h, Math.max(paddingFor(o.stroke, o.shadow), glowPadding(o.glow) + 0.02));
   const { g, px } = sheet;
   const info = findShape(o.shape);
-  const path = new Path2D(shapePath(o.shape, o.w * px, o.h * px, o.radius === undefined ? undefined : o.radius * px));
+  const W = o.w * px, H = o.h * px;
+  const path = new Path2D(shapePath(o.shape, W, H, o.radius === undefined ? undefined : o.radius * px));
+  const rule = info?.fillRule ?? 'nonzero';
   const fill = o.fill ?? 'accent';
+  const hasFill = fill !== 'none';
+  if (o.glow) drawGlow(g, path, rule, o.glow, style, px, hasFill || !o.stroke);
   const shadowOff = useShadow(g, o.shadow, style, px);
-  if (fill !== 'none') {
-    g.fillStyle = style.color(fill);
-    g.fill(path, info?.fillRule ?? 'nonzero');
+  if (hasFill) {
+    g.fillStyle = fillPaint(g, o, fill, style, W, H);
+    if (o.glass) g.globalAlpha = glassBodyAlpha(o.glass);
+    g.fill(path, rule);
+    g.globalAlpha = 1;
     shadowOff(); // 有填充时投影只跟着填充走，描边不再重复投影
   }
+  if (o.innerShadow) drawInnerShadow(g, path, rule, o.innerShadow, style, px, W, H);
+  if (o.glass) drawGlass(g, path, rule, o.glass, W, H, px);
   if (o.stroke) {
     useStroke(g, o.stroke, style, px);
     g.stroke(path);
@@ -86,6 +108,113 @@ async function shape(o: ShapeObject, style: LookStyle): Promise<BuiltObject> {
     group.add(block.group);
   }
   return { object: group, w: o.w, h: o.h };
+}
+
+/** 填充：纯色，或者从填充色到 gradient.to 的渐变（按角度铺满整个框） */
+function fillPaint(g: CanvasRenderingContext2D, o: ShapeObject, fill: string, style: LookStyle, W: number, H: number): string | CanvasGradient {
+  if (!o.gradient) return style.color(fill);
+  const l = gradientLine(o.gradient.angle, W, H);
+  const grad = g.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
+  grad.addColorStop(0, style.color(fill));
+  grad.addColorStop(1, style.color(o.gradient.to));
+  return grad;
+}
+
+/** 玻璃：填充越通透越淡（0.6 的通透度大约是 26% 的填充） */
+const glassBodyAlpha = (glass: number) => 0.5 - glass * 0.4;
+
+/**
+ * 玻璃质感：上半部一层白色的反光（从上往下渐隐），左上角一块柔和的高光，再加一圈上亮下暗的细亮边。
+ * 背后的画面不做模糊（三维场景里实时模糊开销太大），靠半透明和反光读出"玻璃"。
+ */
+function drawGlass(g: CanvasRenderingContext2D, path: Path2D, rule: CanvasFillRule, glass: number, W: number, H: number, px: number) {
+  g.save();
+  g.clip(path, rule);
+  const sheen = g.createLinearGradient(0, 0, 0, H);
+  sheen.addColorStop(0, `rgba(255,255,255,${0.32 - glass * 0.12})`);
+  sheen.addColorStop(0.45, 'rgba(255,255,255,0.06)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = sheen;
+  g.fillRect(0, 0, W, H);
+  const r = Math.max(W, H) * 0.6;
+  const spot = g.createRadialGradient(W * 0.18, H * 0.08, 0, W * 0.18, H * 0.08, r);
+  spot.addColorStop(0, 'rgba(255,255,255,0.22)');
+  spot.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = spot;
+  g.fillRect(0, 0, W, H);
+  g.restore();
+  const edge = g.createLinearGradient(0, 0, 0, H);
+  edge.addColorStop(0, 'rgba(255,255,255,0.75)');
+  edge.addColorStop(0.5, 'rgba(255,255,255,0.25)');
+  edge.addColorStop(1, 'rgba(255,255,255,0.12)');
+  g.strokeStyle = edge;
+  g.lineWidth = Math.max(1, 0.014 * px);
+  g.stroke(path);
+}
+
+/** 发光边：形状（或空心形状的轮廓）带着彩色的大投影画几遍，叠出一圈光；本体之后再画在上面 */
+function drawGlow(g: CanvasRenderingContext2D, path: Path2D, rule: CanvasFillRule, glow: NonNullable<ShapeObject['glow']>, style: LookStyle, px: number, solid: boolean) {
+  const color = style.color(glow.color);
+  g.save();
+  g.shadowColor = withAlpha(color, Math.min(1, 0.4 + glow.strength * 0.6));
+  g.shadowBlur = glow.size * px;
+  g.fillStyle = g.strokeStyle = color;
+  g.lineWidth = Math.max(1, 0.02 * px);
+  const passes = glow.strength > 0.66 ? 3 : glow.strength > 0.33 ? 2 : 1;
+  for (let i = 0; i < passes; i++) {
+    if (solid) g.fill(path, rule);
+    else g.stroke(path);
+  }
+  g.restore();
+}
+
+/** 内阴影：只在形状里面画；形状外面一圈大框的投影落进形状边缘 */
+function drawInnerShadow(g: CanvasRenderingContext2D, path: Path2D, rule: CanvasFillRule, s: NonNullable<ShapeObject['innerShadow']>, style: LookStyle, px: number, W: number, H: number) {
+  const blur = s.blur * px;
+  const ring = new Path2D();
+  ring.rect(-W - blur * 4, -H - blur * 4, W * 3 + blur * 8, H * 3 + blur * 8);
+  ring.addPath(path);
+  g.save();
+  g.clip(path, rule);
+  g.shadowColor = withAlpha(style.color(s.color), s.opacity);
+  g.shadowBlur = blur;
+  g.fillStyle = '#000';
+  g.fill(ring, 'evenodd');
+  g.restore();
+}
+
+/**
+ * 柔化边缘：图片按外形从边缘往里 f 像素逐渐变透明。
+ * 先画一张外形的遮罩、把边缘那一圈擦掉，再用投影把遮罩模糊（各浏览器都支持投影模糊，不依赖 canvas filter），
+ * 最后只留下图片和遮罩重叠的部分。
+ */
+function featherEdges(canvas: HTMLCanvasElement, outline: Path2D, rect: { x: number; y: number }, f: number) {
+  const W = canvas.width, H = canvas.height;
+  const hard = document.createElement('canvas');
+  hard.width = W;
+  hard.height = H;
+  const m = hard.getContext('2d')!;
+  m.translate(rect.x, rect.y);
+  m.fillStyle = '#000';
+  m.fill(outline);
+  m.globalCompositeOperation = 'destination-out';
+  m.lineWidth = f;
+  m.stroke(outline);
+  const soft = document.createElement('canvas');
+  soft.width = W;
+  soft.height = H;
+  const b = soft.getContext('2d')!;
+  // 把遮罩画到画布外面，只让它的投影落进来：投影就是模糊过的遮罩
+  const shift = W + f * 4 + 16;
+  b.shadowColor = '#000';
+  b.shadowBlur = f;
+  b.shadowOffsetX = shift;
+  b.drawImage(hard, -shift, 0);
+  const g = canvas.getContext('2d')!;
+  g.save();
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(soft, 0, 0);
+  g.restore();
 }
 
 /** 线条端点的大小（舞台单位）：箭头随线宽变大，但细线上也要看得清 */
@@ -162,6 +291,13 @@ async function image(o: ImageObject, style: LookStyle): Promise<BuiltObject> {
     c.fillStyle = style.tone === 'dark' ? '#2a2d36' : '#e6e8ee';
     c.fillRect(0, 0, W, H);
   }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  if (img && o.filter) {
+    const data = c.getImageData(0, 0, clip.width, clip.height);
+    applyImageFilter(data.data, o.filter);
+    c.putImageData(data, 0, 0);
+  }
+  if (o.feather) featherEdges(clip, outline, rect, o.feather * px);
   const shadowOff = useShadow(g, o.shadow, style, px);
   g.drawImage(clip, 0, 0);
   shadowOff();
@@ -174,18 +310,6 @@ async function image(o: ImageObject, style: LookStyle): Promise<BuiltObject> {
   const group = new THREE.Group();
   group.add(sheetMesh(sheet, opacityOf(o)));
   return { object: group, w: o.w, h: o.h };
-}
-
-/** 圆角矩形的路径（左上角在原点）。和 kit/canvas 的 roundRect 画法一样（arcTo），各浏览器都支持 */
-function roundRectPath(w: number, h: number, r: number): Path2D {
-  const p = new Path2D();
-  p.moveTo(r, 0);
-  p.arcTo(w, 0, w, h, r);
-  p.arcTo(w, h, 0, h, r);
-  p.arcTo(0, h, 0, 0, r);
-  p.arcTo(0, 0, w, 0, r);
-  p.closePath();
-  return p;
 }
 
 function icon(o: IconObject, style: LookStyle): BuiltObject {
@@ -208,6 +332,7 @@ function icon(o: IconObject, style: LookStyle): BuiltObject {
 }
 
 export function buildObject(o: SlideObject, style: LookStyle, options: BuildOptions = {}): Promise<BuiltObject> {
+  const context = options.context ?? POSTER_CONTEXT;
   switch (o.kind) {
     case 'table': return buildTable(o, style, options);
     case 'chart': return buildChart(o, style);
@@ -217,5 +342,7 @@ export function buildObject(o: SlideObject, style: LookStyle, options: BuildOpti
     case 'line': return Promise.resolve(line(o, style));
     case 'image': return image(o, style);
     case 'icon': return Promise.resolve(icon(o, style));
+    case 'video': return buildVideo(o, style, context);
+    case 'model': return buildModel(o, style, context);
   }
 }

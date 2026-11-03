@@ -197,6 +197,24 @@ export function AppearanceSection({ slide, object }: { slide: Slide; object: Sli
         </>
       );
       break;
+    case 'video':
+      body = (
+        <>
+          <div className="chip-grid three" role="radiogroup" aria-label="视频显示方式">
+            {([['cover', '铺满裁切'], ['contain', '完整显示']] as const).map(([fit, label]) => {
+              const on = (object.fit ?? 'cover') === fit;
+              return <button key={fit} type="button" role="radio" aria-checked={on} className={'chip' + (on ? ' on' : '')}
+                onClick={() => apply({ fit: fit === 'cover' ? undefined : fit }, '视频显示方式')}>{label}</button>;
+            })}
+          </div>
+          {radiusSlider(object.radius ?? 0, Math.min(object.w, object.h) / 2)}
+          {shadowControls}
+        </>
+      );
+      break;
+    case 'model':
+      body = null;
+      break;
     case 'icon':
       body = (
         <>

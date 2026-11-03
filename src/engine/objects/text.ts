@@ -7,6 +7,8 @@ import type { LookStyle } from '../look';
 import { wrapGlyphs } from '../kit/text';
 import { canvasTexture } from '../kit/canvas';
 import { ensureFonts } from '../fonts';
+import { extrudeDirection, findMetalTone, gradientLine, textEffectBleed } from '../../core/objects/effects';
+import type { TextEffect } from '../../core/model/types';
 
 /**
  * 富文本的排版和绘制（文本框、形状里的字、表格单元格）。
@@ -223,32 +225,154 @@ export interface RichTextResult {
 }
 
 /**
- * 把排好的文字做成三维物体：每行一张贴图，每个字一个面片（UV 切片），登记成逐字动画的单位。
- * 斜体字会向右探出去一点，贴图两边留了余量。
+ * 文字特效（v1.16）画的时候要的东西：颜色都已经换成 CSS 颜色（风格颜色在 build.ts 里按画面风格解析）。
  */
-export function buildRichText(layout: RichLayout, opacity = 1): RichTextResult {
+export type TextEffectPaint =
+  | { kind: 'gradient'; from: string; to: string; angle: number }
+  | { kind: 'metal'; stops: readonly (readonly [number, string])[]; edge: string }
+  | { kind: 'glow'; color: string; size: number }
+  | { kind: 'outline'; width: number; color?: string }
+  | { kind: 'extrude'; depth: number; angle: number; color?: string };
+
+/** 把文字特效的颜色按画面风格解析成 CSS 颜色 */
+export function resolveTextEffect(e: TextEffect | undefined, color: (v: string) => string): TextEffectPaint | undefined {
+  if (!e) return undefined;
+  switch (e.kind) {
+    case 'gradient': return { ...e, from: color(e.from), to: color(e.to) };
+    case 'metal': { const t = findMetalTone(e.tone)!; return { kind: 'metal', stops: t.stops, edge: t.edge }; }
+    case 'glow': return { ...e, color: color(e.color) };
+    case 'outline': return { ...e, color: e.color && color(e.color) };
+    case 'extrude': return { ...e, color: e.color && color(e.color) };
+  }
+}
+
+/** 文字本来的颜色（立体字侧面、镂空字的线缺省用它）：渐变色取下面那个颜色 */
+const solidOf = (p: RunPaint) => ('gradient' in p.fill ? p.fill.gradient[1] : p.fill.color);
+
+/** 把一个颜色压暗（立体字的侧面） */
+function darken(css: string, k: number): string {
+  const c = new THREE.Color();
+  try { c.setStyle(css); } catch { c.set('#888888'); }
+  return '#' + c.multiplyScalar(k).getHexString();
+}
+
+/**
+ * 一行字里画一个字。没有特效时就是普通填字；有特效时按特效画（大小以这个字的字号为单位）。
+ * area 是这一行在整个文字区里的位置换算（渐变字按整个文字区铺，各行颜色连得上）。
+ */
+interface LineArea {
+  /** 文字区左上角在这张画布上的位置（像素） */
+  ox: number;
+  oy: number;
+  px: number;
+  layout: RichLayout;
+  top: number;
+  bottom: number;
+}
+
+function drawGlyph(g: CanvasRenderingContext2D, gl: Glyph, x: number, base: number, area: LineArea, effect: TextEffectPaint | undefined) {
+  const { px } = area;
+  const em = gl.run.style.size * px;
+  usePaint(g, gl.run, px, area.top, area.bottom);
+  if (!effect) {
+    g.fillText(gl.ch, x, base);
+    decorate(g, gl, x, base, px);
+    return;
+  }
+  switch (effect.kind) {
+    case 'gradient': {
+      const l = gradientLine(effect.angle, area.layout.width * px, area.layout.height * px);
+      const grad = g.createLinearGradient(area.ox + l.x0, area.oy + l.y0, area.ox + l.x1, area.oy + l.y1);
+      grad.addColorStop(0, effect.from);
+      grad.addColorStop(1, effect.to);
+      g.fillStyle = grad;
+      g.fillText(gl.ch, x, base);
+      decorate(g, gl, x, base, px);
+      return;
+    }
+    case 'metal': {
+      // 金属的反光带落在字身中间：渐变从字顶到字底，不跟整行
+      const top = base - gl.run.ascent * px * 0.92, bottom = base + gl.run.descent * px * 0.4;
+      const grad = g.createLinearGradient(0, top, 0, bottom);
+      for (const [at, c] of effect.stops) grad.addColorStop(at, c);
+      g.fillStyle = grad;
+      g.fillText(gl.ch, x, base);
+      g.lineWidth = Math.max(1, em * 0.012);
+      g.strokeStyle = effect.edge;
+      g.lineJoin = 'round';
+      g.strokeText(gl.ch, x, base);
+      decorate(g, gl, x, base, px);
+      return;
+    }
+    case 'glow': {
+      g.save();
+      g.shadowColor = effect.color;
+      g.shadowBlur = effect.size * em;
+      // 叠两次光晕更浓，最后再填一次字本身（字不被光晕染色）
+      g.fillText(gl.ch, x, base);
+      g.fillText(gl.ch, x, base);
+      g.restore();
+      usePaint(g, gl.run, px, area.top, area.bottom);
+      g.fillText(gl.ch, x, base);
+      decorate(g, gl, x, base, px);
+      return;
+    }
+    case 'outline': {
+      g.lineWidth = Math.max(1, effect.width * em);
+      g.lineJoin = 'round';
+      g.strokeStyle = effect.color ?? solidOf(gl.run);
+      g.strokeText(gl.ch, x, base);
+      g.fillStyle = g.strokeStyle;
+      decorate(g, gl, x, base, px);
+      return;
+    }
+    case 'extrude': {
+      const { dx, dy } = extrudeDirection(effect.angle);
+      const depth = effect.depth * em;
+      const steps = Math.min(80, Math.max(2, Math.ceil(depth)));
+      const side = effect.color ?? darken(solidOf(gl.run), 0.45);
+      // 从最远的一层往近画，越近越亮一点，侧面有体积感
+      for (let i = steps; i >= 1; i--) {
+        const k = i / steps;
+        g.fillStyle = k > 0.98 ? darken(side, 0.7) : side;
+        g.fillText(gl.ch, x + dx * depth * k, base + dy * depth * k);
+      }
+      usePaint(g, gl.run, px, area.top, area.bottom);
+      g.fillText(gl.ch, x, base);
+      decorate(g, gl, x, base, px);
+      return;
+    }
+  }
+}
+
+/**
+ * 把排好的文字做成三维物体：每行一张贴图，每个字一个面片（UV 切片），登记成逐字动画的单位。
+ * 斜体字会向右探出去一点，贴图两边留了余量；有文字特效时上下左右再按特效多留（光晕、立体字的侧面）。
+ */
+export function buildRichText(layout: RichLayout, opacity = 1, effect?: TextEffectPaint): RichTextResult {
   const group = new THREE.Group();
   const materials: THREE.MeshBasicMaterial[] = [];
   const units: THREE.Mesh[] = [];
+  const bleed = effect ? textEffectBleed(effect.kind === 'metal' ? { kind: 'metal', tone: 'silver' } : effect) : { x: 0, y: 0 };
   for (const line of layout.lines) {
     if (!line.glyphs.length) continue;
+    const em = Math.max(...line.glyphs.map((gl) => gl.run.style.size));
     const x0 = Math.min(...line.glyphs.map((gl) => gl.x));
     const x1 = Math.max(...line.glyphs.map((gl) => gl.x + gl.w));
-    const pad = line.height * 0.3;
+    const pad = line.height * 0.3 + bleed.x * em;
+    const vpad = bleed.y * em;
     const spanW = x1 - x0 + pad * 2;
-    const px = Math.min(LINE_PX, LINE_TEXTURE_MAX / spanW);
+    const spanH = line.height + vpad * 2;
+    const px = Math.min(LINE_PX, LINE_TEXTURE_MAX / Math.max(spanW, spanH));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(2, Math.ceil(spanW * px));
-    canvas.height = Math.max(2, Math.ceil(line.height * px));
+    canvas.height = Math.max(2, Math.ceil(spanH * px));
     const g = canvas.getContext('2d')!;
     g.textBaseline = 'alphabetic';
-    const base = line.baseline * px;
-    for (const gl of line.glyphs) {
-      const x = (gl.x - x0 + pad) * px;
-      usePaint(g, gl.run, px, 0, canvas.height);
-      g.fillText(gl.ch, x, base);
-      decorate(g, gl, x, base, px);
-    }
+    const base = (line.baseline + vpad) * px;
+    // 文字区左上角在这张画布上的位置：渐变字按整个文字区铺
+    const area: LineArea = { ox: (pad - x0) * px, oy: (vpad - line.top) * px, px, layout, top: vpad * px, bottom: (vpad + line.height) * px };
+    for (const gl of line.glyphs) drawGlyph(g, gl, (gl.x - x0 + pad) * px, base, area, effect);
     const tex = canvasTexture(canvas);
     const texW = canvas.width / px, texH = canvas.height / px;
     // 每个字一个面片：横向切出这个字的那一段贴图（第一个和最后一个字带上两边的余量）
@@ -262,8 +386,8 @@ export function buildRichText(layout: RichLayout, opacity = 1): RichTextResult {
       for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) === 0 ? from / texW : to / texW);
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity });
       const mesh = new THREE.Mesh(geo, mat);
-      // 三维坐标：文字区中心为原点，y 向上
-      mesh.position.set(x0 - pad + (from + to) / 2 - layout.width / 2, layout.height / 2 - (line.top + texH / 2), 0);
+      // 三维坐标：文字区中心为原点，y 向上；贴图上下多留的余量对称，中心还是这一行的中心
+      mesh.position.set(x0 - pad + (from + to) / 2 - layout.width / 2, layout.height / 2 - (line.top + line.height / 2), 0);
       group.add(mesh);
       materials.push(mat);
       units.push(mesh);

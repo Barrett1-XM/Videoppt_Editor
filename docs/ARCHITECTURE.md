@@ -318,12 +318,12 @@ LineObject.from / to: { id, side: 'auto' | 'n' | 'e' | 's' | 'w' }      // 连�
 | `postprocessing.ts` | 后期管线：辉光 → 色彩输出 → 暗角/淡入淡出；可画到屏幕或离屏贴图 |
 | `timeline.ts` | 帧数、定格时刻等时间纯函数（淡入淡出在 core/timeline） |
 | `elements.ts` | 元素槽位：应用用户布局和入场动画；算屏幕矩形、点选、把屏幕拖动换算成舞台位移 |
-| `objects/` | 自由元素层（`ObjectLayer`）：每个元素一个槽位，位置、旋转、显示隐藏、入场动画设在槽位上，只有内容变了才重画（`build.ts` 按种类画进贴图，`text.ts` 排富文本，`table.ts` 画表格，`chart.ts` 画图表，`diagram.ts` 画智能图示，`paint.ts` 描边投影）。总是画在效果内容上面（关掉深度测试，叠放只看 `renderOrder`）。换页时新层在场景外画好再换上 |
+| `objects/` | 自由元素层（`ObjectLayer`，v1.16 起还有视频 `video.ts`、3D 模型 `model.ts`）：每个元素一个槽位，位置、旋转、显示隐藏、入场动画设在槽位上，只有内容变了才重画（`build.ts` 按种类画进贴图，`text.ts` 排富文本，`table.ts` 画表格，`chart.ts` 画图表，`diagram.ts` 画智能图示，`paint.ts` 描边投影）。总是画在效果内容上面（关掉深度测试，叠放只看 `renderOrder`）。换页时新层在场景外画好再换上 |
 | `stageGeometry.ts` | 舞台和画面之间的换算（投影、画面点打到平面上、拖动位移），效果元素和自由元素共用 |
 | `motion/` | 入场动画：15 种预设、6 种曲线和自定义贝塞尔曲线的实现，以及叠加/还原 |
 | `chrome.ts` | 页码、页脚、Logo 层（`ChromeLayer`）：挂在镜头上，每帧按镜头的视野放到画面四角，所以不跟运镜动；按 1080p 清晰度画字，不参与深度测试 |
 | `background.ts` | 页面背景贴图：风格背景，或页面自己的纯色、渐变、图片（铺满、模糊、压暗） |
-| `assets.ts` | 图片和 3D 模型（glTF / GLB，`GLTFLoader`）的加载与缓存。`asset:<id>` 通过 `setAssetResolver` 交给应用层从素材库取（`app/main.tsx` 里接好），引擎不直接依赖存储；模型每页克隆一份几何和材质，贴图共用 |
+| `assets.ts` | 图片、视频（`loadVideoUrl`）和 3D 模型（glTF / GLB，`GLTFLoader`）的加载与缓存。`asset:<id>` 通过 `setAssetResolver` 交给应用层从素材库取（`app/main.tsx` 里接好），引擎不直接依赖存储；模型每页克隆一份几何和材质，贴图共用 |
 | `studio.ts` | 棚拍环境贴图（`RoomEnvironment` 预滤波），按渲染器缓存 |
 | `registry.ts` | 效果类型 → 渲染器 |
 | `kit/` | 写效果用的积木：缓动、随机数、逐字文字和中文折行、构图（安全区、排行、分列）、数字格式、粒子、光晕、背景装饰、画布工具、画布模糊；棚拍灯光和测光、设备样机、抠图产品、产品页文字（v1.8） |
@@ -550,6 +550,21 @@ AI 分三段，每段只管一件事：
 | `app/stage/Stage.tsx`、`Ruler`、`GuideLayer`、`EyedropperLayer` | 画布外框 → 标尺 → 可滚动视口 → 画面。画面的像素大小 = 适应窗口的大小 × 缩放；参考线、网格、取色都是盖在画面上的一层 DOM |
 
 新增一种能查找的文字：在 `core/find/find.ts` 的 `spotsOf` / `objectSpots` 里加一种 `TextLocation`，并在 `rewriteSlide` / `rewriteObject` 里写回。格式刷支持新的元素种类：在 `copyFormat` / `applyFormat` 里加它有的方面，`formatApplies` 说明哪些方面对它有用。
+
+### 发布会质感：文字特效、形状效果、视频、3D 模型、图片调色（v1.16）
+
+所有效果都画进元素自己的贴图（或离屏贴图），不加后期，所以叠放、入场动画、平滑切换、缩略图、导出都不用另外处理。
+
+| 部分 | 职责 |
+|---|---|
+| `core/objects/effects.ts`、`imageFilter.ts` | 特效和调色的数据规则（预设、规范化、余量、渐变线、逐像素调色），全是纯函数，测试直接覆盖 |
+| `core/objects/media.ts` | `videoStateAt`、`modelPoseAt`：视频该在第几秒、模型该转到哪个角度，都是元素自己时间的纯函数 |
+| `engine/objects/text.ts`、`build.ts` | 文字特效逐字画；形状的发光、渐变、玻璃、内阴影，图片的调色和柔化边缘按顺序叠在同一张画布上 |
+| `engine/objects/video.ts` | 视频元素按 `MediaMode` 工作：`live`（编辑、放映：跟着页面时间播，偏差大才跳）、`frames`（导出视频：每帧跳到那一刻并等它）、`poster`（缩略图、PDF：只画封面） |
+| `engine/objects/model.ts` | 3D 模型的小场景 → 离屏贴图 → 平面；只在转角变了时重画 |
+| `ObjectLayer` 的 `media` / `settle` / `release` | 元素内容可以有"随时间变化的媒体"：每帧把元素自己的时间（扣掉入场延迟、跟着点击动画）交给它；导出视频前等它就绪；换页时释放 |
+
+新增一种文字特效：在 `TextEffect` 里加一种、`normalizeTextEffect` 和 `textEffectBleed` 里处理，`engine/objects/text.ts` 的 `drawGlyph` 里画出来，`services/export/pptx/text.ts` 的 `effectProps` 里写成 PowerPoint 的效果；要进画廊就加到 `TEXT_EFFECT_PRESETS`。新增一种会动的元素（比如动图）：内容返回 `media(t)`，导出时要等的话再给 `settle(t)`。
 
 ## 十二、这套架构为后续功能留好的位置
 

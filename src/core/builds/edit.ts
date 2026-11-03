@@ -1,7 +1,7 @@
 import type { Build, BuildKind, BuildStart, Slide } from '../model/types';
 import { createId } from '../model/ids';
 import { slideElements } from '../effects/catalog';
-import { buildKindInfo } from './catalog';
+import { PLAY_PRESET, buildKindInfo, presetsFor } from './catalog';
 
 /** 编辑点击动画序列的纯函数（命令在 core/commands/builds.ts 里调用它们） */
 
@@ -54,3 +54,12 @@ export function stepByStep(builds: readonly Build[], refs: readonly string[], o:
 /** 这些东西身上有没有点击动画 */
 export const hasBuildsFor = (builds: readonly Build[] | undefined, refs: readonly string[]) =>
   !!builds?.some((b) => refs.includes(b.ref));
+
+/** 这一项是"播放视频"吗 */
+export const isPlayBuild = (b: Build) => b.kind === 'emphasis' && b.preset === PLAY_PRESET;
+
+/** 这个视频有没有"播放视频"的点击动画（有 = 点到那一步才播，没有 = 出现时自动播） */
+export const playBuildsOf = (builds: readonly Build[] | undefined, ref: string) => (builds ?? []).filter((b) => b.ref === ref && isPlayBuild(b));
+
+/** 某种点击动画可以给这个东西用的预设：播放视频只给视频 */
+export const presetsForItem = (kind: BuildKind, isVideo: boolean) => presetsFor(kind).filter((p) => !p.media || isVideo);

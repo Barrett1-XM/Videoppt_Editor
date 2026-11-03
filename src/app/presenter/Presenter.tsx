@@ -45,7 +45,7 @@ export function Presenter({ doc, start, onExit }: { doc: Presentation; start: nu
 
   useEffect(() => {
     const canvas = canvasRef.current!;
-    const engine = new Engine(canvas, 1920, 1080);
+    const engine = new Engine(canvas, 1920, 1080, { media: { mode: 'live', audio: true } });
     const resize = () => fitEngine(engine, canvas, deckAspect(doc));
     resize();
     window.addEventListener('resize', resize);

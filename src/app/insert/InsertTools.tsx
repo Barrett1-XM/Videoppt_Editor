@@ -8,6 +8,8 @@ import { useEditorStore } from '../state/EditorContext';
 import { textEditing } from '../state/textEditing';
 import { dialogs } from '../state/dialogs';
 import { insertAtCenter, insertImageFile } from '../actions/objects';
+import { MODEL_MAX_MB, insertModelFile, insertSampleModel, insertVideoFile } from '../actions/media';
+import { VIDEO_MAX_MB } from '../../core/objects';
 import { Popover } from '../ui/Popover';
 import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton, ToolFace } from '../ui/ToolButton';
@@ -181,6 +183,80 @@ function ImageTool() {
   );
 }
 
+/**
+ * 插入素材文件（视频、3D 模型）的按钮：下拉面板里说明支持什么文件、选文件、显示读取进度和错误。
+ * extra 是面板里额外的按钮（3D 模型的"先用示意产品"）。
+ */
+function FileInsertTool({ icon, label, title, accept, hint, pick, extra }: {
+  icon: IconName;
+  label: string;
+  title: string;
+  accept: string;
+  hint: string;
+  pick: (file: File) => Promise<void>;
+  extra?: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError('');
+    try {
+      await pick(file);
+      setOpen(false);
+    } catch (e) {
+      setError((e as Error).message || String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Popover label={title} triggerClass="tool" align="start" open={open} onOpenChange={(v) => { setOpen(v); if (v) setError(''); }}
+      trigger={<ToolFace icon={icon} label={label} menu />}>
+      <div className="popover-body insert-menu insert-file">
+        <p className="popover-title">{title}</p>
+        <p className="hint">{hint}</p>
+        <button className="btn small primary" disabled={busy} onClick={() => fileRef.current?.click()}>
+          <Icon name="upload" size={14} />{busy ? '正在读取…' : '选择文件…'}
+        </button>
+        <input ref={fileRef} type="file" accept={accept} hidden onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          void choose(f);
+        }} />
+        {extra?.(() => setOpen(false))}
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </div>
+    </Popover>
+  );
+}
+
+function VideoTool() {
+  const store = useEditorStore();
+  return (
+    <FileInsertTool icon="video" label="视频" title="插入视频" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v"
+      hint={`MP4（H.264）、WebM 或 MOV，不超过 ${VIDEO_MAX_MB} MB。插入后可以裁剪开头结尾、设置单击播放、循环、静音。`}
+      pick={(f) => insertVideoFile(store, f)} />
+  );
+}
+
+function ModelTool() {
+  const store = useEditorStore();
+  return (
+    <FileInsertTool icon="box" label="3D 模型" title="插入 3D 模型" accept=".glb,model/gltf-binary"
+      hint={`.glb 格式，不超过 ${MODEL_MAX_MB} MB。放上去以后可以转角度、慢慢自转；.gltf、.obj、.fbx 可以先用 Blender 导出成 .glb。`}
+      pick={(f) => insertModelFile(store, f)}
+      extra={(close) => (
+        <button className="btn small ghost" onClick={() => { close(); insertSampleModel(store); }}>
+          <Icon name="box" size={14} />先用示意产品
+        </button>
+      )} />
+  );
+}
+
 function IconTool() {
   const [library, setLibrary] = useState(false);
   return (
@@ -198,6 +274,8 @@ export function InsertTools() {
       <TextTool />
       <ShapeTool />
       <ImageTool />
+      <VideoTool />
+      <ModelTool />
       <TableTool />
       <ChartTool />
       <DiagramTool />

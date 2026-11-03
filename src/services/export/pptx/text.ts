@@ -1,9 +1,10 @@
-import type { ColorValue, RichText, TextParagraph } from '../../../core/model/types';
+import type { ColorValue, RichText, TextEffect, TextParagraph } from '../../../core/model/types';
+import { extrudeDirection, findMetalTone } from '../../../core/objects/effects';
 import type { LookDef } from '../../../core/looks/catalog';
 import type { FontDef } from '../../../core/fonts/catalog';
 import { isBoldWeight, resolveRunFont, runStyle, type ResolvedTextStyle } from '../../../core/objects/text';
 import { LIST_INDENT_EM, MARKER_EM } from '../../../core/richtext/lists';
-import { color, emu, esc, fontSize, PT_PER_UNIT } from './xml';
+import { angle, color, emu, esc, fontSize, PT_PER_UNIT } from './xml';
 
 /**
  * 富文本 → PowerPoint 的段落（<a:p>）。格式一截一截原样带过去：加粗、斜体、下划线、删除线、颜色、字号、字体；
@@ -15,6 +16,8 @@ export interface TextContext {
   resolve(c: ColorValue): string;
   /** 整个元素的不透明度（乘到文字颜色上） */
   opacity?: number;
+  /** 文字特效（v1.16）：换成 PowerPoint 的艺术字效果 */
+  effect?: TextEffect;
 }
 
 /** 字体在 PowerPoint 里的名字。系统字体按种类给常见的中文字体 */
@@ -42,9 +45,45 @@ function runProps(base: ResolvedTextStyle, f: Parameters<typeof runStyle>[1], ct
     base.spacing ? `spc="${hundredthsPt(base.spacing * s.size)}"` : '',
     'dirty="0"',
   ].filter(Boolean).join(' ');
-  const fill = `<a:solidFill>${color(ctx.resolve(s.color), ctx.opacity ?? 1)}</a:solidFill>`;
+  const solid = ctx.resolve(s.color);
+  const fill = `<a:solidFill>${color(solid, ctx.opacity ?? 1)}</a:solidFill>`;
   const fonts = `<a:latin typeface="${esc(font)}"/><a:ea typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/>`;
-  return `<${tag} ${attrs}>${fill}${fonts}</${tag}>`;
+  const fx = ctx.effect ? effectProps(ctx.effect, s.size, solid, ctx) : undefined;
+  return `<${tag} ${attrs}>${fx ? fx.ln + fx.fill + fx.effects : fill}${fonts}</${tag}>`;
+}
+
+/** 渐变填充（<a:gradFill>）：色标 [位置 0～1, CSS 颜色]，ang 同 PowerPoint（0 = 从左到右，顺时针） */
+export function gradFill(stops: readonly (readonly [number, string])[], deg: number, opacity = 1): string {
+  const gs = stops.map(([at, c]) => `<a:gs pos="${Math.round(at * 100000)}">${color(c, opacity)}</a:gs>`).join('');
+  return `<a:gradFill rotWithShape="1"><a:gsLst>${gs}</a:gsLst><a:lin ang="${angle(deg)}" scaled="0"/></a:gradFill>`;
+}
+
+/**
+ * 文字特效 → 一截文字的轮廓线、填充、效果（顺序按 <a:rPr> 的要求：ln、填充、effectLst）。
+ * 渐变、金属 → 渐变填充（金属再加细边）；发光 → glow；镂空 → 只有轮廓线；立体 → 不模糊、同色的硬投影（PowerPoint 的三维文字在各版本里差别很大）。
+ */
+function effectProps(e: TextEffect, size: number, solid: string, ctx: TextContext): { ln: string; fill: string; effects: string } {
+  const op = ctx.opacity ?? 1;
+  const solidFill = `<a:solidFill>${color(solid, op)}</a:solidFill>`;
+  switch (e.kind) {
+    case 'gradient':
+      return { ln: '', fill: gradFill([[0, ctx.resolve(e.from)], [1, ctx.resolve(e.to)]], e.angle, op), effects: '' };
+    case 'metal': {
+      const tone = findMetalTone(e.tone)!;
+      return { ln: `<a:ln w="${emu(size * 0.012)}"><a:solidFill>${color(tone.edge, op)}</a:solidFill></a:ln>`, fill: gradFill(tone.stops, 90, op), effects: '' };
+    }
+    case 'glow':
+      return { ln: '', fill: solidFill, effects: `<a:effectLst><a:glow rad="${emu(e.size * size * 0.6)}">${color(ctx.resolve(e.color), 0.75 * op)}</a:glow></a:effectLst>` };
+    case 'outline':
+      return { ln: `<a:ln w="${emu(e.width * size)}"><a:solidFill>${color(e.color ? ctx.resolve(e.color) : solid, op)}</a:solidFill></a:ln>`, fill: '<a:noFill/>', effects: '' };
+    case 'extrude': {
+      const { dx, dy } = extrudeDirection(e.angle);
+      const dir = angle((Math.atan2(dy, dx) * 180) / Math.PI);
+      const side = e.color ? ctx.resolve(e.color) : '#000000';
+      const shadow = `<a:outerShdw dist="${emu(e.depth * size)}" dir="${dir}" algn="ctr" rotWithShape="0">${color(side, e.color ? op : 0.55 * op)}</a:outerShdw>`;
+      return { ln: '', fill: solidFill, effects: `<a:effectLst>${shadow}</a:effectLst>` };
+    }
+  }
 }
 
 function paragraphProps(p: TextParagraph, base: ResolvedTextStyle): string {

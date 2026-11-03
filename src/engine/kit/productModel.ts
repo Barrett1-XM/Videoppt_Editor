@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { canvasTexture, withEnvironment } from '../../engine/kit';
-import type { LookStyle } from '../../engine/look';
+import { canvasTexture } from './canvas';
+import { withEnvironment } from './studio';
+import type { LookStyle } from '../look';
 
 /**
  * 没有上传模型时的示意产品：一台圆柱形智能音箱（织物外壳、亮面顶盖、主题色灯环），

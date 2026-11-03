@@ -36,6 +36,24 @@ export function loadImage(src: string): Promise<HTMLImageElement | undefined> {
   return p;
 }
 
+// ---------- 视频 ----------
+
+const videos = new Map<string, Promise<string | undefined>>();
+
+/**
+ * 视频文件（素材库引用）的地址：读出文件做成 blob 地址，同一个文件只读一次、一直留着
+ * （同一个视频可能在好几页、好几个画面里同时播）。找不到时返回 undefined，画面上只显示封面。
+ */
+export function loadVideoUrl(src: string): Promise<string | undefined> {
+  if (!src || !isAssetRef(src)) return Promise.resolve(undefined);
+  let p = videos.get(src);
+  if (!p) {
+    p = resolver(src.slice(ASSET_PREFIX.length)).then((blob) => (blob ? URL.createObjectURL(blob) : undefined), () => undefined);
+    videos.set(src, p);
+  }
+  return p;
+}
+
 // ---------- 3D 模型 ----------
 
 /** 加载好的模型原件。每一页拿到的是 cloneModel 出来的副本，原件留在缓存里 */

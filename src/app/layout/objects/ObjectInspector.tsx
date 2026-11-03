@@ -15,6 +15,8 @@ import { ArrangeSection } from './ArrangeSection';
 import { TableSection } from './TableSection';
 import { ChartSection } from './ChartSection';
 import { DiagramSection } from './DiagramSection';
+import { ImageAdjustSection, ShapeEffectsSection, TextEffectSection } from './EffectsSection';
+import { ModelSection, VideoSection } from './MediaSection';
 import { ItemBuilds } from '../builds/ItemBuilds';
 import { BuildsSection } from '../builds/BuildsSection';
 import { StepByStepObjects } from '../builds/StepByStepObjects';
@@ -29,7 +31,7 @@ const OBJECT_TAB_IDS = OBJECT_TABS.map((t) => t.id);
 
 /**
  * 选中了自由元素时的属性面板，分三个标签：
- * 格式（表格、图表或图示、文字、外观、位置和大小、排列）| 动画（入场动画、点击动画、整页的动画窗格）| 图层。
+ * 格式（表格、图表或图示、视频、3D 模型、文字、文字特效、外观、形状效果、图片调色、位置和大小、排列）| 动画（入场动画、点击动画、整页的动画窗格）| 图层。
  * 选中多个时，改动应用到全部，显示的是第一个的值；位置大小、入场动画只在选中一个时显示，
  * 选中多个时动画标签里可以让它们按顺序逐个点出。
  */
@@ -62,8 +64,13 @@ export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide
           {single?.kind === 'table' && !single.locked && <TableSection slide={slide} table={single} />}
           {single?.kind === 'chart' && !single.locked && <ChartSection slide={slide} chart={single} />}
           {single?.kind === 'diagram' && !single.locked && <DiagramSection slide={slide} diagram={single} />}
+          {single?.kind === 'video' && <VideoSection slide={slide} object={single} />}
+          {single?.kind === 'model' && <ModelSection object={single} />}
           {texts.length > 0 && <TextFormatSection slide={slide} targets={texts} />}
+          {first.kind === 'text' && <TextEffectSection slide={slide} object={first} />}
           <AppearanceSection slide={slide} object={first} />
+          {first.kind === 'shape' && <ShapeEffectsSection slide={slide} object={first} />}
+          {first.kind === 'image' && <ImageAdjustSection object={first} />}
           {single && <GeometrySection slide={slide} object={single} />}
           <ArrangeSection slide={slide} selection={selection} />
           {single?.kind === 'shape' && !single.text && <p className="hint inspector-hint">双击形状可以在里面打字。</p>}
