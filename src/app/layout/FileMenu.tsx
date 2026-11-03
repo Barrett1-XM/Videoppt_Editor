@@ -35,6 +35,13 @@ export function FileMenu() {
             <Icon name="fileImport" />导入 PowerPoint…
           </button>
           <div className="menu-sep" />
+          <button role="menuitem" onClick={() => { close(); dialogs.open('save-template'); }}>
+            <Icon name="bookmarkPlus" />存为模板…
+          </button>
+          <button role="menuitem" onClick={() => { close(); dialogs.open('templates'); }}>
+            <Icon name="templates" />我的模板…
+          </button>
+          <div className="menu-sep" />
           {confirmReset ? (
             <button role="menuitem" className="danger" onClick={() => { store.dispatch(replaceDocument(samplePresentation(), '恢复示例')); close(); }}>
               <Icon name="reset" />确定替换当前内容？（可撤销）

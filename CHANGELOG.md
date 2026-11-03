@@ -3,6 +3,25 @@
 版本号规则：大功能加第二位（1.1 → 1.2），修问题加第三位（1.1.0 → 1.1.1）。
 每次合进 main 并发版时，在 main 上打 `vX.Y.Z` 标签。
 
+## v1.17.0（2026-11-03）
+
+- 文档模型（结构仍是 v7，新增可选字段）：`Presentation.brand?: BrandKit`（`name?`、`colors`、`font?`、`logo?`）、`Presentation.master?: SlideMaster`（`objects?`、`background?`）、`Slide.hideMaster?: true`；`validate.ts` 的 `normalizeBrand`、`normalizeMaster`（去掉动画、修连线）；`projectFile.assetRefs` 打包母版上的视频、模型和品牌 Logo
+- 母版（`core/master`，纯函数）：`MASTER_SLIDE_ID`、`MASTER_OBJECT_PREFIX`、`masterSlide`（虚拟页面，按母版缓存）、`masterFromSlide`、`mapMaster`、`withMaster`、`applyMaster`、`pagesUsingMaster`、`moveToMaster`；`findSlide`、`helpers.mapSlide` / `mapSlides` 认识母版 id，`insertObjects` 改用 `findSlide`；`styledSlide` 和平滑切换的上一页都经过 `applyMaster`
+- 品牌（`core/brand`）：`BRAND_MAX_COLORS`、`normalizeBrand`、`brandPrimary`、`applyBrand(doc, brand, { accent, font, logo })`、`brandColors`；`looks/catalog.ts` 的 `LOOK_FOR_TONE`
+- 命令（`commands/brand.ts`）：`setBrand`（连续修改合成一步）、`applyBrandKit`、`setMaster`、`setSlidesMasterHidden`、`moveObjectsToMaster`、`importBrandAndMaster`
+- 我的模板（`templates/userTemplate.ts`）：`templateOfDeck`、`deckFromUserTemplate`、`normalizeTemplateName`
+- 引擎：`ObjectLayer` 母版元素跳过点选，挂在 `pinned` 组上由 `pin(camera)` 固定到标准机位（`camera/fit.ts` 的 `STANDARD_DISTANCE`、`STANDARD_FOV`），画在效果内容下面（`MASTER_ORDER_BASE`）；`SlideView` 每帧调用 `pin`
+- 服务：
+  - 导入 PowerPoint：主母版的装饰进 `doc.master`，不再逐页复制；没显示母版的页设 `hideMaster`；`brand.ts` 的 `brandFromMaster`、`logoOf`；`master.ts` 的 `importPptxMaster`（只读母版，返回品牌、母版元素和背景深浅）；`openPackage` 导出
+  - 导出 PowerPoint：母版元素写成每页的形状
+  - `storage/library.ts`：IndexedDB 库，我的模板（`saveTemplate`、`renameTemplate`、`removeTemplate`、`templateDocument`）和我的品牌（`saveBrand` 同名覆盖、`removeBrand`），`subscribe`
+- 应用：
+  - 功能区新增"品牌"和"母版"；`actions/master.ts`（`openMasterView` 记住来时那一页、`closeMasterView`、`moveSelectionToMaster`）；页面浏览前先关母版视图
+  - 母版视图：`MasterPanel`（左栏）、`.master-banner`、`MasterInspector`（背景、在用页数、从 PowerPoint 导入、图层、清空）；页面的 `PageMasterSection`；母版上不显示动画标签和"应用到全部页面"
+  - `BrandDialog`：品牌套件、我的品牌、从 PowerPoint 导入（分别勾选品牌、母版装饰、母版背景，白底缺省不选）；`SaveTemplateDialog`；模板库的"我的模板"标签；文件菜单"存为模板…""我的模板…"
+  - 取色器的品牌色行；右键"放到母版（每一页都有）"；状态栏显示母版视图和不用母版的页；新图标 master、brand、bookmarkPlus；`.btn.danger`
+- 测试夹具 `buildPptx` 支持 `masterImage`；新增测试 14 个（品牌套件 3、母版 7、我的模板 1、导入母版和品牌 3），共 467 个
+
 ## v1.16.0（2026-11-03）
 
 - 文档模型（结构仍是 v7，新增可选字段）：`TextObject.effect?: TextEffect`（`gradient { from, to, angle }`、`metal { tone }`、`glow { color, size }`、`outline { width, color? }`、`extrude { depth, angle, color? }`）；`ShapeObject.gradient?: GradientFill`、`glass?`、`glow?: GlowStyle`、`innerShadow?: InnerShadowStyle`；`ImageObject.filter?: ImageFilter`（亮度、对比度、饱和度、色温、褪色）、`feather?`；新的自由元素 `VideoObject`（`src`、`length`、`poster?`、`trimStart?` / `trimEnd?`、`loop?`、`muted?`、`fit?`、`radius?`、`shadow?`）和 `ModelObject`（`src`，空表示示意产品；`yaw?`、`pitch?`、`spin?`、`ground?`）

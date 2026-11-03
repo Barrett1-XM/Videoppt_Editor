@@ -4,7 +4,7 @@
  */
 export type DialogName =
   | 'new' | 'templates' | 'add' | 'outline' | 'import' | 'stagify' | 'music' | 'export' | 'footer' | 'shortcuts'
-  | 'ai-deck' | 'ai-chart' | 'ai-settings';
+  | 'ai-deck' | 'ai-chart' | 'ai-settings' | 'brand' | 'save-template';
 
 type Listener = (name: DialogName) => void;
 const listeners = new Set<Listener>();

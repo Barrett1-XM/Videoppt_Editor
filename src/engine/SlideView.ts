@@ -20,7 +20,7 @@ import type { MediaMode } from './objects/media';
 import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect, type TextLineRect } from './stageGeometry';
 import { objectIdOf, objectRef } from '../core/objects/items';
 import { cameraPose } from './camera/presets';
-import { fitFov } from './camera/fit';
+import { STANDARD_DISTANCE, STANDARD_FOV, fitFov } from './camera/fit';
 import { LookStyle } from './look';
 import { slideTheme } from '../core/looks/catalog';
 import { ensureFonts } from './fonts';
@@ -303,6 +303,7 @@ export class SlideView {
     cam.fov = fitFov(cam.fov, cam.aspect);
     cam.updateProjectionMatrix();
     this.chrome.place(cam);
+    this.objects?.pin(cam);
     const undoElements = this.slots?.applyMotions(at, amp, bt);
     const undoObjects = this.objects?.applyMotions(at, amp, morph, tracks, bt, { real: Math.max(0, t), pace: this.pace });
     const undoMorph = morph && this.objects?.applyMorph(morph);
@@ -312,8 +313,8 @@ export class SlideView {
   /** 镜头在动画时间 at 的位置：效果自己的镜头，用户换了镜头时用用户的 */
   private placeCamera(at: number) {
     const cam = this.camera;
-    cam.position.set(0, 0, 10);
-    cam.fov = 35;
+    cam.position.set(0, 0, STANDARD_DISTANCE);
+    cam.fov = STANDARD_FOV;
     cam.lookAt(0, 0, 0);
     this.instance?.update(at);
     if (this.cameraSpec) {

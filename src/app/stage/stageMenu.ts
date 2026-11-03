@@ -10,6 +10,8 @@ import { textEditing } from '../state/textEditing';
 import { chartEditing } from '../state/chartEditing';
 import { startImageCrop } from '../actions/image';
 import { copyFromMenu } from '../shortcuts/useClipboard';
+import { moveSelectionToMaster } from '../actions/master';
+import { isMasterSlideId } from '../../core/master';
 import { deleteTableCols, deleteTableRows, editTableCell, insertTableCols, insertTableRows } from '../actions/table';
 
 /**
@@ -56,6 +58,8 @@ export function stageMenu(store: EditorStore, slide: Slide, selection: readonly 
     ...(info.canGroup ? [{ label: '组合', icon: 'group', kbd: 'Ctrl+G', run: () => groupSelection(store) } as const] : []),
     ...(info.canUngroup ? [{ label: '取消组合', icon: 'ungroup', kbd: 'Ctrl+Shift+G', run: () => ungroupSelection(store) } as const] : []),
     ...(objects ? [{ label: info.allLocked ? '解锁' : '锁定', icon: info.allLocked ? 'unlock' : 'lock', run: () => toggleLockSelection(store) } as const] : []),
+    ...(objects && !isMasterSlideId(slide.id)
+      ? [{ label: '放到母版（每一页都有）', icon: 'master', run: () => moveSelectionToMaster(store) } as const] : []),
     '-',
     { label: objects ? '删除' : '隐藏', icon: objects ? 'trash' : 'eyeOff', kbd: 'Delete', danger: objects, run: () => deleteSelection(store) },
   ];

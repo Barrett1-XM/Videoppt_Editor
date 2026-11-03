@@ -1,5 +1,9 @@
 import { DESIGN_ASPECT } from '../../core/layout/aspect';
 
+/** 标准机位：镜头在 (0, 0, STANDARD_DISTANCE) 看向原点，竖直视角 STANDARD_FOV。舞台平面 z = 0 正好铺满 16:9 的画面 */
+export const STANDARD_DISTANCE = 10;
+export const STANDARD_FOV = 35;
+
 /**
  * 按画面比例调整镜头的竖直视角，让 16:9 的设计区始终完整地在画面里（规则见 core/layout/aspect.ts）。
  *

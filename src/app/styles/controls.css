@@ -244,3 +244,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus-
   background: var(--color-danger-soft); border: 1px solid var(--color-danger-border); color: var(--color-danger);
   font-size: var(--text-xs); line-height: 1.6;
 }
+
+/* 危险操作的按钮（清空母版、删除模板） */
+.btn.danger { color: var(--color-danger); }
+.btn.danger:hover:not(:disabled) { background: var(--color-danger-soft); border-color: var(--color-danger-border); color: var(--color-danger); }

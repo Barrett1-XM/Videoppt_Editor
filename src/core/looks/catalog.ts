@@ -61,6 +61,8 @@ export interface LookDef {
 const DARK_TEXT = { heading: ['#ffffff', '#c9ccd6'] as [string, string], body: '#d5d8e0', muted: '#a9aebb' };
 
 export const DEFAULT_LOOK = 'classic';
+/** 只知道背景深浅时配的风格（导入 PowerPoint 时用）：浅色背景用"纯白棚拍"，深色背景用"黑白高定" */
+export const LOOK_FOR_TONE: Readonly<Record<LookTone, string>> = { light: 'studio', dark: 'mono' };
 
 export const LOOKS: readonly LookDef[] = [
   {

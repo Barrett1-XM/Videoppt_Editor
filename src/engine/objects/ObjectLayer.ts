@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { isMasterObjectId } from '../../core/master/master';
+import { STANDARD_DISTANCE, STANDARD_FOV, fitFov } from '../camera/fit';
 import type { SlideObject } from '../../core/model/types';
 import { OBJECT_ENTER_AT } from '../../core/objects/items';
 import { resolveMotion, type ResolvedMotion } from '../../core/motion/motion';
@@ -25,6 +27,8 @@ import type { MorphBox } from '../../core/morph/morph';
 
 /** 自由元素画在效果内容之后、之上（叠放顺序靠 renderOrder，数组后面的在上面），见 drawOnTop */
 const RENDER_ORDER_BASE = 1000;
+/** 母版元素的叠放起点：比效果内容（renderOrder 0）还早画 */
+const MASTER_ORDER_BASE = -2000;
 /** 线条很细，点选时框的上下各放宽这么多（舞台单位） */
 const PICK_SLOP = 0.08;
 
@@ -58,8 +62,17 @@ export interface Suppression {
   cell?: CellPos;
 }
 
+const PIN_SCALE = new THREE.Matrix4();
+/** 标准镜头的坐标系：舞台平面在镜头前 STANDARD_DISTANCE 处 */
+const PIN_SHIFT = new THREE.Matrix4().makeTranslation(0, 0, -STANDARD_DISTANCE);
+
 export class ObjectLayer {
   readonly root = new THREE.Group();
+  /**
+   * 母版元素（core/master）挂在这里：每帧跟着镜头摆（pin），看起来总是在标准机位下的位置，
+   * 效果的运镜、用户的镜头都带不动它们——Logo、色条每一页都在同一个地方，翻页时纹丝不动。
+   */
+  private readonly pinned = new THREE.Group();
   private slots = new Map<string, Slot>();
   /** 从下到上的顺序 */
   private order: string[] = [];
@@ -71,6 +84,24 @@ export class ObjectLayer {
 
   constructor(private readonly context: ObjectContext = POSTER_CONTEXT) {
     this.root.name = 'objects';
+    this.pinned.name = 'master-objects';
+    this.pinned.matrixAutoUpdate = false;
+    this.root.add(this.pinned);
+  }
+
+  /**
+   * 把母版元素摆到"标准机位看到的位置"：先换到标准镜头的坐标系，再按此刻镜头和标准镜头的视角比缩放，
+   * 最后跟着此刻的镜头。镜头怎么推拉摇移、变焦，母版元素在画面上的位置和大小都不变。
+   */
+  pin(camera: THREE.PerspectiveCamera) {
+    if (!this.pinned.children.length) return;
+    camera.updateMatrixWorld();
+    const half = (deg: number) => Math.tan(THREE.MathUtils.degToRad(deg / 2));
+    const k = half(camera.fov) / half(fitFov(STANDARD_FOV, camera.aspect));
+    this.pinned.matrix.copy(camera.matrixWorld)
+      .multiply(PIN_SCALE.makeScale(k, k, 1))
+      .multiply(PIN_SHIFT);
+    this.pinned.matrixWorldNeedsUpdate = true;
   }
 
   /**
@@ -92,16 +123,16 @@ export class ObjectLayer {
         slot = { group: new THREE.Group(), contentKey: '', token: 0 };
         slot.group.name = `object:${o.id}`;
         this.slots.set(o.id, slot);
-        this.root.add(slot.group);
+        (isMasterObjectId(o.id) ? this.pinned : this.root).add(slot.group);
       }
       slot.group.position.set(o.x, o.y, 0);
       slot.group.rotation.set(0, 0, (-(o.rotation ?? 0) * Math.PI) / 180);
       slot.group.visible = !o.hidden && !this.hidesWhole(o.id);
       slot.motion = o.motion ? resolveMotion(o.motion, OBJECT_ENTER_AT) : undefined;
-      drawOnTop(slot.group, RENDER_ORDER_BASE + i);
+      paintOrder(slot.group, o.id, i);
       const cell = this.suppressed?.id === o.id ? this.suppressed.cell ?? null : null;
       const key = contentKeyOf(o, styleKey) + (cell ? `#cell:${cell.join(',')}` : '');
-      if (key !== slot.contentKey) jobs.push(this.rebuild(slot, o, style, key, RENDER_ORDER_BASE + i, cell));
+      if (key !== slot.contentKey) jobs.push(this.rebuild(slot, o, style, key, i, cell));
     });
     return Promise.all(jobs).then(() => {});
   }
@@ -110,7 +141,8 @@ export class ObjectLayer {
     return this.suppressed?.id === id && !this.suppressed.cell;
   }
 
-  private async rebuild(slot: Slot, o: SlideObject, style: LookStyle, key: string, order: number, hiddenCell: CellPos | null) {
+  /** index：在元素列表里的位置（叠放顺序） */
+  private async rebuild(slot: Slot, o: SlideObject, style: LookStyle, key: string, index: number, hiddenCell: CellPos | null) {
     const token = ++slot.token;
     slot.contentKey = key;
     const built = await buildObject(o, style, { hiddenCell, context: this.context });
@@ -124,12 +156,12 @@ export class ObjectLayer {
     }
     slot.content = built;
     slot.group.add(built.object);
-    drawOnTop(slot.group, order);
+    paintOrder(slot.group, o.id, index);
   }
 
   private drop(id: string, slot: Slot) {
     slot.token++;
-    this.root.remove(slot.group);
+    slot.group.removeFromParent();
     if (slot.content) release(slot.content);
     this.slots.delete(id);
   }
@@ -249,7 +281,8 @@ export class ObjectLayer {
   pick(p: ScreenPoint, camera: THREE.Camera): string | null {
     for (const id of this.idsTopFirst()) {
       const slot = this.slots.get(id)!;
-      if (!slot.content || !slot.group.visible) continue;
+      // 母版元素在普通视图里点不到（在母版视图里编辑），点击穿过它们落到下面的效果元素上
+      if (!slot.content || !slot.group.visible || isMasterObjectId(id)) continue;
       slot.group.updateWorldMatrix(true, false);
       const hit = screenToPlane(p, slot.group.getWorldPosition(new THREE.Vector3()).z, camera);
       if (!hit) continue;
@@ -303,4 +336,22 @@ function drawOnTop(root: THREE.Object3D, order: number) {
     const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
     if (mat) for (const m of Array.isArray(mat) ? mat : [mat]) m.depthTest = false;
   });
+}
+
+/**
+ * 母版元素垫在最底下：比效果内容先画（renderOrder 是负的），打开深度测试、不写深度，
+ * 所以效果里在舞台平面前面的东西（标题、卡片、产品）都盖在它上面，和 PowerPoint 母版一样在最底层。
+ */
+function drawUnder(root: THREE.Object3D, order: number) {
+  root.traverse((o) => {
+    o.renderOrder = order;
+    const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (mat) for (const m of Array.isArray(mat) ? mat : [mat]) { m.depthTest = true; m.depthWrite = false; }
+  });
+}
+
+/** 按元素种类（母版元素还是页面元素）和叠放位置设好画的顺序 */
+function paintOrder(root: THREE.Object3D, id: string, index: number) {
+  if (isMasterObjectId(id)) drawUnder(root, MASTER_ORDER_BASE + index);
+  else drawOnTop(root, RENDER_ORDER_BASE + index);
 }

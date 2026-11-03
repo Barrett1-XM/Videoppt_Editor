@@ -1,10 +1,15 @@
 import type { Presentation, Slide, SlideObject } from '../model/types';
 import { routeConnectors } from '../objects/connector';
+import { isMasterSlideId, mapMaster } from '../master/master';
 
 /** 命令共用的小工具。都保持"没变化就返回原对象"，这样空操作不会进撤销历史。 */
 
-/** 修改一页；fn 返回原对象表示没变化 */
+/**
+ * 修改一页；fn 返回原对象表示没变化。
+ * id 是母版（MASTER_SLIDE_ID）时改的是母版：母版视图里的插入、拖动、对齐……都经过这里写回母版。
+ */
 export function mapSlide(doc: Presentation, id: string, fn: (s: Slide) => Slide): Presentation {
+  if (isMasterSlideId(id)) return mapMaster(doc, fn);
   let changed = false;
   const slides = doc.slides.map((s) => {
     if (s.id !== id) return s;
@@ -17,6 +22,7 @@ export function mapSlide(doc: Presentation, id: string, fn: (s: Slide) => Slide)
 
 /** 修改若干页（ids 里的页）；fn 返回原对象表示没变化 */
 export function mapSlides(doc: Presentation, ids: readonly string[], fn: (s: Slide) => Slide): Presentation {
+  if (ids.some(isMasterSlideId)) doc = mapMaster(doc, fn);
   const want = new Set(ids);
   let changed = false;
   const slides = doc.slides.map((s) => {

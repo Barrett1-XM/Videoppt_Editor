@@ -1,4 +1,5 @@
 import type { Presentation, Slide } from './types';
+import { isMasterSlideId, masterSlide } from '../master/master';
 
 /** 只读查询：从文档里算出派生信息。纯函数。 */
 
@@ -7,8 +8,9 @@ export const totalDuration = (p: Presentation) => p.slides.reduce((n, s) => n + 
 export const indexOfSlide = (p: Presentation, id: string | null | undefined) =>
   id ? p.slides.findIndex((s) => s.id === id) : -1;
 
+/** 按 id 找页面；母版的 id（MASTER_SLIDE_ID）找到的是母版的虚拟页面（见 core/master） */
 export const findSlide = (p: Presentation, id: string | null | undefined): Slide | undefined =>
-  id ? p.slides.find((s) => s.id === id) : undefined;
+  !id ? undefined : isMasterSlideId(id) ? masterSlide(p) : p.slides.find((s) => s.id === id);
 
 /**
  * 从第 from 页往 d 方向（1 往后、-1 往前）走，第一张没隐藏的页；没有了返回 -1。

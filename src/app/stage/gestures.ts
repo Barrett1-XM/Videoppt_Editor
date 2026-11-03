@@ -1,6 +1,7 @@
 import type { ScreenPoint, ScreenRect, SlideView } from '../../engine';
 import type { ConnectorSide, LineAttachment, Slide, SlideObject } from '../../core/model/types';
 import type { EditorStore } from '../../core/store/EditorStore';
+import { findSlide } from '../../core/model/queries';
 import { replaceObjects, setElementLayout, setItemPositions, updateObject } from '../../core/commands';
 import { collectTargets, resolveLayout, snapRect, type SnapTargets, type SpacingHint } from '../../core/layout';
 import {
@@ -227,7 +228,7 @@ export function lineEndGesture(ctx: GestureContext, id: string, end: 0 | 1): Ges
       }
       const step = mods.shift ? ANGLE_STEP : undefined;
       // 从不动的一端量到鼠标；拖的是起点时方向正好反过来，角度转回 180°。另一端如果接着元素，就从它现在的位置量
-      const current = findObject(ctx.store.getState().doc.slides.find((s) => s.id === ctx.slide.id)!, id);
+      const current = findObject(findSlide(ctx.store.getState().doc, ctx.slide.id) ?? ctx.slide, id);
       const anchor = current?.kind === 'line' && current[end === 0 ? 'to' : 'from'] ? lineEnds(current)[1 - end] : fixed;
       const l = lineFromEnds(anchor, pointer, step);
       const rotation = end === 1 ? l.rotation : l.rotation + 180;

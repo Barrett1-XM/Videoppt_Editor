@@ -120,3 +120,15 @@
 }
 .sorter-card.drop-before::before { left: -9px; }
 .sorter-card.drop-after::after { right: -9px; }
+
+/* 母版视图的左栏：母版缩略图、用法说明、几页套上母版的样子 */
+.master-help {
+  margin: var(--space-1) 0 var(--space-2) 26px; padding: var(--space-3); border-radius: var(--radius-md);
+  background: var(--color-surface-hover); font-size: var(--text-xs); line-height: 1.6; color: var(--color-text-secondary);
+}
+.master-help p { margin: 0 0 var(--space-2); color: var(--color-text); }
+.master-help ul { margin: 0; padding-left: 1.2em; }
+.master-preview-title { margin: var(--space-2) 0 0 26px; font-size: var(--text-2xs); font-weight: var(--weight-medium); color: var(--color-text-tertiary); letter-spacing: .04em; }
+.master-preview { margin-left: 26px; }
+.master-preview .thumb { opacity: .9; }
+.status-master { display: inline-flex; align-items: center; gap: 6px; color: var(--color-accent-text); font-weight: var(--weight-medium); }

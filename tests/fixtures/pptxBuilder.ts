@@ -31,6 +31,8 @@ export interface FixtureOptions {
   files?: Record<string, Uint8Array | string>;
   /** 母版上的装饰形状 */
   masterShapes?: string;
+  /** 母版用的图片（关系 rIdImg → ../media/master1.png） */
+  masterImage?: Uint8Array;
 }
 
 const rels = (list: [string, string, string][]) =>
@@ -102,7 +104,14 @@ export function buildPptx(slides: FixtureSlide[], o: FixtureOptions = {}): Uint8
     },
     { path: 'ppt/_rels/presentation.xml.rels', data: rels([['rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'], ...slides.map((_, i): [string, string, string] => [`rId${i + 10}`, 'slide', `slides/slide${i + 1}.xml`])]) },
     { path: 'ppt/slideMasters/slideMaster1.xml', data: master(o.masterShapes ?? '') },
-    { path: 'ppt/slideMasters/_rels/slideMaster1.xml.rels', data: rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ['rId2', 'theme', '../theme/theme1.xml']]) },
+    {
+      path: 'ppt/slideMasters/_rels/slideMaster1.xml.rels',
+      data: rels([
+        ['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'],
+        ['rId2', 'theme', '../theme/theme1.xml'],
+        ...(o.masterImage ? [['rIdImg', 'image', '../media/master1.png'] as [string, string, string]] : []),
+      ]),
+    },
     { path: 'ppt/slideLayouts/slideLayout1.xml', data: LAYOUT },
     { path: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels', data: rels([['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']]) },
     { path: 'ppt/theme/theme1.xml', data: THEME },
@@ -117,6 +126,7 @@ export function buildPptx(slides: FixtureSlide[], o: FixtureOptions = {}): Uint8
     for (const [id, [type, target]] of Object.entries(s.rels ?? {})) list.push([id, type, target]);
     entries.push({ path: `ppt/slides/slide${n}.xml`, data: slideXml(s) }, { path: `ppt/slides/_rels/slide${n}.xml.rels`, data: rels(list) });
   });
+  if (o.masterImage) entries.push({ path: 'ppt/media/master1.png', data: o.masterImage });
   for (const [p, data] of Object.entries(o.files ?? {})) entries.push({ path: p, data });
   return zip(entries);
 }

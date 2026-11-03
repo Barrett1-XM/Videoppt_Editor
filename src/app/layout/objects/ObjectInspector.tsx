@@ -20,6 +20,7 @@ import { ModelSection, VideoSection } from './MediaSection';
 import { ItemBuilds } from '../builds/ItemBuilds';
 import { BuildsSection } from '../builds/BuildsSection';
 import { StepByStepObjects } from '../builds/StepByStepObjects';
+import { isMasterSlideId } from '../../../core/master';
 
 const OBJECT_TABS = [
   { id: 'format', label: '格式' },
@@ -43,7 +44,11 @@ export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide
   const single = objects.length === 1 && selection.length === 1 ? first : undefined;
   const texts = textTargets(slide, selection).filter(showsText);
   const item = single && slideItems(slide).find((i) => i.ref === selection[0]);
-  const [tab, setTab] = useStoredTab<ObjectTab>('object', OBJECT_TAB_IDS, 'format');
+  const [stored, setTab] = useStoredTab<ObjectTab>('object', OBJECT_TAB_IDS, 'format');
+  // 母版元素没有动画（每一页上都是静止的底图），母版视图里不显示动画标签
+  const master = isMasterSlideId(slide.id);
+  const tabs = master ? OBJECT_TABS.filter((t) => t.id !== 'motion') : OBJECT_TABS;
+  const tab = master && stored === 'motion' ? 'format' : stored;
 
   return (
     <div className="inspector" {...{ [TEXT_TOOLS_ATTR]: '' }}>
@@ -56,7 +61,7 @@ export function ObjectInspector({ slide, styled }: { slide: Slide; styled: Slide
             <button className="btn small ghost" onClick={() => store.setSelection([])} title="取消选择（Esc），回到页面设置">页面设置</button>
           </span>
         </div>
-        <Tabs className="inspector-tabs" label="元素设置" tabs={OBJECT_TABS} value={tab} onChange={setTab} />
+        <Tabs className="inspector-tabs" label="元素设置" tabs={tabs} value={tab} onChange={setTab} />
       </div>
 
       {tab === 'format' && (

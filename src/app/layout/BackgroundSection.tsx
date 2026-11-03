@@ -1,3 +1,4 @@
+import { isMasterSlideId } from '../../core/master';
 import type { Slide, SlideBackground } from '../../core/model/types';
 import { setSlideBackground } from '../../core/commands';
 import { BACKGROUND_DIM_DEFAULT, BACKGROUND_DIM_MAX, defaultBackground } from '../../core/background';
@@ -34,7 +35,8 @@ export function BackgroundSection({ slide }: { slide: Slide }) {
     set(bg?.kind === 'image' ? { ...bg, src } : keepDecor({ kind: 'image', src, dim: BACKGROUND_DIM_DEFAULT }));
   };
 
-  const others = doc.slides.filter((s) => s.id !== slide.id);
+  // 母版的背景本来就用在每一页上，不需要"应用到全部"
+  const others = isMasterSlideId(slide.id) ? [] : doc.slides.filter((s) => s.id !== slide.id);
   const applyToAll = () => store.dispatch(setSlideBackground(doc.slides.map((s) => s.id), bg));
 
   const chip = (on: boolean, label: string, onClick?: () => void) => (

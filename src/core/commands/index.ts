@@ -10,3 +10,4 @@ export * from './builds';
 export * from './stagify';
 export * from './sections';
 export * from './guides';
+export * from './brand';

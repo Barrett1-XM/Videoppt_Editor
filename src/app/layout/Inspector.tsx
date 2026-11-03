@@ -23,6 +23,8 @@ import { CameraSection } from './CameraSection';
 import { TransitionSection } from './TransitionSection';
 import { BackgroundSection } from './BackgroundSection';
 import { FooterSection } from './FooterSection';
+import { MasterInspector, PageMasterSection } from './MasterInspector';
+import { isMasterSlideId } from '../../core/master';
 import { BuildsSection } from './builds/BuildsSection';
 import { ItemBuilds } from './builds/ItemBuilds';
 
@@ -36,7 +38,7 @@ const PAGE_TAB_IDS = PAGE_TABS.map((t) => t.id);
 
 /**
  * 右侧属性面板。选中了自由元素时是格式面板（ObjectInspector）；否则是这一页的设置，分三个标签：
- * 设计（页面类型、版式、内容、本页风格、背景、页码页脚）| 动画（点击动画、转场、镜头、时长）| 图层。
+ * 设计（页面类型、版式、内容、本页风格、背景、页码页脚、母版）| 动画（点击动画、转场、镜头、时长）| 图层。
  * 选中了效果元素（标题、卡片……）时，设计的最上面是它的位置大小，动画的最上面是它的入场动画和点击动画。
  */
 export function Inspector() {
@@ -49,6 +51,7 @@ export function Inspector() {
   const index = indexOfSlide(doc, slide.id);
 
   if (hasObjects) return <ObjectInspector slide={slide} styled={styled} />;
+  if (isMasterSlideId(slide.id)) return <MasterInspector />;
 
   return (
     <div className="inspector">
@@ -68,6 +71,7 @@ export function Inspector() {
           <PageLook slide={slide} />
           <BackgroundSection slide={slide} />
           <FooterSection slide={slide} first={index === 0} />
+          <PageMasterSection slideId={slide.id} hideMaster={slide.hideMaster} />
         </>
       )}
 

@@ -19,7 +19,9 @@ import { normalizeBuilds } from '../builds/normalize';
 import { objectRef } from '../objects/items';
 import { TemplateCatalog } from '../templates/catalog';
 import { normalizeFontId, normalizeLookId } from '../looks/catalog';
-import type { Presentation, Slide, Theme } from './types';
+import { normalizeBrand } from '../brand/brand';
+import { MASTER_MAX_OBJECTS } from '../master/master';
+import type { Presentation, Slide, SlideMaster, SlideObject, Theme } from './types';
 import { SCHEMA_VERSION } from './types';
 import { createId } from './ids';
 
@@ -81,6 +83,7 @@ export function normalizePresentation(p: Presentation): Presentation {
     if (notes) slide.notes = notes;
     if (s.hideFooter === true) slide.hideFooter = true;
     if (s.hidden === true) slide.hidden = true;
+    if (s.hideMaster === true) slide.hideMaster = true;
     // 点击动画只能指向这一页可能有的东西：效果的元素，或者这一页的自由元素
     const builds = normalizeBuilds(s.builds, new Set([...keys, ...(slide.objects ?? []).map((o) => objectRef(o.id))]));
     if (builds) slide.builds = builds;
@@ -105,5 +108,25 @@ export function normalizePresentation(p: Presentation): Presentation {
   if (sections) doc.sections = sections;
   const guides = normalizeGuides(p.guides);
   if (guides) doc.guides = guides;
+  const brand = normalizeBrand(p.brand);
+  if (brand) doc.brand = brand;
+  const master = normalizeMaster(p.master);
+  if (master) doc.master = master;
   return doc;
+}
+
+/** 母版：元素和页面上的一样规范化，但没有入场动画；什么都没有时去掉 */
+export function normalizeMaster(raw: unknown): SlideMaster | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const objects = normalizeObjects(r.objects)?.slice(0, MASTER_MAX_OBJECTS).map((o) => {
+    if (!o.motion) return o;
+    const { motion: _m, ...rest } = o;
+    return rest as SlideObject;
+  });
+  const master: SlideMaster = {};
+  if (objects?.length) master.objects = routeConnectors(objects);
+  const background = normalizeBackground(r.background);
+  if (background) master.background = background;
+  return master.objects || master.background ? master : undefined;
 }

@@ -4,6 +4,7 @@ import type {
   TextObject, TextStyle, VideoObject,
 } from '../model/types';
 import { createId } from '../model/ids';
+import { findSlide } from '../model/queries';
 import { mapSlide, withObjects } from './helpers';
 import { cloneObjects } from '../objects/factory';
 import { MAX_OBJECTS, dissolveLoneGroups, normalizeObject } from '../objects/normalize';
@@ -56,7 +57,7 @@ export function insertObjects(slideId: string, objects: SlideObject[], label = '
     label,
     run: (doc) => mapObjects(doc, slideId, (list) => (valid.length && list.length + valid.length <= MAX_OBJECTS ? [...list, ...valid] : list)),
     selectItems: (after) => {
-      const slide = after.slides.find((s) => s.id === slideId);
+      const slide = findSlide(after, slideId);
       return valid.filter((o) => slide?.objects?.some((x) => x.id === o.id)).map((o) => objectRef(o.id));
     },
   };
