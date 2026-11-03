@@ -11,3 +11,10 @@
   font-size: var(--text-xs); color: var(--color-text-tertiary);
 }
 .status-btn:hover { background: var(--color-chrome-hover); color: var(--color-text); }
+.status-btn.icon { margin-right: 0; padding: 0 5px; min-width: 22px; justify-content: center; font-size: var(--text-sm); }
+.status-btn.on { color: var(--color-accent-text); background: var(--color-accent-soft); }
+.status-sep { width: 1px; height: 14px; background: var(--color-chrome-border); }
+.status-views, .status-zoom { display: inline-flex; align-items: center; gap: 2px; }
+.status-zoom { gap: 4px; margin-left: calc(-1 * var(--space-3)); }
+.zoom-slider { width: 96px; height: 14px; }
+.zoom-value { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }

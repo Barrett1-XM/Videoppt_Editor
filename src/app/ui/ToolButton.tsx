@@ -20,19 +20,26 @@ export function ToolFace({ icon, label, menu, mark }: { icon: IconName; label: s
   );
 }
 
-/** 功能区里直接执行的按钮（没有下拉面板）。有下拉面板的用 Popover，triggerClass 传 "tool"，内容用 ToolFace。 */
-export function ToolButton({ icon, label, title, onClick, tone, mark }: {
+/**
+ * 功能区里直接执行的按钮（没有下拉面板）。有下拉面板的用 Popover，triggerClass 传 "tool"，内容用 ToolFace。
+ * active：开关类按钮处于打开状态（例如标尺、格式刷）；onDoubleClick：双击另有含义（格式刷双击连着刷）。
+ */
+export function ToolButton({ icon, label, title, onClick, onDoubleClick, tone, mark, active, disabled }: {
   icon: IconName;
   label: string;
   /** 鼠标悬停时的说明，缺省用 label */
   title?: string;
   onClick: () => void;
+  onDoubleClick?: () => void;
   /** accent：突出显示（例如"AI 生成"） */
   tone?: 'accent';
   mark?: ReactNode;
+  active?: boolean;
+  disabled?: boolean;
 }) {
   return (
-    <button type="button" className={'tool' + (tone ? ' ' + tone : '')} title={title ?? label} onClick={onClick}>
+    <button type="button" className={'tool' + (tone ? ' ' + tone : '') + (active ? ' pressed' : '')} title={title ?? label}
+      aria-pressed={active === undefined ? undefined : active} disabled={disabled} onClick={onClick} onDoubleClick={onDoubleClick}>
       <ToolFace icon={icon} label={label} mark={mark} />
     </button>
   );

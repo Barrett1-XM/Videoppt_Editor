@@ -3,7 +3,7 @@ import type { CameraSpec, SlideBackground, TransitionSpec } from '../model/types
 import { normalizeCamera } from '../camera/camera';
 import { normalizeTransition } from '../transitions/catalog';
 import { normalizeBackground } from '../background/background';
-import { mapSlide, withSlideMap } from './helpers';
+import { mapSlide, mapSlides, withSlideMap } from './helpers';
 
 /** 页面的镜头、转场、背景命令。传 undefined 表示恢复默认（效果自带的镜头 / 模板的默认 / 黑场）。 */
 
@@ -32,6 +32,15 @@ export function setSlideTransition(id: string, transition: TransitionSpec | unde
         const next = transition ? normalizeTransition(transition) : undefined;
         return same(next, s.transition) ? s : withSlideMap(s, 'transition', next);
       }),
+  };
+}
+
+/** 一次给若干页设同一个转场（页面浏览里批量设置）；undefined = 恢复默认 */
+export function setSlidesTransition(ids: readonly string[], transition: TransitionSpec | undefined): Command {
+  const next = transition ? normalizeTransition(transition) : undefined;
+  return {
+    label: '修改转场',
+    run: (doc) => mapSlides(doc, ids, (s) => (same(next, s.transition) ? s : withSlideMap(s, 'transition', next))),
   };
 }
 

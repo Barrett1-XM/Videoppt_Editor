@@ -8,7 +8,8 @@ import { resolveVariant } from '../effects/types';
 import { normalizeLookId } from '../looks/catalog';
 import { indexOfSlide } from '../model/queries';
 import { normalizeNotes } from '../model/notes';
-import { mapSlide, withSlideMap } from './helpers';
+import { mapSlide, mapSlides, withSlideMap } from './helpers';
+import { normalizeSections, reconcileSections, withSections } from '../sections/sections';
 
 /** 所有"页面"相关的编辑命令。每个函数返回一个 Command，纯数据，可测试。 */
 
@@ -77,17 +78,50 @@ export function duplicateSlide(id: string, o: { morph?: boolean } = {}): Command
 }
 
 export function removeSlide(id: string): Command {
+  return removeSlides([id]);
+}
+
+/**
+ * 删除若干页（至少保留一页：全选删除时留下第一页）。被删的页是某一节的第一页时，这一节从它的下一页开始。
+ * 删完选中原来位置上的那一页。
+ */
+export function removeSlides(ids: readonly string[]): Command {
+  const gone = new Set(ids);
   return {
-    label: '删除页面',
+    label: ids.length > 1 ? `删除 ${ids.length} 页` : '删除页面',
     run: (doc) => {
-      if (doc.slides.length <= 1) return doc; // 至少保留一页
-      const slides = doc.slides.filter((s) => s.id !== id);
-      return slides.length === doc.slides.length ? doc : { ...doc, slides };
+      let slides = doc.slides.filter((s) => !gone.has(s.id));
+      if (slides.length === doc.slides.length) return doc;
+      if (!slides.length) {
+        if (doc.slides.length === 1) return doc;
+        slides = [doc.slides[0]];
+      }
+      return withSections(doc, slides, reconcileSections(doc, slides));
     },
     select: (after, before) => {
-      const i = indexOfSlide(before, id);
-      return after.slides[Math.min(i, after.slides.length - 1)]?.id ?? null;
+      const i = before.slides.findIndex((s) => gone.has(s.id));
+      return after.slides[Math.min(Math.max(0, i), after.slides.length - 1)]?.id ?? null;
     },
+  };
+}
+
+/** 复制若干页：每页的副本紧跟在它后面，选中第一份副本 */
+export function duplicateSlides(ids: readonly string[]): Command {
+  const want = new Set(ids);
+  let first: string | null = null;
+  return {
+    label: ids.length > 1 ? `复制 ${ids.length} 页` : '复制页面',
+    run: (doc) => {
+      first = null;
+      const slides = doc.slides.flatMap((s) => {
+        if (!want.has(s.id)) return [s];
+        const copy = cloneSlide(s);
+        first ??= copy.id;
+        return [s, copy];
+      });
+      return slides.length === doc.slides.length ? doc : { ...doc, slides };
+    },
+    select: () => first,
   };
 }
 
@@ -102,9 +136,74 @@ export function moveSlide(id: string, toIndex: number): Command {
       const slides = [...doc.slides];
       const [m] = slides.splice(from, 1);
       slides.splice(to, 0, m);
-      return { ...doc, slides };
+      return withSections(doc, slides, reconcileSections(doc, slides, new Set([id])));
     },
     select: () => id,
+  };
+}
+
+/**
+ * 把若干页（保持它们原来的先后）挪到 before 这一页前面（null = 最后面），拖动排序用。
+ * before 也在被挪的页里时，放到它后面第一页不被挪的页前面。挪过去的页归到落点前面那一页所在的节；
+ * 给了 section 时归到这一节（拖到某一节第一页的前面：放进这一节的开头，而不是上一节的末尾）。
+ */
+export function moveSlides(ids: readonly string[], before: string | null, o: { section?: string } = {}): Command {
+  const moving = new Set(ids);
+  return {
+    label: ids.length > 1 ? `移动 ${ids.length} 页` : '移动页面',
+    run: (doc) => {
+      const picked = doc.slides.filter((s) => moving.has(s.id));
+      if (!picked.length) return doc;
+      const rest = doc.slides.filter((s) => !moving.has(s.id));
+      let anchor = before;
+      if (anchor && moving.has(anchor)) {
+        const i = indexOfSlide(doc, anchor);
+        anchor = doc.slides.slice(i).find((s) => !moving.has(s.id))?.id ?? null;
+      }
+      const at = anchor ? rest.findIndex((s) => s.id === anchor) : rest.length;
+      const slides = [...rest.slice(0, at < 0 ? rest.length : at), ...picked, ...rest.slice(at < 0 ? rest.length : at)];
+      let sections = reconcileSections(doc, slides, moving);
+      // 落点正好是指定的那一节的开头：挪过来的页成为这一节的开头
+      if (o.section && anchor && sections?.some((x) => x.id === o.section && x.start === anchor)) {
+        sections = normalizeSections(sections.map((x) => (x.id === o.section ? { ...x, start: picked[0].id } : x)), slides);
+      }
+      if (slides.every((s, i) => s === doc.slides[i]) && JSON.stringify(sections) === JSON.stringify(doc.sections)) return doc;
+      return withSections(doc, slides, sections);
+    },
+  };
+}
+
+/** 隐藏或取消隐藏若干页（放映、导出视频时跳过隐藏的页） */
+export function setSlidesHidden(ids: readonly string[], hidden: boolean): Command {
+  return {
+    label: hidden ? '隐藏页面' : '取消隐藏页面',
+    run: (doc) => mapSlides(doc, ids, (s) => {
+      if (!!s.hidden === hidden) return s;
+      if (hidden) return { ...s, hidden: true };
+      const { hidden: _old, ...rest } = s;
+      return rest;
+    }),
+  };
+}
+
+/** 一次改若干页的时长 */
+export function setSlidesDuration(ids: readonly string[], duration: number): Command {
+  return {
+    label: '修改时长',
+    run: (doc) => mapSlides(doc, ids, (s) => (s.duration === duration ? s : { ...s, duration })),
+  };
+}
+
+/** 一次改若干页的画面风格；undefined = 跟随整份演示 */
+export function setSlidesLook(ids: readonly string[], look: string | undefined): Command {
+  const next = normalizeLookId(look);
+  return {
+    label: '修改页面风格',
+    run: (doc) => mapSlides(doc, ids, (s) => {
+      if (next === s.look) return s;
+      const { look: _old, ...rest } = s;
+      return next ? { ...rest, look: next } : rest;
+    }),
   };
 }
 

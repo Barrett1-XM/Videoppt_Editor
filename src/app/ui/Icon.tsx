@@ -114,6 +114,14 @@ const ICONS = {
   eraser: <><path d="m7 21-4.3-4.3a1.5 1.5 0 0 1 0-2.1L13.4 3.9a1.5 1.5 0 0 1 2.1 0l4.6 4.6a1.5 1.5 0 0 1 0 2.1L10.5 20.2" /><path d="M7 21h14M8.5 9.5l6 6" /></>,
   grid: <><rect x="3" y="3" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" /></>,
   screenOff: <><rect x="2" y="3" width="20" height="14" rx="2" fill="currentColor" fillOpacity=".3" /><path d="M8 21h8M12 17v4" /></>,
+  brush: <><path d="M14 4.5 19.5 10l-6 6L8 10.5z" /><path d="m8 10.5-2.6 2.6a2 2 0 0 0 0 2.8l.2.2-2.1 3.4 3.4-2.1.2.2a2 2 0 0 0 2.8 0L12.5 15M16.5 2.5l5 5" /></>,
+  ruler: <><rect x="2.5" y="7" width="19" height="10" rx="1.5" /><path d="M6.5 7v3.5M10.5 7v2.5M14.5 7v3.5M18.5 7v2.5" /></>,
+  gridLines: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M15 3v18M3 9h18M3 15h18" /></>,
+  guides: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M3 14h18" strokeDasharray="2 2.5" /></>,
+  eyedropper: <><path d="m14.5 6.5 3 3M20.3 3.7a2.4 2.4 0 0 0-3.4 0L14 6.6l3.4 3.4 2.9-2.9a2.4 2.4 0 0 0 0-3.4z" /><path d="M15.7 8.3 6.5 17.5 4 20l-.5-.5L6 17l9.2-9.2" /></>,
+  fitScreen: <><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" /></>,
+  sorter: <><rect x="3" y="4" width="5" height="3.5" rx="1" /><rect x="9.5" y="4" width="5" height="3.5" rx="1" /><rect x="16" y="4" width="5" height="3.5" rx="1" /><rect x="3" y="10.5" width="5" height="3.5" rx="1" /><rect x="9.5" y="10.5" width="5" height="3.5" rx="1" /><rect x="3" y="17" width="5" height="3.5" rx="1" /></>,
+  section: <><path d="M4 6h16M4 12h10M4 18h10" /><path d="M17 15l3 3-3 3" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

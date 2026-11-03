@@ -30,6 +30,10 @@ import { useSlideAspect } from './state/useSlideAspect';
 import { Presenter } from './presenter/Presenter';
 import { PresenterConsole } from './presenter/PresenterConsole';
 import type { PresentMode } from './layout/PresentButton';
+import { SlideSorter } from './layout/SlideSorter';
+import { FindPanel } from './dialogs/FindPanel';
+import { findPanel, useFindPanel } from './state/findPanel';
+import { useViewPrefs } from './state/viewPrefs';
 
 /** 应用外壳：只负责布局和对话框开关，具体功能都在各自的组件里 */
 export function App() {
@@ -37,6 +41,8 @@ export function App() {
   const doc = useDocument();
   const slide = useSelectedSlide();
   useSlideAspect(doc.aspect);
+  const { view } = useViewPrefs();
+  const find = useFindPanel();
   const [dialog, setDialog] = useState<DialogName | null>(null);
   // 从别的对话框里打开"AI 设置"时，设置完回到原来的对话框
   const current = useRef<DialogName | null>(null);
@@ -56,6 +62,7 @@ export function App() {
     present,
     saveProject: () => { saveProjectFile(store.getState().doc).catch(() => {}); },
     showShortcuts: () => setDialog('shortcuts'),
+    find: (replace) => findPanel.open(replace),
   }, dialog === null && show === null);
   useClipboard(dialog === null && show === null);
 
@@ -63,14 +70,21 @@ export function App() {
     <div className="app">
       <TitleBar onPresent={present} />
       <Ribbon />
-      <main className="workspace">
-        <SlidePanel onAdd={() => setDialog('add')} />
-        <section className="center">
-          <Stage doc={doc} index={Math.max(0, indexOfSlide(doc, slide.id))} />
-          <NotesPane slide={slide} />
-        </section>
-        <aside className="side"><Inspector /></aside>
-      </main>
+      {view === 'sorter' ? (
+        <main className="workspace sorter-view">
+          <SlideSorter onPresent={(start) => setShow({ start, console: false })} />
+        </main>
+      ) : (
+        <main className="workspace">
+          <SlidePanel onAdd={() => setDialog('add')} />
+          <section className="center">
+            <Stage doc={doc} index={Math.max(0, indexOfSlide(doc, slide.id))} />
+            <NotesPane slide={slide} />
+          </section>
+          <aside className="side"><Inspector /></aside>
+        </main>
+      )}
+      {find && show === null && <FindPanel state={find} />}
       <StatusBar />
 
       {dialog === 'add' && (

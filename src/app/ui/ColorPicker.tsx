@@ -3,6 +3,8 @@ import type { ColorValue, Slide } from '../../core/model/types';
 import { PRESET_COLORS, THEME_COLORS, isHexColor } from '../../core/objects';
 import { useSlideLook } from '../state/useSlideLook';
 import { recentColors, useRecentColors } from '../state/recentColors';
+import { pickColorFromScreen } from '../state/eyedropper';
+import { Icon } from './Icon';
 import { useDismiss } from './useDismiss';
 
 /** 颜色可以是具体色值、风格颜色名，有的地方还可以"无"（不填充） */
@@ -11,6 +13,7 @@ export type ColorChoice = ColorValue | 'none';
 /**
  * 颜色选择：风格颜色（跟着画面风格、主题色变）、常用色、最近用过的颜色、自定义。
  * 风格颜色按当前页的风格显示真实颜色。拖动自定义颜色时 live 为 true（调用方合并成一步撤销），松手时 onCommit。
+ * "取色器"从屏幕（或画布）上吸一个颜色，比如让文字和图片里的颜色一致。
  */
 export function ColorPicker({ label, value, slide, allowNone, onChange, onCommit }: {
   label: string;
@@ -31,6 +34,14 @@ export function ColorPicker({ label, value, slide, allowNone, onChange, onCommit
     onChange(v);
     onCommit?.();
     setOpen(false);
+  };
+  const eyedrop = async () => {
+    setOpen(false);
+    const hex = await pickColorFromScreen();
+    if (!hex) return;
+    recentColors.add(hex);
+    onChange(hex);
+    onCommit?.();
   };
   const swatch = (v: ColorChoice, title: string, extra = '') => (
     <button key={v} type="button" className={'swatch' + extra + (v === value ? ' on' : '')} title={title} aria-label={title}
@@ -58,8 +69,13 @@ export function ColorPicker({ label, value, slide, allowNone, onChange, onCommit
               <div className="swatches">{recent.map((c) => swatch(c, c))}</div>
             </>
           )}
-          <CustomColor value={isHexColor(shown) ? shown : '#ffffff'} onInput={(v) => onChange(v, true)}
-            onDone={(v) => { recentColors.add(v); onCommit?.(); }} />
+          <div className="color-panel-foot">
+            <CustomColor value={isHexColor(shown) ? shown : '#ffffff'} onInput={(v) => onChange(v, true)}
+              onDone={(v) => { recentColors.add(v); onCommit?.(); }} />
+            <button type="button" className="btn small ghost eyedropper-btn" title="取色器：从画面上吸一个颜色" onClick={() => void eyedrop()}>
+              <Icon name="eyedropper" size={14} />取色
+            </button>
+          </div>
         </div>
       )}
     </div>

@@ -11,3 +11,4 @@ export * from './chart';
 export * from './image';
 export * from './diagram';
 export * from './connector';
+export * from './format';

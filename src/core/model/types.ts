@@ -52,6 +52,8 @@ export interface Slide {
    * 和 motions 的区别：motions 是翻到这一页时自动播的入场，builds 等演讲人点击。没有 = 这一页没有点击动画。
    */
   builds?: Build[];
+  /** 隐藏的页（v1.15 起）：放映、导出视频时跳过，编辑时照常显示（缩略图变淡）。没有 = 不隐藏 */
+  hidden?: true;
 }
 
 /**
@@ -548,6 +550,28 @@ export interface Presentation {
   footer?: DeckFooter;
   /** 画面比例（v1.11 起）。没有 = 16:9；规则见 core/layout/aspect.ts */
   aspect?: AspectId;
+  /**
+   * 分节（v1.15 起）：把页面分成几段（开场、产品、价格……），页面列表里按节折叠、整节移动。
+   * 按页面顺序排列，每节从 start 这一页开始，到下一节开始之前结束；第一节总是从第一页开始。没有 = 不分节。规则见 core/sections。
+   */
+  sections?: Section[];
+  /** 参考线（v1.15 起）：从标尺上拖出来的对齐线，每页都有，拖动元素时会吸附。没有 = 没有参考线 */
+  guides?: Guide[];
+}
+
+/** 一节 */
+export interface Section {
+  id: string;
+  name: string;
+  /** 这一节第一页的 id */
+  start: string;
+}
+
+/** 一条参考线：axis = 'x' 是竖线（位置是 x），'y' 是横线（位置是 y）。舞台坐标，和自由元素一样 */
+export interface Guide {
+  id: string;
+  axis: 'x' | 'y';
+  at: number;
 }
 
 /** 画面比例 */

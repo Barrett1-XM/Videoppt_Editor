@@ -116,6 +116,21 @@ export class Engine {
     return [fromBoxes, toBoxes];
   }
 
+  /**
+   * 读画布上一点的颜色（u、v 是 0~1 的画面坐标，v 向下），返回 #rrggbb。
+   * 画布没有保留绘图缓冲，所以只在刚画完一帧、还在同一个任务里时读得到（Stage 的 onFrame 回调里）。
+   */
+  samplePixel(u: number, v: number): string {
+    const gl = this.renderer.getContext();
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    const x = Math.min(w - 1, Math.max(0, Math.floor(u * w)));
+    const y = Math.min(h - 1, Math.max(0, Math.floor((1 - v) * h)));
+    const px = new Uint8Array(4);
+    this.renderer.setRenderTarget(null);
+    gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return '#' + [px[0], px[1], px[2]].map((c) => c.toString(16).padStart(2, '0')).join('');
+  }
+
   dispose() {
     for (const v of this.views) v.dispose();
     this.compositor.dispose();

@@ -3,6 +3,24 @@
 版本号规则：大功能加第二位（1.1 → 1.2），修问题加第三位（1.1.0 → 1.1.1）。
 每次合进 main 并发版时，在 main 上打 `vX.Y.Z` 标签。
 
+## v1.15.0（2026-11-03）
+
+- 文档模型（结构仍是 v7，新增可选字段）：`Slide.hidden?: true`；`Presentation.sections?: Section[]`（`Section { id, name, start }`，一节从 `start` 那一页开始到下一节之前）；`Presentation.guides?: Guide[]`（`Guide { id, axis: x | y, at }`，舞台坐标）；`validate.ts` 规范化三者
+- 分节（`core/sections`，纯函数）：`normalizeSections`（去掉开始页不存在的、按页面顺序排、第一页之前补"默认节"）、`sectionRanges`、`sectionOfSlide`、`reconcileSections`（挪走、删掉一节的第一页时这一节从下一页开始，挪过来的页跟着前一页的节）、`withSections`
+- 命令：`removeSlides`（至少留一页）、`duplicateSlides`、`moveSlides(ids, before, { section? })`（多页保持先后、可以放进某一节开头）、`setSlidesHidden`、`setSlidesDuration`、`setSlidesLook`、`setSlidesTransition`；`addSection`、`renameSection`、`removeSection`、`removeSectionWithSlides`、`moveSection`；`addGuide`（同一条参考线的拖动合成一步撤销）、`moveGuide`、`removeGuide`、`clearGuides`；`pasteFormat(slideId, ids, format)`（跳过锁定的元素）；`removeSlide`、`moveSlide` 改为调用新的实现并维护分节；`helpers.mapSlides`
+- 参考线和网格（`core/layout/guides.ts`）：`guideToScreen` / `screenToGuide`（舞台坐标 ↔ 画面 0–1 坐标，跟着画面比例）、`guideTargets`、`gridLines(size, frame)`（从中心往两边排）、`mergeTargets`、`GRID_SIZES`、`MAX_GUIDES`；移动手势的吸附目标由 `GestureContext.snapBase` 传入（画面边缘和中线 + 参考线 + 网格）
+- 查找替换（`core/find`，纯函数）：`findAll(doc, query, { matchCase, wholeWord })` 按页面顺序查字段、列表条目、自由文本、表格格子、图示、图表标题、备注，返回带上下文的 `FindMatch`；`replaceMatch`（替换前重新核对原文）、`replaceAll`（一步撤销）；富文本用 `replaceRange` 保留替换处的格式
+- 格式刷（`core/objects/format.ts`）：`copyFormat`、`applyFormat`（按种类只刷用得上的方面，线条的描边刷到形状保留形状的线宽）、`formatApplies`
+- 查询：`nextShownIndex`（跳过隐藏页）、`withoutHidden`；放映（`presenter/show.ts`、演讲者视图的下一页）跳过隐藏页；`VideoExporter` 去掉隐藏页，`PdfExporter` 的 `hidden` 选项，`PptxExporter` 隐藏页写 `show="0"`；导出对话框显示隐藏页数和"隐藏的页也导出"
+- 引擎：`Engine.samplePixel(u, v)` 在刚画完一帧时读画布上一点的颜色
+- 应用：
+  - 状态：`state/viewPrefs.ts`（普通 / 页面浏览、缩放、标尺、网格及间距和吸附、参考线；开关记在本机，缩放和视图不记）、`state/formatPainter.ts`、`state/findPanel.ts`、`state/eyedropper.ts`（`pickColorFromScreen`：有 `EyeDropper` 用系统取色器，否则走画布取色；`toHex`）
+  - 画布：`Stage` 改为 外框 → 标尺 → 可滚动的视口 → 画面，缩放时保持鼠标或中心下的点不动，Ctrl + 滚轮缩放、空格或中键拖动平移，渲染宽度上限 3840；`stage/Ruler.tsx`（刻度、选中范围高亮、拖出参考线）、`stage/GuideLayer.tsx`（`useGuideDrag`、`GuideLayer`、`GridLayer`）、`stage/EyedropperLayer.tsx`（画布取色：十字光标、色块和色值、Esc 取消）；`SelectionOverlay` 的格式刷模式
+  - 页面：`layout/SlideSorter.tsx`（页面浏览：按节分组的网格、多选、拖动排序、批量工具条、右键菜单）、`layout/SectionHeader.tsx`（折叠、改名、节菜单；折叠状态两个视图共用）、`actions/slides.ts`（页面和节的右键菜单、新建节后马上改名）；`SlidePanel` 按节显示、隐藏按钮和右键菜单
+  - 其他：`dialogs/FindPanel.tsx`（浮在画布右上角的查找替换面板，结果列表跳转并选中）、`actions/formatPainter.ts`、`layout/ViewMenu.tsx`（网格和参考线）；功能区新增"编辑"（查找、替换、格式刷）和"视图"（页面浏览、标尺、网格）两组；状态栏显示当前节、隐藏标记、视图切换和缩放；`ColorPicker` 加"取色"；`ToolButton` 支持 `active`、`disabled`、`onDoubleClick`；新图标 brush、ruler、gridLines、guides、eyedropper、fitScreen、sorter、section；令牌 `--color-guide-line`、`--color-grid-line`、`--color-ruler-off`、`--color-canvas-sunken`
+  - 快捷键：Ctrl + F / Ctrl + H 查找替换，Ctrl + Shift + C / V 复制粘贴格式，Ctrl + = / - / 0 缩放，Shift + F9 网格，Alt + F9 参考线，Esc 先收起格式刷；快捷键一览新增"视图"组
+- 新增测试 17 个（分节 4、批量改页面和隐藏页 2、参考线和网格 2、查找替换 2、格式刷 3、隐藏页的放映和导出 2、拖进某一节 1、取色器 1），共 436 个
+
 ## v1.14.0（2026-11-03）
 
 - 导入 PowerPoint（`services/import/pptx`，不依赖第三方库）：`unzip.ts` 最小的 ZIP 读取（存储和 deflate，用浏览器的 `DecompressionStream`）；`xml.ts` 带命名空间的查询；`package.ts` 部件和关系表；`colors.ts` 主题色、`schemeClr` / `srgbClr` / `sysClr` 和亮度、色调、透明度修饰；`geometry.ts` 单位换算（`PageMapper`：EMU → 舞台，按画面比例居中）、`groupMap` 组合的子坐标、翻转和旋转，`nearestAspect`；`context.ts` 主题字体、母版、`ImportReport`（近似和跳过的项目按原因计数）；`placeholders.ts` 占位符继承（幻灯片 → 版式 → 母版）

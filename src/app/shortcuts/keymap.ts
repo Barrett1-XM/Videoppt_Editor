@@ -12,6 +12,9 @@ import { chartEditing } from '../state/chartEditing';
 import { imageCropping } from '../state/imageCropping';
 import type { PresentMode } from '../layout/PresentButton';
 import { clearSelectedCells, editTableCell, hasCellSelection } from '../actions/table';
+import { canPickFormat, copyFormatOfSelection, pasteFormatToSelection } from '../actions/formatPainter';
+import { formatPainter } from '../state/formatPainter';
+import { viewPrefs } from '../state/viewPrefs';
 
 /**
  * 快捷键表。所有快捷键集中在这里，方便以后做"快捷键设置"和帮助面板；按 PowerPoint / WPS 的习惯设置。
@@ -24,11 +27,13 @@ export interface UiActions {
   saveProject(): void;
   /** 打开"快捷键一览" */
   showShortcuts(): void;
+  /** 打开查找（replace = 打开替换） */
+  find(replace: boolean): void;
 }
 
 /** 快捷键一览里的分组 */
-export type ShortcutGroup = '常用' | '页面' | '放映' | '选中元素时' | '文字格式';
-export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = ['常用', '页面', '放映', '选中元素时', '文字格式'];
+export type ShortcutGroup = '常用' | '页面' | '放映' | '视图' | '选中元素时' | '文字格式';
+export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = ['常用', '页面', '放映', '视图', '选中元素时', '文字格式'];
 
 export interface Shortcut {
   keys: string;
@@ -103,6 +108,8 @@ const selectionShortcuts: Omit<Shortcut, 'group'>[] = [
   { keys: 'mod+d', label: '创建副本', when: hasObjects, run: duplicateSelection },
   { keys: 'mod+g', label: '组合', when: hasObjects, run: groupSelection },
   { keys: 'mod+shift+g', label: '取消组合', when: hasObjects, run: ungroupSelection },
+  { keys: 'mod+shift+c', label: '复制格式', when: (s) => canPickFormat(s), run: copyFormatOfSelection },
+  { keys: 'mod+shift+v', label: '粘贴格式', when: (s) => hasObjects(s) && !!formatPainter.copied(), run: pasteFormatToSelection },
   { keys: 'mod+]', label: '上移一层', when: hasObjects, run: (s) => reorderSelection(s, 'forward') },
   { keys: 'mod+[', label: '下移一层', when: hasObjects, run: (s) => reorderSelection(s, 'backward') },
   { keys: 'mod+shift+]|mod+shift+}', label: '置于顶层', when: hasObjects, run: (s) => reorderSelection(s, 'front') },
@@ -127,6 +134,17 @@ const generalShortcuts: Omit<Shortcut, 'group'>[] = [
   { keys: 'mod+s', label: '保存工程文件', inInputs: true, run: (_s, ui) => ui.saveProject() },
   { keys: 'mod+a', label: '全选', run: selectAll },
   { keys: '?|shift+?', label: '快捷键一览', run: (_s, ui) => ui.showShortcuts() },
+  { keys: 'mod+f', label: '查找', inInputs: true, run: (_s, ui) => ui.find(false) },
+  { keys: 'mod+h', label: '替换', inInputs: true, run: (_s, ui) => ui.find(true) },
+];
+
+/** 画布的缩放和辅助线 */
+const viewShortcuts: Omit<Shortcut, 'group'>[] = [
+  { keys: 'mod+=|mod++|mod+shift++', label: '放大画布', run: () => viewPrefs.zoomStep(1) },
+  { keys: 'mod+-', label: '缩小画布', run: () => viewPrefs.zoomStep(-1) },
+  { keys: 'mod+0', label: '适应窗口', run: () => viewPrefs.set({ zoom: 1 }) },
+  { keys: 'shift+f9', label: '显示 / 隐藏网格', run: () => viewPrefs.toggle('grid') },
+  { keys: 'alt+f9', label: '显示 / 隐藏参考线', run: () => viewPrefs.toggle('guides') },
 ];
 
 const showShortcuts: Omit<Shortcut, 'group'>[] = [
@@ -150,10 +168,13 @@ const inGroup = (group: ShortcutGroup, list: Omit<Shortcut, 'group'>[]): Shortcu
 
 /** 顺序就是匹配的优先级：选中元素时的快捷键在前（同一个键选中东西时作用在东西上，否则作用在页面上） */
 export const SHORTCUTS: Shortcut[] = [
+  // 拿着格式刷时 Esc 先收起格式刷
+  { keys: 'escape', label: '收起格式刷', group: '常用', when: () => !!formatPainter.get(), run: () => formatPainter.stop() },
   ...inGroup('选中元素时', selectionShortcuts),
   ...inGroup('文字格式', textShortcuts),
   ...inGroup('常用', generalShortcuts),
   ...inGroup('放映', showShortcuts),
+  ...inGroup('视图', viewShortcuts),
   ...inGroup('页面', slideShortcuts),
 ];
 

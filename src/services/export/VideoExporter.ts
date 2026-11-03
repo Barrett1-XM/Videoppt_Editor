@@ -2,7 +2,7 @@ import type { Presentation } from '../../core/model/types';
 import { Engine, frameCount } from '../../engine';
 import { planSlideFrame } from '../../core/timeline';
 import { deckChrome } from '../../core/footer';
-import { totalDuration } from '../../core/model/queries';
+import { totalDuration, withoutHidden } from '../../core/model/queries';
 import { pickAudioConfig, pickFormat } from './encoders';
 import { encodeAudio } from './audioEncoding';
 import { SAMPLE_RATE, renderSoundtrack } from '../audio/soundtrack';
@@ -33,7 +33,9 @@ export const isVideoExportSupported = () => typeof window !== 'undefined' && 'Vi
 const BITRATE_1080P = 12_000_000;
 const defaultBitrate = (width: number, height: number) => Math.round(BITRATE_1080P * Math.max(1, (width * height) / (1920 * 1080)));
 
-export async function exportVideo(doc: Presentation, o: ExportOptions): Promise<ExportResult> {
+export async function exportVideo(deck: Presentation, o: ExportOptions): Promise<ExportResult> {
+  // 隐藏的页不进视频（和放映一样）
+  const doc = withoutHidden(deck);
   if (!isVideoExportSupported()) throw new Error('当前浏览器不支持视频编码（WebCodecs），请使用新版 Chrome 或 Edge。');
   const picked = await pickFormat(o.width, o.height, o.fps, o.bitrate ?? defaultBitrate(o.width, o.height));
   if (!picked) throw new Error('当前浏览器没有可用的视频编码器，请使用新版 Chrome 或 Edge。');

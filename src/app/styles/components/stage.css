@@ -1,11 +1,46 @@
 /* 中间：画布和播放控制 */
 .preview { width: 100%; max-width: 1100px; }
-/* 画布不裁切：选择框的旋转手柄、标签可以伸到画面外面；圆角裁在画面本身上 */
-/* 画布按演示的画面比例（--slide-aspect，见 useSlideAspect）；比 16:9 窄的比例高度和 16:9 时一样，不会把下面挤出屏幕 */
+/*
+ * 画布区：标尺（可选）+ 视口 + 画面。画面的大小和位置由 Stage 按画面比例和缩放算好（内联样式）：
+ * 适应窗口时和以前一样，比 16:9 窄的比例高度和 16:9 时一样；放大以后视口出现滚动条。
+ * 不放大时视口不裁切：选择框的旋转手柄、标签可以伸到画面外面；圆角裁在画面本身上。
+ */
+.stage-frame { position: relative; width: 100%; }
+.stage-frame.with-rulers {
+  display: grid; grid-template-columns: var(--ruler) auto; grid-template-rows: var(--ruler) auto; justify-content: start;
+}
+.ruler-corner { background: var(--color-surface); border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); border-top-left-radius: var(--radius-sm); }
+.ruler { display: block; background: var(--color-surface); cursor: copy; touch-action: none; }
+.ruler.horizontal { border-bottom: 1px solid var(--color-border); cursor: row-resize; }
+.ruler.vertical { border-right: 1px solid var(--color-border); cursor: col-resize; }
+.stage-viewport { position: relative; }
+.stage-viewport.zoomed { overflow: auto; background: var(--color-canvas-sunken, rgb(0 0 0 / .03)); border-radius: var(--radius-md); overscroll-behavior: contain; }
+.stage-viewport.pan-ready, .stage-viewport.pan-ready * { cursor: grab !important; }
+.stage-viewport.panning, .stage-viewport.panning * { cursor: grabbing !important; }
+.stage-content { position: relative; }
 .stage {
-  position: relative; width: min(100%, calc(100% * 9 / 16 * var(--slide-ratio, 1.7778))); margin-inline: auto;
-  aspect-ratio: var(--slide-aspect, 16 / 9);
+  position: absolute;
   background: var(--color-screen); border-radius: var(--radius-lg); box-shadow: var(--shadow-stage);
+}
+
+/* 网格：从画面中心往两边排开的细线（间距、起点由 Stage 算好） */
+.grid-layer {
+  position: absolute; inset: 0; pointer-events: none; border-radius: var(--radius-lg);
+  background-image: linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
+}
+/* 参考线：虚线，可以拖动；热区比线宽，好抓 */
+.guide-layer { position: absolute; inset: 0; pointer-events: none; }
+.guide-line { position: absolute; pointer-events: auto; touch-action: none; }
+.guide-line::after { content: ''; position: absolute; }
+.guide-line.v { top: 0; bottom: 0; width: 9px; margin-left: -4px; cursor: col-resize; }
+.guide-line.v::after { top: 0; bottom: 0; left: 4px; border-left: 1px dashed var(--color-guide-line); }
+.guide-line.h { left: 0; right: 0; height: 9px; margin-top: -4px; cursor: row-resize; }
+.guide-line.h::after { left: 0; right: 0; top: 4px; border-top: 1px dashed var(--color-guide-line); }
+.guide-line.dragging { pointer-events: none; }
+.guide-line.dragging::after { border-style: solid; }
+.guide-pos {
+  position: absolute; left: 8px; top: 8px; padding: 2px 5px; border-radius: var(--radius-xs);
+  background: var(--color-guide-line); color: #fff; font-size: var(--text-2xs); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .stage canvas { width: 100%; height: 100%; display: block; border-radius: var(--radius-lg); }
 
@@ -48,3 +83,17 @@
 }
 .notes-input:focus { outline: none; }
 .notes-pane:focus-within { border-color: var(--color-accent); box-shadow: var(--focus-ring); }
+
+/* ---- 画布取色（浏览器没有 EyeDropper 时） ---- */
+.eyedropper-layer { position: absolute; inset: 0; z-index: 30; cursor: crosshair; }
+.eyedropper-probe {
+  position: absolute; display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px;
+  transform: translate(14px, 14px); pointer-events: none;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md); font: 500 var(--text-xs) / 1 var(--font-mono, ui-monospace, monospace); color: var(--color-text);
+}
+.eyedropper-probe .swatch { width: 22px; height: 22px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+.eyedropper-hint {
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%); pointer-events: none;
+  padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.66); color: #fff; font-size: var(--text-xs);
+}
