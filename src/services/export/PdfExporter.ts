@@ -1,4 +1,5 @@
 import type { Presentation } from '../../core/model/types';
+import { withoutHidden } from '../../core/model/queries';
 import { deckAspect, framePixels, stageFrame } from '../../core/layout/aspect';
 import { STAGE } from '../../core/layout/stage';
 import { wrapText } from '../../engine/kit/text';
@@ -17,6 +18,8 @@ export type PdfLayout = 'slides' | 'notes';
 
 export interface PdfOptions {
   layout: PdfLayout;
+  /** 隐藏的页也导出。缺省不导出（和放映一样） */
+  hidden?: boolean;
   /** 画面的清晰度：16:9 时的像素宽度（缺省 1920），其他画面比例按同样的清晰度换算 */
   width?: number;
   signal?: AbortSignal;
@@ -34,7 +37,8 @@ const MARGIN = 42;
 /** 备注页画成图片时每点多少像素（约 200 dpi，打印清楚） */
 const NOTE_SCALE = 200 / 72;
 
-export async function exportPdf(doc: Presentation, o: PdfOptions): Promise<Blob> {
+export async function exportPdf(deck: Presentation, o: PdfOptions): Promise<Blob> {
+  const doc = o.hidden ? deck : withoutHidden(deck);
   if (!doc.slides.length) throw new Error('演示里还没有页面');
   const ratio = deckAspect(doc);
   const { width, height } = framePixels(ratio, (o.width ?? 1920) / 1920);

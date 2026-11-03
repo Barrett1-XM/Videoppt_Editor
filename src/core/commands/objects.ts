@@ -10,6 +10,7 @@ import { MAX_OBJECTS, dissolveLoneGroups, normalizeObject } from '../objects/nor
 import { SHAPE_TEXT_SIZE } from '../objects/text';
 import { TABLE_TEXT_SIZE } from '../objects/table';
 import { objectRef } from '../objects/items';
+import { applyFormat, type ObjectFormat } from '../objects/format';
 
 /**
  * 自由元素的编辑命令：插入、修改、删除、叠放顺序、组合。
@@ -204,6 +205,25 @@ export function ungroupObjects(slideId: string, ids: readonly string[]): Command
         const { group: _group, ...rest } = o;
         return rest as SlideObject;
       });
+    }),
+  };
+}
+
+/** 格式刷：把刷下来的格式刷到这些元素上（锁定的不刷），一步撤销 */
+export function pasteFormat(slideId: string, ids: readonly string[], format: ObjectFormat): Command {
+  const want = new Set(ids);
+  return {
+    label: '格式刷',
+    run: (doc) => mapObjects(doc, slideId, (list) => {
+      let changed = false;
+      const next = list.map((o) => {
+        if (!want.has(o.id) || o.locked) return o;
+        const n = normalizeObject(applyFormat(o, format));
+        if (!n || same(n, o)) return o;
+        changed = true;
+        return n;
+      });
+      return changed ? next : list;
     }),
   };
 }

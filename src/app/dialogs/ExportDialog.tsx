@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Presentation } from '../../core/model/types';
-import { totalDuration } from '../../core/model/queries';
+import { totalDuration, withoutHidden } from '../../core/model/queries';
 import { deckAspect, framePixels } from '../../core/layout/aspect';
 import { exportVideo, isVideoExportSupported } from '../../services/export/VideoExporter';
 import { exportPdf, type PdfLayout } from '../../services/export/PdfExporter';
@@ -43,6 +43,7 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
   const [pdfLayout, setPdfLayout] = useState<PdfLayout>('slides');
   const [pptxMode, setPptxMode] = useState<PptxMode>('editable');
   const [embedFonts, setEmbedFonts] = useState(true);
+  const [pdfHidden, setPdfHidden] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
@@ -54,6 +55,8 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
     return `${width}×${height}`;
   };
   const hasNotes = doc.slides.some((s) => s.notes?.trim());
+  const shown = withoutHidden(doc);
+  const hiddenCount = doc.slides.length - shown.slides.length;
 
   const supported = format === 'video' ? isVideoExportSupported() : format === 'show' ? isShowFileSupported() : true;
 
@@ -78,7 +81,7 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
           break;
         }
         case 'pdf':
-          r = { blob: await exportPdf(doc, { layout: pdfLayout, ...common }), filename: `${name}${pdfLayout === 'notes' ? '（备注页）' : ''}.pdf`, warnings: [] };
+          r = { blob: await exportPdf(doc, { layout: pdfLayout, hidden: pdfHidden, ...common }), filename: `${name}${pdfLayout === 'notes' ? '（备注页）' : ''}.pdf`, warnings: [] };
           break;
         case 'pptx':
           r = { blob: await exportPptx(doc, { mode: pptxMode, ...common }), filename: `${name}.pptx`, warnings: [] };
@@ -112,7 +115,9 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
       {format === 'video' && (
         <>
           {!isVideoExportSupported() && <p className="warn">当前浏览器不支持视频编码（WebCodecs），请用新版 Chrome 或 Edge 打开再导出。</p>}
-          <p className="hint">共 {doc.slides.length} 页、{Math.round(totalDuration(doc))} 秒，30 帧/秒。</p>
+          <p className="hint">
+            共 {shown.slides.length} 页、{Math.round(totalDuration(shown))} 秒，30 帧/秒。{hiddenCount > 0 && `隐藏的 ${hiddenCount} 页不导出。`}
+          </p>
           <Choice<VideoSize> label="清晰度" value={videoSize} disabled={busy} onChange={setVideoSize} options={[
             { id: '1080', label: '1080p 高清', note: `${videoPx('1080')}，适合投屏和发布` },
             { id: '720', label: '720p', note: `${videoPx('720')}，导出更快` },
@@ -127,6 +132,12 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
             { id: 'notes', label: '备注页', note: 'A4 竖版，上面是幻灯片、下面是讲稿' },
           ]} />
           {pdfLayout === 'notes' && !hasNotes && <p className="hint note">这份演示还没有写备注，可以在画布下面的备注栏里写。</p>}
+          {hiddenCount > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={pdfHidden} disabled={busy} onChange={(e) => setPdfHidden(e.target.checked)} />
+              隐藏的 {hiddenCount} 页也导出
+            </label>
+          )}
           <p className="hint">每一页是高清图片，字不能选中、搜索。</p>
         </>
       )}
@@ -141,6 +152,7 @@ export function ExportDialog({ doc, onClose }: { doc: Presentation; onClose: () 
             {pptxMode === 'editable'
               ? '页面类型自带的画面（标题、卡片、光效）会变成这一页的背景图，不能改字；想在 PowerPoint 里改的内容请用功能区插入的文字和元素。备注、页码一起导出，动画换成淡入淡出。'
               : '备注一起导出，动画换成淡入淡出。'}
+            {hiddenCount > 0 && '隐藏的页在 PowerPoint 里也是隐藏的。'}
           </p>
         </>
       )}

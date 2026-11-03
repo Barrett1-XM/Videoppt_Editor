@@ -15,6 +15,19 @@ export function mapSlide(doc: Presentation, id: string, fn: (s: Slide) => Slide)
   return changed ? { ...doc, slides } : doc;
 }
 
+/** 修改若干页（ids 里的页）；fn 返回原对象表示没变化 */
+export function mapSlides(doc: Presentation, ids: readonly string[], fn: (s: Slide) => Slide): Presentation {
+  const want = new Set(ids);
+  let changed = false;
+  const slides = doc.slides.map((s) => {
+    if (!want.has(s.id)) return s;
+    const n = fn(s);
+    if (n !== s) changed = true;
+    return n;
+  });
+  return changed ? { ...doc, slides } : doc;
+}
+
 /** 页面上"可选的风格设置"字段：缺省即使用效果或模板的默认值 */
 export type SlideStyleField = 'elements' | 'motions' | 'camera' | 'transition' | 'background';
 

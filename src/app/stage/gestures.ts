@@ -44,6 +44,8 @@ export interface GestureContext {
   view: SlideView;
   /** 画布的像素大小（像素阈值换算用） */
   px: { w: number; h: number };
+  /** 除了别的元素以外还要吸附的线（画面中线和边距、参考线、网格），画面坐标。没有 = 画面自身的参考线 */
+  snapBase?: SnapTargets;
 }
 
 /** 鼠标移动超过这么多像素才算拖动，否则只是点选 */
@@ -62,7 +64,7 @@ function stageAt(ctx: GestureContext, p: ScreenPoint, fallback: Vec2): Vec2 {
 }
 
 /**
- * 移动选中的东西。refs 里锁定的不动。吸附到画面参考线和其他东西的边、中线；Alt 不吸附；
+ * 移动选中的东西。refs 里锁定的不动。吸附到画面中线和边距、参考线、网格和其他东西的边、中线；Alt 不吸附；
  * Shift 只沿起步时位移更大的那个方向移动。
  */
 export function moveGesture(ctx: GestureContext, refs: readonly string[], start: ScreenPoint): Gesture {
@@ -70,7 +72,7 @@ export function moveGesture(ctx: GestureContext, refs: readonly string[], start:
   const origins = new Map(moving.map((r) => [r, itemPosition(ctx.slide, r)] as const));
   const startRect = ctx.view.itemsRect(moving);
   const others = ctx.view.itemRefs().filter((r) => !refs.includes(r)).map((r) => ctx.view.itemRect(r)).filter((r): r is ScreenRect => !!r);
-  const targets = collectTargets(others);
+  const targets = collectTargets(others, ctx.snapBase);
   let started = false;
 
   return {

@@ -7,6 +7,7 @@ import { styledSlide } from '../../core/templates';
 import { transitionForLevel } from '../../core/motion';
 import { deckChrome, type ChromeLookup } from '../../core/footer';
 import { MusicPlayer } from '../../services/audio/soundtrack';
+import { nextShownIndex } from '../../core/model/queries';
 
 /** 一次翻页：从哪页、在页内第几秒离开，到哪页，用什么转场；两页各自点到了哪一步 */
 interface Turn {
@@ -128,9 +129,9 @@ export class Show {
       this.notify();
       return true;
     }
-    const next = this.index + d;
-    if (next < 0) return true;
-    if (next >= this.slides.length) return false;
+    // 隐藏的页跳过（直接输入页码、在总览里点，还是可以去到隐藏的页）
+    const next = nextShownIndex(this.doc, this.index, d);
+    if (next < 0) return d < 0;
     this.turnTo(next, now);
     return true;
   }

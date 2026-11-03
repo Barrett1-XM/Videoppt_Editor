@@ -34,6 +34,10 @@ import { imageCropping, useImageCropping } from '../state/imageCropping';
 import { useImageSize } from '../state/useImageSize';
 import { ImageCropper } from './image/ImageCropper';
 import { cropHandleGesture, cropPanGesture, cropWheelZoom } from './image/cropGestures';
+import { STAGE_TARGETS, deckAspect, framePixels, gridLines, guideTargets, mergeTargets, stageFrame } from '../../core/layout';
+import { viewPrefs } from '../state/viewPrefs';
+import { formatPainter, useFormatPainter } from '../state/formatPainter';
+import { paintFormat } from '../actions/formatPainter';
 
 /**
  * 画布上的编辑层：悬停高亮、点选（Shift 加选）、框选、拖动（带吸附参考线和等距提示）、拖手柄改大小、旋转、
@@ -114,6 +118,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   const editing = useTextEditing();
   const cells = useTableSelection();
   const cropping = useImageCropping();
+  const painter = useFormatPainter();
   const ref = useRef<HTMLDivElement>(null);
   const size = useElementSize(ref);
   const gesture = useRef<Gesture | null>(null);
@@ -205,7 +210,19 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height];
   };
 
-  const context = (view: SlideView): GestureContext => ({ store, slide: currentSlide(), view, px: size });
+  /** 拖动时吸附的线：画面中线和边距，加上显示着的参考线、打开了吸附的网格 */
+  const snapBase = () => {
+    const { doc } = store.getState();
+    const prefs = viewPrefs.get();
+    const ratio = deckAspect(doc);
+    return mergeTargets(
+      STAGE_TARGETS,
+      prefs.guides ? guideTargets(doc.guides, stageFrame(ratio)) : { x: [], y: [] },
+      prefs.grid && prefs.snapGrid ? gridLines(prefs.gridSize, framePixels(ratio)) : { x: [], y: [] },
+    );
+  };
+
+  const context = (view: SlideView): GestureContext => ({ store, slide: currentSlide(), view, px: size, snapBase: snapBase() });
 
   const begin = (g: Gesture, e: ReactPointerEvent) => {
     gesture.current = g;
@@ -223,6 +240,14 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
     const hit = view.pickItem(p);
     const { selection: sel, openGroup: open } = store.getState();
     setHover(null);
+    if (painter) {
+      // 拿着格式刷：点到的自由元素刷上格式并选中它；点空白处收起格式刷
+      if (hit && objectIdOf(hit)) {
+        paintFormat(store, [hit]);
+        store.setSelection([hit], groupOf(hit));
+      } else formatPainter.stop();
+      return;
+    }
     if (!hit) {
       if (!e.shiftKey) store.setSelection([]);
       begin(marqueeGesture(context(view), p, e.shiftKey ? sel : []), e);
@@ -407,7 +432,7 @@ export function SelectionOverlay({ slide, controls, paused }: { slide: Slide; co
   return (
     <div
       ref={ref}
-      className={'selection-overlay' + (paused ? ' editing' : '') + (hover ? ' over-item' : '')}
+      className={'selection-overlay' + (paused ? ' editing' : '') + (hover ? ' over-item' : '') + (painter ? ' painting' : '')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endGesture}

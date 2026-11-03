@@ -166,3 +166,41 @@ kbd.key {
   .stagify-arrow { display: none; }
   .stagify-why { grid-column: 2 / -1; }
 }
+
+/* 查找和替换：浮在画布右上角的小面板 */
+.find-panel {
+  position: fixed; top: calc(var(--titlebar-h) + var(--ribbon-h) + var(--space-3)); right: calc(var(--space-4) + 300px); z-index: 40;
+  width: 340px; max-height: min(560px, 70vh); display: flex; flex-direction: column;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+}
+.find-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) var(--space-2) 0 var(--space-3); }
+.find-tabs { display: flex; gap: var(--space-1); }
+.find-tabs button {
+  border: 0; background: none; padding: 6px 8px; font: inherit; font-size: var(--text-sm); color: var(--color-text-secondary);
+  border-bottom: 2px solid transparent; cursor: pointer;
+}
+.find-tabs button.on { color: var(--color-text); font-weight: var(--weight-medium); border-bottom-color: var(--color-accent); }
+.find-fields { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); }
+.find-input {
+  display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); height: 32px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text-tertiary);
+}
+.find-input:focus-within { border-color: var(--color-accent); box-shadow: var(--focus-ring); }
+.find-input input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: var(--text-sm); color: var(--color-text); outline: none; }
+.find-count { font-size: var(--text-xs); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.find-options { display: flex; gap: var(--space-4); }
+.find-options .check { margin: 0; font-size: var(--text-xs); }
+.find-actions { display: flex; align-items: center; gap: var(--space-1); }
+.find-actions .spacer { flex: 1; }
+.find-note { margin: 0; font-size: var(--text-xs); color: var(--color-success); }
+.find-results { list-style: none; margin: 0; padding: 0 var(--space-2) var(--space-2); overflow: auto; border-top: 1px solid var(--color-border-subtle); }
+.find-row {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: 6px var(--space-2); margin-top: 2px;
+  border: 0; border-radius: var(--radius-sm); background: none; font: inherit; cursor: pointer;
+}
+.find-row:hover { background: var(--color-surface-hover); }
+.find-row.on { background: var(--color-accent-soft); }
+.find-where { font-size: var(--text-2xs); color: var(--color-text-tertiary); }
+.find-text { font-size: var(--text-xs); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-text mark { background: #ffe58a; color: inherit; border-radius: 2px; padding: 0 1px; }
+.find-more { padding: var(--space-2); font-size: var(--text-xs); color: var(--color-text-tertiary); }

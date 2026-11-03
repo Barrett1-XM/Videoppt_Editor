@@ -87,7 +87,8 @@ export async function exportPptx(doc: Presentation, o: PptxOptions): Promise<Blo
       files.push({ path: `ppt/notesSlides/_rels/notesSlide${n}.xml.rels`, data: notesSlideRels(n) });
       notes.push(n);
     }
-    const slideXml = `${XML_HEAD}<p:sld xmlns:a="${NS.a}" xmlns:r="${NS.r}" xmlns:p="${NS.p}">`
+    // 隐藏的页在 PowerPoint 里也是隐藏的（show="0"）
+    const slideXml = `${XML_HEAD}<p:sld xmlns:a="${NS.a}" xmlns:r="${NS.r}" xmlns:p="${NS.p}"${raw.hidden ? ' show="0"' : ''}>`
       + `<p:cSld><p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="${bgId}"/><a:srcRect/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>`
       + `<p:spTree>${SP_TREE_HEAD}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>`
       + `${transitionXml(doc, i)}${timing}</p:sld>`;

@@ -363,7 +363,7 @@ LineObject.from / to: { id, side: 'auto' | 'n' | 'e' | 's' | 'w' }      // 连�
 app/
   main.tsx  bootstrap.ts   启动：页面里带着文档（离线放映文件）就进放映界面；否则登记效果和模板 → 恢复草稿 → 建 store → 自动保存
   App.tsx                  外壳：布局 + 对话框开关
-  state/                   EditorStore 接入 React；previewBus（请求重播）；stageStatus（画布 ↔ 属性面板：出画检查、当前时间、取机位、量位置）；
+  state/                   EditorStore 接入 React；viewPrefs（缩放、标尺、网格、参考线开关）；formatPainter；findPanel；eyedropper；previewBus（请求重播）；stageStatus（画布 ↔ 属性面板：出画检查、当前时间、取机位、量位置）；
                            textEditing（正在画面上打字的元素或表格格子）；richEditing（编辑框里选中的字）；tableSelection（表格里选中的格子）；
                            chartEditing（打开了数据表格的图表）；imageCropping（正在裁剪的图片）；clipboard（复制的元素）；recentColors；
                            useSlideLook（这一页的风格颜色和字体）；useImageSize（图片原始大小）；dialogs（从任何地方打开对话框：功能区、标题栏、属性面板、状态栏都走它）
@@ -533,6 +533,23 @@ AI 分三段，每段只管一件事：
 | `app/actions/detach.ts` | 串起来：`measureElements`（和缩略图共用一个离屏引擎，画定格那一帧）→ 换算成舞台坐标 → `detachSlide` → `replaceSlide`，一步撤销 |
 
 新增一种能被"发布会化"认出来的页面：在 `core/stagify/stagify.ts` 的 `planStagify` 里按顺序加一条规则（数字、年份这类先认的放前面），产出 `StagifySuggestion`。新的效果元素要能拆开：内容在 `elementContent` 里认；元素里的文字部件登记 `textEm`，就能按画面量出字号。
+
+### 编辑效率：分节、隐藏页、参考线、查找替换、格式刷（v1.15）
+
+文档里只多三个可选字段（`Slide.hidden`、`Presentation.sections`、`Presentation.guides`），规则都是纯函数，界面只是开关和入口。
+
+| 部分 | 职责 |
+|---|---|
+| `core/sections` | 节只记"从哪一页开始"（`Section.start`），所以页面怎么增删挪动，节都不会和页面对不上；`reconcileSections` 在挪页、删页之后修正开始页，`normalizeSections` 在打开文件时修好 |
+| `core/commands/slides.ts`、`sections.ts`、`guides.ts` | 多页命令（`moveSlides`、`removeSlides`、`setSlides*`）和节、参考线的命令；所有页面顺序的变化都经过分节修正 |
+| `core/layout/guides.ts` | 参考线存舞台坐标（跟画面比例无关），吸附在画面 0–1 坐标里算；网格从中心往两边排，保证中线在网格上 |
+| `core/find` | `findAll` 把文档里所有能改的文字列成 `TextLocation`（字段、列表条目、自由文本、表格格子、图示、图表标题、备注）再查；替换按位置写回，先核对原文 |
+| `core/objects/format.ts` | 格式刷的"格式"：`copyFormat` 取下样子，`applyFormat` 按目标种类只用得上的部分 |
+| `core/model/queries.ts` | `nextShownIndex`、`withoutHidden`：放映和导出视频、PDF 跳过隐藏页都走这两个函数 |
+| `app/state/viewPrefs.ts` | 只属于这台电脑的视图设置（缩放、标尺、网格、参考线开关），不进文档、不进撤销 |
+| `app/stage/Stage.tsx`、`Ruler`、`GuideLayer`、`EyedropperLayer` | 画布外框 → 标尺 → 可滚动视口 → 画面。画面的像素大小 = 适应窗口的大小 × 缩放；参考线、网格、取色都是盖在画面上的一层 DOM |
+
+新增一种能查找的文字：在 `core/find/find.ts` 的 `spotsOf` / `objectSpots` 里加一种 `TextLocation`，并在 `rewriteSlide` / `rewriteObject` 里写回。格式刷支持新的元素种类：在 `copyFormat` / `applyFormat` 里加它有的方面，`formatApplies` 说明哪些方面对它有用。
 
 ## 十二、这套架构为后续功能留好的位置
 

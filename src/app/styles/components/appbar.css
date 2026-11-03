@@ -106,3 +106,14 @@
   .deck-title { max-width: 100%; text-align: left; }
   .ribbon { flex-wrap: wrap; row-gap: 4px; }
 }
+.tool:disabled { opacity: .4; cursor: default; background: transparent; }
+.tool[aria-pressed=true] { background: var(--color-accent-soft); color: var(--color-accent-text); }
+.tool[aria-pressed=true] .tool-icon { color: var(--color-accent-text); }
+.tool.on .tool-icon { color: var(--color-accent-text); }
+/* 网格和参考线面板 */
+.view-menu { display: flex; flex-direction: column; gap: var(--space-2); width: 260px; padding: var(--space-1); }
+.view-menu .check { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.view-menu kbd { margin-left: auto; font-size: var(--text-2xs); color: var(--color-text-tertiary); font-family: inherit; }
+.view-menu .field { margin: 0; }
+.view-menu hr { border: 0; border-top: 1px solid var(--color-border-subtle); margin: var(--space-1) 0; width: 100%; }
+.view-menu .hint { margin: 0; }

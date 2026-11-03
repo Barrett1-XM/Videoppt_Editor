@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon';
 import { Show, turnKey } from './show';
 import { fitEngine } from './Presenter';
 import { deckAspect } from '../../core/layout/aspect';
+import { nextShownIndex } from '../../core/model/queries';
 import { ShowTools, handleToolKey } from './showTools';
 import { InkLayer } from './InkLayer';
 import { JumpBadge, ShowOverview, ShowToolButtons, useShowTools } from './ShowControls';
@@ -183,7 +184,7 @@ export function PresenterConsole({ doc, start, onExit }: { doc: Presentation; st
 
   const go = (d: 1 | -1) => { if (showRef.current && !showRef.current.go(d)) onExit(); };
   const slide = doc.slides[index];
-  const next = doc.slides[index + 1];
+  const next = doc.slides[nextShownIndex(doc, index, 1)];
   const show = showRef.current;
   const nextStep = show?.nextStep();
   const stepsLeft = show ? show.steps - show.step : 0;

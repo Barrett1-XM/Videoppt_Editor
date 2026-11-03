@@ -113,3 +113,4 @@
   border-radius: 50%; background: var(--color-surface); border: 1.5px solid var(--color-guide);
 }
 .sel-anchor.on { background: var(--color-guide); transform: scale(1.3); }
+.selection-overlay.painting, .selection-overlay.painting.over-item { cursor: copy; }

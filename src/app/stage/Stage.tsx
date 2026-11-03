@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Engine, holdTime } from '../../engine';
 import type { Presentation } from '../../core/model/types';
 import { planSlideFrame } from '../../core/timeline';
 import { deckChrome } from '../../core/footer';
 import { SelectionOverlay } from './SelectionOverlay';
 import type { StageControls } from './controls';
+import { EyedropperLayer } from './EyedropperLayer';
 import { previewBus } from '../state/previewBus';
 import { stageStatus } from '../state/stageStatus';
 import { styledSlide } from '../../core/templates';
@@ -14,8 +15,14 @@ import { Icon } from '../ui/Icon';
 import { useEditorStore } from '../state/EditorContext';
 import { insertImageFile } from '../actions/objects';
 import { RenderQuality } from './renderQuality';
-import { deckAspect } from '../../core/layout/aspect';
+import { deckAspect, framePixels, stageFrame } from '../../core/layout/aspect';
 import { AUTO_PLAYBACK, LAYOUT_PLAYBACK } from '../../core/builds';
+import { removeGuide } from '../../core/commands';
+import { useEditor } from '../state/EditorContext';
+import { useElementSize } from '../ui/useElementSize';
+import { useViewPrefs, viewPrefs } from '../state/viewPrefs';
+import { Ruler } from './Ruler';
+import { GridLayer, GuideLayer, useGuideDrag } from './GuideLayer';
 
 /** 时间轴展开状态记在本机（只是个人习惯，不属于文档） */
 const TIMELINE_KEY = 'vppt.timeline';
@@ -24,16 +31,35 @@ const writeTimelineOpen = (open: boolean) => { try { localStorage.setItem(TIMELI
 
 /** 暂停时就算没有变化，也每隔这么久重画一次（兜底：字体、图片晚到这类没有通知的变化） */
 const IDLE_REDRAW_MS = 1000;
+/** 标尺的厚度（像素） */
+const RULER_PX = 20;
+/** 放大以后画面四周留的空白（像素），边上的手柄也能拖到 */
+const ZOOM_PAD = 56;
+/** 渲染分辨率的上限（像素宽）：放得很大时画布用 CSS 放大，不让显卡画超大的图 */
+const MAX_RENDER_W = 3840;
+/** Ctrl + 滚轮缩放的灵敏度 */
+const WHEEL_ZOOM = 0.0015;
+
+/** 正在往输入框里打字时，空格不是"拖动画布" */
+const typingTarget = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 /**
  * 编辑区中间的画布：循环播放当前这一页（含从上一页进来的转场），可拖动时间轴；
  * 上面叠一层 SelectionOverlay，可以直接点选、拖动、缩放、旋转页面里的东西，双击直接打字；图片可以直接拖进来。
  * 画面一律按 core/timeline 的画面计划来画，和导出视频完全一致。
+ *
+ * 画布可以缩放（Ctrl + 滚轮、状态栏、Ctrl + = / -），放大后用滚动条、按住空格拖动或按住鼠标中键拖动来平移；
+ * 可以打开标尺、网格和参考线（见 state/viewPrefs）。
  */
 export function Stage({ doc, index }: { doc: Presentation; index: number }) {
   const store = useEditorStore();
   const slide = doc.slides[index];
   const wrapRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const prefs = useViewPrefs();
+  const guides = useEditor((st) => st.doc.guides);
+  const selection = useEditor((st) => st.selection);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine>();
   const [playing, setPlaying] = useState(true);
@@ -66,9 +92,11 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     engineRef.current = engine;
     const quality = new RenderQuality();
     const resize = () => {
-      const w = wrapRef.current!.clientWidth;
+      const css = wrapRef.current!.clientWidth;
+      if (!css) return;
       const k = Math.min(window.devicePixelRatio || 1, 2) * quality.scale;
-      engine.setSize(Math.round(w * k), Math.round((w / deckAspect(docRef.current.doc)) * k));
+      const w = Math.min(MAX_RENDER_W, css * k);
+      engine.setSize(Math.round(w), Math.round(w / deckAspect(docRef.current.doc)));
       redraw.current = true;
     };
     resizeRef.current = resize;
@@ -189,11 +217,146 @@ export function Stage({ doc, index }: { doc: Presentation; index: number }) {
     [freezeForEditing, onFrame, invalidate],
   );
 
+  // ---- 缩放、平移、标尺 ----
+  const ratio = deckAspect(doc);
+  const area = useElementSize(frameRef);
+  const rulers = prefs.rulers;
+  const availW = Math.max(0, area.w - (rulers ? RULER_PX : 0));
+  // 适应窗口时画面的大小：和以前一样，比 16:9 窄的比例高度和 16:9 时一样
+  const fitW = Math.min(availW, (availW * 9 / 16) * ratio);
+  const fitH = fitW / ratio;
+  const zoom = prefs.zoom;
+  const stageW = fitW * zoom, stageH = fitH * zoom;
+  const scrolls = zoom > 1;
+  const contentW = scrolls ? Math.max(availW, stageW + 2 * ZOOM_PAD) : availW;
+  const contentH = scrolls ? Math.max(fitH, stageH + 2 * ZOOM_PAD) : fitH;
+  const stageLeft = (contentW - stageW) / 2, stageTop = (contentH - stageH) / 2;
+  const [scroll, setScroll] = useState({ x: 0, y: 0 });
+  /** 缩放时保持不动的那一点：画面上的位置（0～1）和它在视口里的位置（像素） */
+  const anchor = useRef<{ fx: number; fy: number; vx: number; vy: number } | null>(null);
+  const lastZoom = useRef(zoom);
+
+  // 换了缩放：按住的那一点（滚轮在哪就是哪，否则是视口中心）留在原地
+  useLayoutEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp || lastZoom.current === zoom) return;
+    const prev = lastZoom.current;
+    lastZoom.current = zoom;
+    const a = anchor.current ?? (() => {
+      const prevW = fitW * prev, prevH = fitH * prev;
+      const prevLeft = prev > 1 ? (Math.max(availW, prevW + 2 * ZOOM_PAD) - prevW) / 2 : (availW - prevW) / 2;
+      const prevTop = prev > 1 ? (Math.max(fitH, prevH + 2 * ZOOM_PAD) - prevH) / 2 : (fitH - prevH) / 2;
+      const vx = vp.clientWidth / 2, vy = vp.clientHeight / 2;
+      return { fx: (vp.scrollLeft + vx - prevLeft) / prevW, fy: (vp.scrollTop + vy - prevTop) / prevH, vx, vy };
+    })();
+    anchor.current = null;
+    vp.scrollLeft = stageLeft + a.fx * stageW - a.vx;
+    vp.scrollTop = stageTop + a.fy * stageH - a.vy;
+    setScroll({ x: vp.scrollLeft, y: vp.scrollTop });
+  }, [zoom]);
+
+  // Ctrl / ⌘ + 滚轮：以鼠标为中心缩放（要阻止浏览器自己的页面缩放，所以用原生监听）
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const b = wrapRef.current!.getBoundingClientRect();
+      const v = vp.getBoundingClientRect();
+      anchor.current = { fx: (e.clientX - b.left) / b.width, fy: (e.clientY - b.top) / b.height, vx: e.clientX - v.left, vy: e.clientY - v.top };
+      viewPrefs.set({ zoom: viewPrefs.get().zoom * Math.exp(-e.deltaY * WHEEL_ZOOM) });
+    };
+    vp.addEventListener('wheel', onWheel, { passive: false });
+    return () => vp.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // 按住空格：拖动平移画布（和设计软件一样）
+  const [spaceDown, setSpaceDown] = useState(false);
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => { if (e.code === 'Space' && !e.repeat && !typingTarget(e.target)) { setSpaceDown(true); if (viewPrefs.get().zoom > 1) e.preventDefault(); } };
+    const up = (e: KeyboardEvent) => { if (e.code === 'Space') setSpaceDown(false); };
+    const blur = () => setSpaceDown(false);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
+  }, []);
+  const [panning, setPanning] = useState(false);
+  const onPanDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const vp = viewportRef.current;
+    if (!vp || !scrolls || !(e.button === 1 || (e.button === 0 && spaceDown))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const start = { x: e.clientX, y: e.clientY, left: vp.scrollLeft, top: vp.scrollTop };
+    setPanning(true);
+    const move = (ev: PointerEvent) => {
+      vp.scrollLeft = start.left - (ev.clientX - start.x);
+      vp.scrollTop = start.top - (ev.clientY - start.y);
+    };
+    const up = () => {
+      setPanning(false);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  // 参考线和网格
+  const frame = stageFrame(ratio);
+  const units = framePixels(ratio);
+  const unitSize = { w: units.width, h: units.height };
+  const guideDrag = useGuideDrag(store, () => wrapRef.current, frame, unitSize);
+  const gridStep = (prefs.gridSize / units.width) * stageW;
+
+  // 标尺上标出选中的东西的范围（像素单位）
+  const [selRange, setSelRange] = useState<{ x: [number, number]; y: [number, number] } | null>(null);
+  const selKey = selection.join('|');
+  useEffect(() => {
+    if (!rulers) return setSelRange(null);
+    const measure = () => {
+      const r = selection.length ? engineRef.current?.view.itemsRect(selection) : null;
+      const next = r ? { x: [r.x * units.width, (r.x + r.w) * units.width] as [number, number], y: [r.y * units.height, (r.y + r.h) * units.height] as [number, number] } : null;
+      setSelRange((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    measure();
+    return onFrame(measure);
+  }, [rulers, selKey, units.width, units.height]);
+
   return (
     <div className="preview">
-      <div className="stage" ref={wrapRef} onDragOver={onDragOver} onDrop={onDrop}>
-        <canvas ref={canvasRef} />
-        <SelectionOverlay slide={slide} controls={controls} paused={!playing} />
+      <div ref={frameRef} className={'stage-frame' + (rulers ? ' with-rulers' : '')} style={{ ['--ruler' as string]: `${RULER_PX}px` }}>
+        {rulers && (
+          <>
+            <div className="ruler-corner" title="标尺单位：像素（1920 宽的成片）" />
+            <Ruler orientation="horizontal" length={availW} thickness={RULER_PX} offset={stageLeft - scroll.x} stageLength={stageW} units={units.width}
+              highlight={selRange?.x} onPointerDown={(e) => guideDrag.start('y', e)} />
+            <Ruler orientation="vertical" length={fitH} thickness={RULER_PX} offset={stageTop - scroll.y} stageLength={stageH} units={units.height}
+              highlight={selRange?.y} onPointerDown={(e) => guideDrag.start('x', e)} />
+          </>
+        )}
+        <div
+          ref={viewportRef}
+          className={'stage-viewport' + (scrolls ? ' zoomed' : '') + (spaceDown && scrolls ? ' pan-ready' : '') + (panning ? ' panning' : '')}
+          style={{ width: availW, height: fitH }}
+          onScroll={(e) => setScroll({ x: e.currentTarget.scrollLeft, y: e.currentTarget.scrollTop })}
+          onPointerDownCapture={onPanDown}
+        >
+          <div className="stage-content" style={{ width: contentW, height: contentH }}>
+            <div className="stage" ref={wrapRef} onDragOver={onDragOver} onDrop={onDrop}
+              style={{ left: stageLeft, top: stageTop, width: stageW, height: stageH }}>
+              <canvas ref={canvasRef} />
+              {prefs.grid && <GridLayer step={gridStep} size={{ w: stageW, h: stageH }} />}
+              <SelectionOverlay slide={slide} controls={controls} paused={!playing} />
+              <EyedropperLayer controls={controls} />
+              {(prefs.guides || guideDrag.drag) && (
+                <GuideLayer guides={prefs.guides ? guides ?? [] : []} frame={frame} units={unitSize} api={guideDrag}
+                  onRemove={(id) => store.dispatch(removeGuide(id))} />
+              )}
+            </div>
+          </div>
+        </div>
       </div>
       <div className="transport">
         <button className="play-btn" onClick={() => { state.current.layout = false; setPlaying(!playing); }} aria-label={playing ? '暂停' : '播放'} title={playing ? '暂停' : '播放'}>

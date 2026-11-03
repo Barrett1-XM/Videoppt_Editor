@@ -72,6 +72,11 @@
   --color-build-emphasis: var(--amber-600);
   --color-build-exit: var(--red-600);
   --color-guide: var(--pink-500);
+  /* 编辑辅助：参考线（青色，和吸附提示的粉色分开）、网格线、标尺上画面以外的部分、放大后视口的底色 */
+  --color-guide-line: #12b5cb;
+  --color-grid-line: rgb(255 255 255 / 0.16);
+  --color-ruler-off: rgb(16 24 40 / 0.05);
+  --color-canvas-sunken: #e6e8ee;
   /* 画布上的选择：框选的底色、悬停虚线（叠在任意演示画面上） */
   --color-selection-wash: rgb(79 99 255 / 0.12);
   --color-screen-hint: rgb(255 255 255 / 0.75);
