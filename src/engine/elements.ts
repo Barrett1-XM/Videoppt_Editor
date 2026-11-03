@@ -3,6 +3,8 @@ import { resolveLayout, type ElementLayouts } from '../core/layout/layout';
 import { resolveMotion, type EnterMotions, type ResolvedMotion } from '../core/motion/motion';
 import type { ElementDef } from '../core/effects/types';
 import { applyEnterMotion } from './motion/apply';
+import { applyBuildTrack } from './motion/builds';
+import type { BuildTrack } from '../core/builds/schedule';
 import { dragDeltaOf, screenRectOfTree, type ScreenPoint, type ScreenRect } from './stageGeometry';
 
 /** 元素的默认位置（舞台单位）。缩放以这个点为中心，所以应当放在元素的视觉中心 */
@@ -17,6 +19,8 @@ interface Slot {
   anchor: THREE.Vector3;
   /** 用户换的入场动画（没有 = 用效果自带的） */
   motion?: ResolvedMotion;
+  /** 这一帧的点击动画（见 core/builds）；第一项是出现时，页面的入场动画都不播 */
+  track?: BuildTrack;
 }
 
 /** 元素被换了入场动画时，效果自带的入场动画直接跳到结束：用这个时间算 */
@@ -81,9 +85,21 @@ export class ElementSlots {
     }
   }
 
-  /** 效果自带的入场动画该用的时间：元素被换了入场动画时直接跳到结束 */
+  /**
+   * 设置这一帧的点击动画（每帧在效果 update 之前调用；没有的元素清掉）。
+   * 引擎按播放方式算好（core/builds 的 tracksFor），编辑时的定格画面传空表。
+   */
+  setTracks(tracks: ReadonlyMap<string, BuildTrack>) {
+    for (const [key, slot] of this.slots) slot.track = tracks.get(key);
+  }
+
+  /**
+   * 效果自带的入场动画该用的时间：元素被换了入场动画、或者要等点击才出现时，直接跳到结束
+   * （入场由引擎叠加上去）。
+   */
   entranceTime(key: string, t: number): number {
-    return this.slots.get(key)?.motion ? ENTRANCE_DONE : t;
+    const slot = this.slots.get(key);
+    return slot?.motion || slot?.track?.hiddenAtStart ? ENTRANCE_DONE : t;
   }
 
   /**
@@ -95,11 +111,17 @@ export class ElementSlots {
     return m ? m.delay + m.duration : (this.defs.get(key)?.enterAt ?? 0) + SETTLE;
   }
 
-  /** 在时间 t 把用户换的入场动画叠加上去；画完这一帧后调用返回的函数还原 */
-  applyMotions(t: number, amplitude = 1): () => void {
+  /**
+   * 在时间 t 把用户换的入场动画和点击动画叠加上去；画完这一帧后调用返回的函数还原。
+   * bt 是点击动画用的时间（一般等于 t；静态强度下是"全部播完"，见 SlideView.pose）。
+   */
+  applyMotions(t: number, amplitude = 1, bt = t): () => void {
     const undo: (() => void)[] = [];
-    for (const slot of this.slots.values()) if (slot.motion) undo.push(applyEnterMotion(slot.group, slot.motion, t, amplitude));
-    return () => undo.forEach((u) => u());
+    for (const slot of this.slots.values()) {
+      if (slot.motion && !slot.track?.hiddenAtStart) undo.push(applyEnterMotion(slot.group, slot.motion, t, amplitude));
+      if (slot.track) undo.push(applyBuildTrack(slot.group, slot.track, bt, amplitude));
+    }
+    return () => { for (let i = undo.length - 1; i >= 0; i--) undo[i](); };
   }
 
   /** 元素在画面上的包围矩形。隐藏、没有内容或在镜头后面时返回 null */

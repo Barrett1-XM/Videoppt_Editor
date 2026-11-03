@@ -85,14 +85,14 @@ export class Engine {
     const other = plan.from && plan.transition ? this.viewOf(plan.from.slide.id) : undefined;
     if (plan.from && plan.transition && other && other !== main) {
       const [fromMorph, toMorph] = plan.transition.pairs?.length ? this.morphBoxes(plan, other, main) : [];
-      const from = other.draw(plan.from.t, plan.from.fade, true, fromMorph);
-      const to = main.draw(plan.main.t, plan.main.fade, true, toMorph);
+      const from = other.drawToTexture(plan.from.t, plan.from.fade, { morph: fromMorph, builds: plan.from.builds });
+      const to = main.drawToTexture(plan.main.t, plan.main.fade, { morph: toMorph, builds: plan.main.builds });
       this.compositor.render(this.renderer, from, to, plan.transition.preset, plan.transition.progress, this.aspect, main.dipColor);
       // 合成完再把当前页摆回这一刻，保证之后的元素查询（选择框）对应这一帧
-      main.pose(plan.main.t)();
+      main.pose(plan.main.t, { builds: plan.main.builds })();
       return;
     }
-    main.draw(plan.main.t, plan.main.fade);
+    main.draw(plan.main.t, plan.main.fade, { builds: plan.main.builds });
   }
 
   /**

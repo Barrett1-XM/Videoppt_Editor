@@ -4,6 +4,7 @@ import { styledSlide } from '../templates/resolve';
 import { locateTime } from '../model/queries';
 import { transitionForLevel } from '../motion/intensity';
 import { MORPH_TRANSITION, matchObjects, type MorphPair } from '../morph/morph';
+import { AUTO_PLAYBACK, type BuildPlayback } from '../builds/schedule';
 
 /**
  * 画面计划：某一时刻屏幕上应该画什么——哪一页、页内第几秒、亮度多少，
@@ -29,6 +30,8 @@ export interface LayerPlan {
   t: number;
   /** 亮度 0～1 */
   fade: number;
+  /** 点击动画怎么播（见 core/builds/schedule.ts） */
+  builds: BuildPlayback;
 }
 
 export interface FramePlan {
@@ -43,8 +46,11 @@ function transitionPlan(preset: string, progress: number, from: Slide, to: Slide
   return preset === MORPH_TRANSITION ? { preset, progress, pairs: matchObjects(from.objects, to.objects) } : { preset, progress };
 }
 
-/** 第 index 页、页内时间 t 的画面（导出和编辑预览用：页与页按文档顺序衔接） */
-export function planSlideFrame(doc: Presentation, index: number, t: number): FramePlan {
+/**
+ * 第 index 页、页内时间 t 的画面（导出和编辑预览用：页与页按文档顺序衔接）。
+ * builds：点击动画怎么播。缺省自动按顺序点击（预览、导出视频）；缩略图、导出图片和编辑时的定格画面传 layout。
+ */
+export function planSlideFrame(doc: Presentation, index: number, t: number, builds: BuildPlayback = AUTO_PLAYBACK): FramePlan {
   const at = (i: number) => (i >= 0 && i < doc.slides.length ? styledSlide(doc, doc.slides[i]) : undefined);
   const cur = at(index)!;
   const prev = at(index - 1);
@@ -59,16 +65,16 @@ export function planSlideFrame(doc: Presentation, index: number, t: number): Fra
   const fadeOut = !outgoing ? FADE : outgoing.preset === BLACK_TRANSITION ? outgoing.duration : 0;
   // 淡入：交叠时不淡入；黑场按它的时长；第一页设了其他转场（前面没有页可接）按默认时长
   const fadeIn = overlap ? 0 : incoming.preset === BLACK_TRANSITION ? incoming.duration : FADE;
-  const main: LayerPlan = { slide: cur, t, fade: fadeAt(t, cur.duration, true, fadeIn, fadeOut) };
+  const main: LayerPlan = { slide: cur, t, fade: fadeAt(t, cur.duration, true, fadeIn, fadeOut), builds };
   if (!overlap || t >= incoming.duration) return { main };
   return {
     main,
-    from: { slide: prev!, t: prev!.duration + t, fade: 1 },
+    from: { slide: prev!, t: prev!.duration + t, fade: 1, builds },
     transition: transitionPlan(incoming.preset, clamp01(t / incoming.duration), prev!, cur),
   };
 }
 
-/** 整份演示在全局时间 t 的画面；超出总时长返回 null */
+/** 整份演示在全局时间 t 的画面（点击动画自动点击）；超出总时长返回 null */
 export function planDeckFrame(doc: Presentation, t: number): FramePlan | null {
   const at = locateTime(doc, t);
   return at ? planSlideFrame(doc, at.index, at.local) : null;
@@ -78,18 +84,20 @@ export function planDeckFrame(doc: Presentation, t: number): FramePlan | null {
  * 放映时手动翻页的转场画面：上一页停在 fromT 继续播，下一页从头开始。
  * spec 是实际要用的转场（调用方已经按动效强度换过，见 transitionForLevel）。
  * 黑场在放映里也做成转场（先暗下去再亮起来），总时长是两倍，下一页在亮起来时才开始播。
+ * builds 是两页各自的点击情况：上一页保持翻页前的样子，下一页一般还没点过。
  * 返回 null 表示转场已结束。
  */
 export function planManualTransition(
   from: Slide, fromT: number, to: Slide, elapsed: number, spec: TransitionSpec | undefined,
+  builds: { from: BuildPlayback; to: BuildPlayback } = { from: AUTO_PLAYBACK, to: AUTO_PLAYBACK },
 ): FramePlan | null {
   const tr = resolveTransition(spec);
   const black = tr.preset === BLACK_TRANSITION;
   const total = black ? tr.duration * 2 : tr.duration;
   if (elapsed >= total) return null;
   return {
-    main: { slide: to, t: manualEntryTime(spec, elapsed), fade: 1 },
-    from: { slide: from, t: fromT + elapsed, fade: 1 },
+    main: { slide: to, t: manualEntryTime(spec, elapsed), fade: 1, builds: builds.to },
+    from: { slide: from, t: fromT + elapsed, fade: 1, builds: builds.from },
     transition: transitionPlan(tr.preset, clamp01(elapsed / total), from, to),
   };
 }

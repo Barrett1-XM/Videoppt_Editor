@@ -9,10 +9,10 @@ import { PRESETS, easingFunction, fullState, type MotionState } from './presets'
  * 也就不会出现"每帧乘一次透明度越乘越小"的问题，画面依然是时间的纯函数。
  */
 
-type Restore = () => void;
+export type Restore = () => void;
 
 /** 把对象树里所有材质的透明度乘上 f（同一个材质只乘一次），记录还原步骤 */
-function scaleOpacity(root: THREE.Object3D, f: number, undo: Restore[], seen: Set<THREE.Material>) {
+export function scaleOpacity(root: THREE.Object3D, f: number, undo: Restore[], seen: Set<THREE.Material>) {
   if (f >= 1) return;
   root.traverse((o) => {
     const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
@@ -34,7 +34,7 @@ function scaleOpacity(root: THREE.Object3D, f: number, undo: Restore[], seen: Se
 }
 
 /** 在对象当前的变换上叠加一个状态（位移、缩放、旋转），记录还原步骤 */
-function offsetTransform(o: THREE.Object3D, s: MotionState, undo: Restore[]) {
+export function offsetTransform(o: THREE.Object3D, s: MotionState, undo: Restore[]) {
   const p = o.position.clone(), r = o.rotation.clone(), sc = o.scale.clone();
   o.position.set(p.x + s.x, p.y + s.y, p.z + s.z);
   o.rotation.set(r.x + s.rx, r.y + s.ry, r.z + s.rz);
@@ -56,7 +56,7 @@ function collectUnits(root: THREE.Object3D): THREE.Object3D[] {
  * 按动效强度放大或缩小动作（位移、旋转、缩放），见 core/motion/intensity.ts。
  * 透明度不变（淡入照样淡入），到位时 state 是单位值，乘完还是单位值，所以停住的画面不变。
  */
-function amplify(s: MotionState, a: number): MotionState {
+export function amplify(s: MotionState, a: number): MotionState {
   if (a === 1) return s;
   return {
     opacity: s.opacity,

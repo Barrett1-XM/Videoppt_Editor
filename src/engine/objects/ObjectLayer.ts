@@ -5,6 +5,9 @@ import { resolveMotion, type ResolvedMotion } from '../../core/motion/motion';
 import { disposeTree } from '../kit/dispose';
 import type { LookStyle } from '../look';
 import { applyEnterMotion } from '../motion/apply';
+import { applyBuildTrack } from '../motion/builds';
+import type { BuildTrack } from '../../core/builds/schedule';
+import { objectRef } from '../../core/objects/items';
 import { dragDeltaOf, projectToScreen, screenToPlane, type ScreenPoint, type ScreenRect, rectOfPoints } from '../stageGeometry';
 import { buildObject, type BuiltObject } from './build';
 import type { CellPos, TableGrid } from '../../core/objects/table';
@@ -151,17 +154,22 @@ export class ObjectLayer {
   }
 
   /**
-   * 在时间 t 把入场动画叠加上去（图表的数据按时间长出来）；画完这一帧后调用返回的函数还原。
-   * skip 里的元素不播入场动画（平滑转场里正在"移过来"的元素）。
+   * 在时间 t 把入场动画和点击动画叠加上去（图表的数据按时间长出来）；画完这一帧后调用返回的函数还原。
+   * skip 里的元素不播动画（平滑转场里正在"移过来"的元素）。
+   * tracks 是这一帧的点击动画，键是引用（obj:id）；bt 是点击动画用的时间（见 ElementSlots.applyMotions）。
+   * 要等点击才出现的元素，入场动画不播；图表的数据在它出现时才开始长。
    */
-  applyMotions(t: number, amplitude = 1, skip?: ReadonlyMap<string, unknown>): () => void {
+  applyMotions(t: number, amplitude = 1, skip?: ReadonlyMap<string, unknown>, tracks?: ReadonlyMap<string, BuildTrack>, bt = t): () => void {
     const undo: (() => void)[] = [];
     for (const [id, slot] of this.slots) {
       if (!slot.group.visible) continue;
-      slot.content?.animate?.(t);
-      if (slot.motion && !skip?.has(id)) undo.push(applyEnterMotion(slot.group, slot.motion, t, amplitude));
+      const track = skip?.has(id) ? undefined : tracks?.get(objectRef(id));
+      const enter = track?.hiddenAtStart ? track.events.find((e) => e.kind === 'enter') : undefined;
+      slot.content?.animate?.(enter ? Math.max(0, bt - enter.begin) + (slot.motion?.delay ?? OBJECT_ENTER_AT) : t);
+      if (slot.motion && !skip?.has(id) && !track?.hiddenAtStart) undo.push(applyEnterMotion(slot.group, slot.motion, t, amplitude));
+      if (track) undo.push(applyBuildTrack(slot.group, track, bt, amplitude));
     }
-    return () => undo.forEach((u) => u());
+    return () => { for (let i = undo.length - 1; i >= 0; i--) undo[i](); };
   }
 
   /**

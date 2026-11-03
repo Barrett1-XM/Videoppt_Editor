@@ -47,6 +47,11 @@ export interface Slide {
   notes?: string;
   /** 这一页不显示页码、页脚和 Logo（v1.6 起），例如过渡页、全屏图片页 */
   hideFooter?: true;
+  /**
+   * 点击动画（v1.13 起）：按顺序排好的动画序列，放映时点一下播一步（见 core/builds）。
+   * 和 motions 的区别：motions 是翻到这一页时自动播的入场，builds 等演讲人点击。没有 = 这一页没有点击动画。
+   */
+  builds?: Build[];
 }
 
 /**
@@ -129,6 +134,32 @@ export interface EnterMotion {
   /** 从这一页开始到动画开始的时间（秒） */
   delay?: number;
   /** 动画时长（秒） */
+  duration?: number;
+}
+
+/** 点击动画的种类：出现、强调（放大、变暗……）、消失 */
+export type BuildKind = 'enter' | 'emphasis' | 'exit';
+
+/**
+ * 点击动画什么时候开始：单击时（新的一步）、和上一项同时、上一项之后。
+ * 序列里第一个"单击时"之前的动画在翻到这一页时自动播放。
+ */
+export type BuildStart = 'click' | 'with' | 'after';
+
+/** 点击动画序列里的一项 */
+export interface Build {
+  id: string;
+  /** 作用在哪个东西上：效果元素名，或 "obj:" + 自由元素 id（见 core/objects/items.ts） */
+  ref: string;
+  kind: BuildKind;
+  /** 预设：出现用入场预设，强调和消失见 core/builds/catalog.ts */
+  preset: string;
+  start: BuildStart;
+  /** 动画曲线，缺省用预设推荐的 */
+  easing?: string | BezierCurve;
+  /** 开始前再等多久（秒） */
+  delay?: number;
+  /** 动画时长（秒），缺省按种类给默认值 */
   duration?: number;
 }
 
