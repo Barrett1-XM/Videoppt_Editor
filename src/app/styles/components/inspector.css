@@ -32,6 +32,10 @@
 }
 .type-card > svg { grid-area: sketch; width: 64px; height: auto; display: block; }
 .type-card > strong { grid-area: name; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.type-action { margin-top: var(--space-2); }
+.type-confirm { margin-top: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-muted); border: 1px solid var(--color-border-subtle); }
+.type-confirm .hint { margin: 0 0 var(--space-2); }
+.type-confirm-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 .type-card > .btn { grid-area: action; gap: 2px; padding: 0 6px 0 10px; }
 .type-card > .hint { grid-area: desc; margin: 0 2px; line-height: 1.5; }
 .type-picker { margin-top: var(--space-3); }

@@ -3,6 +3,22 @@
 版本号规则：大功能加第二位（1.1 → 1.2），修问题加第三位（1.1.0 → 1.1.1）。
 每次合进 main 并发版时，在 main 上打 `vX.Y.Z` 标签。
 
+## v1.14.0（2026-11-03）
+
+- 导入 PowerPoint（`services/import/pptx`，不依赖第三方库）：`unzip.ts` 最小的 ZIP 读取（存储和 deflate，用浏览器的 `DecompressionStream`）；`xml.ts` 带命名空间的查询；`package.ts` 部件和关系表；`colors.ts` 主题色、`schemeClr` / `srgbClr` / `sysClr` 和亮度、色调、透明度修饰；`geometry.ts` 单位换算（`PageMapper`：EMU → 舞台，按画面比例居中）、`groupMap` 组合的子坐标、翻转和旋转，`nearestAspect`；`context.ts` 主题字体、母版、`ImportReport`（近似和跳过的项目按原因计数）；`placeholders.ts` 占位符继承（幻灯片 → 版式 → 母版）
+- 文字 `text.ts`：列表样式按 段落 → 形状 → 占位符 → 母版 `txStyles` / `defaultTextStyle` 继承，形状样式的 `fontRef` 颜色和字体只盖住缺省；自动缩小（`normAutofit` 的 `fontScale`、`lnSpcReduction`）、项目符号和编号、缩进、行距、内边距；`fontIdOf` 字体名 → 字体目录
+- 形状 `shapes.ts`：预设形状对应表（向左、向上、向下的箭头转成向右的箭头加旋转）、我们自己导出的自定义几何按名字认回来、填充（纯色、渐变、图片）、描边和箭头、投影；线条和连接线（折线拉直）；图片（`srcRect` 裁剪、圆形和圆角遮罩，EMF / WMF / TIFF 跳过）；`mc:AlternateContent` 取 Fallback；组合展开后共用一个组合 id
+- 表格 `table.ts`（列宽、行高、单元格样式、表头 / 镶边 / 首列 / 汇总行）、图表 `chart.ts`（柱、条、折线、面积、饼、环形，散点 → 折线；缓存的数值、标题、图例、数据标签、堆积、平滑、百分比单位）、SmartArt `smartart.ts`（数据模型 → 智能图示，层级保留级别）
+- 页面 `slide.ts`：背景（纯色、渐变、图片、主题背景）和亮暗、转场（平滑 → 平滑切换，经过黑色 → 黑场，其他 → 淡入淡出）、备注；母版和版式上的装饰作为锁定的自由元素放在底层（遵守 `showMasterSp`）
+- `PptxImporter.ts`：`importPptx(bytes, fileName, { aspect?, image?, signal?, onProgress? })` 返回规范化后的演示和 `ImportSummary`；老的 .ppt 按文件头认出来给出提示；整份风格按背景亮度选浅色或深色
+- 发布会化（`core/stagify`，纯函数）：`analyzeSlide` 读出标题、条目、图片、图表和图形数；`parseStat`、`parseMilestone`、`toBullets`；`planStagify(slide, { index, count })` 返回建议或保持原样的原因；`stagifySlide` 换成智能页面（保留 id、备注、`hideFooter`，没给的文字留空）；命令 `stagifySlides(changes, look?)` 一步撤销
+- 拆成自由元素（`core/detach`，纯函数）：`detachSlide(slide, meta, rects)`；`elementContent` 按元素认内容（文字、列表里的一条、数字和单位、图片、图表、图文页的小标签）；按量到的每一行（`MeasuredLine`：框、字号、折行数）定字号、说明文字的比例、位置和对齐（`measuredSize`、`isCentered`），没量到时用 `fitSize` 估算
+- 引擎：`ElementSlots.textLineRects` / `SlideView.textLineRects` 量出元素里每一行字的矩形、字号和行数（`TextLineRect`）；`TextLine`、滚动数字、正文段落登记 `userData.textEm` 和 `textRows`
+- 应用：`dialogs/ImportDialog`（替换或接在后面、拖放、进度、导入报告、发布会化入口）、`dialogs/StagifyDialog`（前后对比缩略图、逐页勾选、画面风格）、`actions/detach.ts`（`detachSmartPage`：量 → 换算成舞台坐标 → 替换页面）、`thumbnails/useThumbnails` 的 `measureElements`；页面类型卡片里"拆成自由元素""发布会化…"；文件菜单和新建演示对话框里的导入入口；新图标 fileImport、wand
+- 命令：`insertSlides(slides, afterId, label)`、`replaceSlide(next, label)`；`services/platform/readImageFile` 新增 `readImageBytes`（导入的图片按同样的规则缩小）
+- 新增测试 39 个（导入 21 个：文字继承、形状、组合、图片裁剪、表格、图表、SmartArt、背景、转场、备注、母版装饰、报告；发布会化 10 个；拆成自由元素 8 个），共 419 个
+- 文档结构仍是 v7，没有改动
+
 ## v1.13.0（2026-11-03）
 
 - 点击动画（`core/builds`）：`Slide.builds` 是按放映顺序排好的序列，每项 `Build { id, ref, kind: enter | emphasis | exit, preset, start: click | with | after, easing?, delay?, duration? }`；目录 `catalog.ts`（`BUILD_KINDS`、`BUILD_STARTS`、`EXIT_PRESETS` 用入场预设倒放、`EMPHASIS_PRESETS`），规范化 `normalize.ts`（打开文件时只留这一页的元素和自由元素），编辑 `edit.ts`（`createBuild`、`stepNumbers`、`stepByStep`、`listItemRefs`）

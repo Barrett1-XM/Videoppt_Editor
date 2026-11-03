@@ -335,7 +335,8 @@ LineObject.from / to: { id, side: 'auto' | 'n' | 'e' | 's' | 'w' }      // 连�
 | `export/` | 视频（`VideoExporter`）：逐帧渲染 + WebCodecs 编码；有背景音乐时先混好整段配乐，用 AudioEncoder 编码成音轨（MP4 用 AAC，WebM 用 Opus），浏览器不支持时导出无声视频并提示。其余格式见下面"导出文件" | 新视频格式实现一个 `VideoFormat`（含音频编码）加进 `FORMATS` |
 | `audio/` | 内置配乐合成（`synth.ts` 小型合成器 + `builtinTracks.ts` 四首曲子）、配乐混音、实时播放 | 新曲子在 `TRACK_DEFS` 和 `core/music/catalog.ts` 各加一项 |
 | `storage/` | 草稿自动保存与恢复；本机素材库（上传的音乐）及其打包/还原 | 云端/桌面存储实现一个 `StorageAdapter` / 同接口的素材库 |
-| `platform/` | 文件保存、图片读取 | 桌面端替换成原生文件对话框 |
+| `platform/` | 文件保存、图片读取（`readImageFile`、`readImageBytes`，按同样的规则缩小） | 桌面端替换成原生文件对话框 |
+| `import/` | 导入别的格式。`import/pptx`：PowerPoint → 演示文档（见下面"导入 PowerPoint"） | 新格式在 `import/` 下加一个目录，输出同样经过 `normalizePresentation` 的文档 |
 | `ai/` | 调用 AI 服务商（`client.ts`：OpenAI 兼容的对话接口，流式，错误翻译成中文）、SSE 增量解析（`sse.ts`）、本机保存的 AI 设置（`settings.ts`）、各功能的入口 `AiService` | 新服务商：兼容 OpenAI 接口的在 `core/ai/providers.ts` 加一项预设；不兼容的实现一个同样签名的 `chat` |
 
 ### 导出文件（`services/export/`）
@@ -516,13 +517,29 @@ AI 分三段，每段只管一件事：
 
 新增一种强调：`EMPHASIS_PRESETS` 加目录项，`engine/motion/emphasis.ts` 加实现（单元测试保证两边对应），`pptx/timing.ts` 加一个对应的 PowerPoint 动画（没有就不导出）。
 
+### 导入 PowerPoint、发布会化、拆成自由元素（v1.14）
+
+三件事都是"换一种表示"，不加新的文件结构：导入得到的是普通的空白页加自由元素；发布会化把这样的页换成智能页面；拆开把智能页面换回空白页加自由元素。
+
+| 部分 | 职责 |
+|---|---|
+| `services/import/pptx/PptxImporter.ts` | 入口 `importPptx`：解包 → 读主题、母版 → 每页读背景、母版装饰、形状树、转场、备注 → `normalizePresentation`。只依赖浏览器自带的 `DecompressionStream`、`DOMParser`，单元测试在 Node 里跑 |
+| `pptx/geometry.ts` | 坐标：`PageMapper` 把 EMU 换成舞台单位（按画面比例缩放居中），`groupMap` 处理组合的子坐标系、翻转和旋转 |
+| `pptx/placeholders.ts`、`context.ts`、`text.ts` | 占位符的位置和文字样式按 幻灯片 → 版式 → 母版 继承；`TextSources` 把几层列表样式、母版缺省、形状样式（`fontRef`）分开，按 PowerPoint 的优先级合并 |
+| `pptx/shapes.ts`、`table.ts`、`chart.ts`、`smartart.ts`、`slide.ts` | 各类对象 → `SlideObject`；做不到的记进 `ImportReport`（`skip` 没导入、`approximate` 近似），导入对话框按原因列出来 |
+| `core/stagify` | 纯函数。`analyzeSlide` 只看自由元素（锁定的母版装饰、隐藏的、页码不算），按字号和位置认标题、按写法认数字和年份；`planStagify` 给出建议（`StagifySuggestion`：页面类型、版式、字段）或保持原样的原因；`stagifySlide` 生成新页面 |
+| `core/detach` | 纯函数。`detachSlide(slide, meta, rects)`：rects 是各个元素在画面上量到的框和每一行字（`MeasuredLine`），这里只决定"放什么"——文本框的字号、对齐、单位和小标签、图片、图表 |
+| `engine/elements.ts` `textLineRects` | 量的一侧：文字部件登记 `userData.textEm`（部件高度是字号的几倍）和 `textRows`（正文折成几行），量出来的高度除以它就是字号 |
+| `app/actions/detach.ts` | 串起来：`measureElements`（和缩略图共用一个离屏引擎，画定格那一帧）→ 换算成舞台坐标 → `detachSlide` → `replaceSlide`，一步撤销 |
+
+新增一种能被"发布会化"认出来的页面：在 `core/stagify/stagify.ts` 的 `planStagify` 里按顺序加一条规则（数字、年份这类先认的放前面），产出 `StagifySuggestion`。新的效果元素要能拆开：内容在 `elementContent` 里认；元素里的文字部件登记 `textEm`，就能按画面量出字号。
+
 ## 十二、这套架构为后续功能留好的位置
 
 | 以后要做的 | 落在哪里 |
 |---|---|
 | AI 改单页、按页面风格配图 | v1.9 的 AI 层已经有提示词 → 校验 → 命令的通路；改单页 = 产出一个 `DraftSlide` 走 `createSlide`，再用替换页面的命令 |
-| 智能页面拆成自由元素 | 效果元素已经有统一的引用和屏幕位置；拆开 = 按当前画面生成对应的 `SlideObject`，再隐藏原元素 |
-| 页面自带元素参与平滑 | 先做"拆成自由元素"，拆出来的元素自动走 v1.10 的平滑配对 |
+| 页面自带元素参与平滑 | v1.14 已经能"拆成自由元素"，拆出来的元素自动走 v1.10 的平滑配对；下一步是不拆也能配对 |
 | 用户自定义风格 | 自定义风格就是一份用户存下来的 `LookDef`；每页单独换风格（`Slide.look`）v1.3 已经有了 |
 | AI 自动挑版式 | 版式是纯数据（`variants` + 示意图 + 字段的版式归属），AI 只要输出 `variant` id |
 | 另存为模板 / 模板商店 | 从当前文档抽出 `TemplateDef`，`TemplateCatalog.register` |

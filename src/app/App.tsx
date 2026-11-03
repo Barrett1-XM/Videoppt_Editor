@@ -14,6 +14,8 @@ import { NotesPane } from './layout/NotesPane';
 import { StatusBar } from './layout/StatusBar';
 import { AddSlideDialog } from './dialogs/AddSlideDialog';
 import { OutlineDialog } from './dialogs/OutlineDialog';
+import { ImportDialog } from './dialogs/ImportDialog';
+import { StagifyDialog } from './dialogs/StagifyDialog';
 import { ExportDialog } from './dialogs/ExportDialog';
 import { MusicDialog } from './dialogs/MusicDialog';
 import { TemplateGallery } from './dialogs/TemplateGallery';
@@ -78,6 +80,8 @@ export function App() {
         <OutlineDialog accent={doc.theme.accent} onClose={() => setDialog(null)}
           onApply={(d) => { store.dispatch(replaceDocument(d, '从大纲生成')); setDialog(null); }} />
       )}
+      {dialog === 'import' && <ImportDialog onClose={() => setDialog(null)} />}
+      {dialog === 'stagify' && <StagifyDialog onClose={() => setDialog(null)} />}
       {dialog === 'new' && <NewDeckDialog onClose={() => setDialog(null)} />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {dialog === 'templates' && <TemplateGallery onClose={() => setDialog(null)} />}

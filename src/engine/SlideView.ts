@@ -16,7 +16,7 @@ import { loadImage, loadModel } from './assets';
 import { studioEnvironment } from './studio';
 import { ElementSlots } from './elements';
 import { ObjectLayer, type ObjectSize, type Suppression } from './objects/ObjectLayer';
-import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect } from './stageGeometry';
+import { rectOfPoints, screenToPlane, type ScreenPoint, type ScreenRect, type TextLineRect } from './stageGeometry';
 import { objectIdOf, objectRef } from '../core/objects/items';
 import { cameraPose } from './camera/presets';
 import { fitFov } from './camera/fit';
@@ -360,6 +360,11 @@ export class SlideView {
     const id = objectIdOf(ref);
     if (id) return this.objects?.rect(id, this.camera) ?? null;
     return this.slots?.screenRect(ref, this.camera) ?? null;
+  }
+
+  /** 效果元素里每一行字在画面上的矩形和字号（见 ElementSlots.textLineRects） */
+  textLineRects(ref: string): TextLineRect[] {
+    return objectIdOf(ref) ? [] : this.slots?.textLineRects(ref, this.camera) ?? [];
   }
 
   /**
